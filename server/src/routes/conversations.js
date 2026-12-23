@@ -30,8 +30,8 @@ export function conversationRoutes(site) {
   });
 
   router.post('/:id/read', async (req, res) => {
-    await markRead(site, await findChat(req.params.id, req.user), req.user);
-    res.json({ ok: true });
+    const chat = await findChat(req.params.id, req.user);
+    res.json({ unread: await markRead(site, chat, req.user) });
   });
 
   return router;

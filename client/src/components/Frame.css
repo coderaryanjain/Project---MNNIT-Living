@@ -18,6 +18,17 @@
   min-height: 0;
 }
 
+@media (max-width: 759px) {
+  .frame-chat {
+    --bar: 0px;
+  }
+
+  .frame-chat > .top,
+  .frame-chat > .phone-bar {
+    display: none;
+  }
+}
+
 .skip {
   position: absolute;
   z-index: 40;

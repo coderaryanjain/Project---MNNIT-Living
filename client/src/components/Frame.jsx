@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Outlet, ScrollRestoration, useLocation } from 'react-router';
+import { goLive } from '../lib/live.js';
+import { useMe } from '../lib/queries.js';
 import { Footer } from './Footer.jsx';
 import { Header } from './Header.jsx';
 import { PhoneBar } from './PhoneBar.jsx';
@@ -8,6 +10,8 @@ import './Frame.css';
 
 export function Frame() {
   const { pathname } = useLocation();
+  const { user } = useMe();
+  const id = user?.id;
   const main = useRef(null);
   const before = useRef(pathname);
 
@@ -18,10 +22,14 @@ export function Frame() {
     main.current.focus({ preventScroll: true });
   }, [pathname]);
 
-  // The inbox fills the screen itself.
+  useEffect(() => (id ? goLive(id) : undefined), [id]);
+
+  // The inbox fills the screen itself. On phones an open chat takes all of it.
   const full = pathname.startsWith('/inbox');
+  const chat = /^\/inbox\/./.test(pathname);
+  const classes = ['frame', full && 'frame-full', chat && 'frame-chat'].filter(Boolean);
   return (
-    <div className={full ? 'frame frame-full' : 'frame'}>
+    <div className={classes.join(' ')}>
       <a className="skip button" href="#content">
         Skip to the page
       </a>

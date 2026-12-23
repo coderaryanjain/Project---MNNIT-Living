@@ -162,7 +162,9 @@ export async function markRead(site, chat, reader) {
   );
   const id = String(chat._id);
   site.live.tell(chat[other[role]], 'read', { id, seenAt: now });
-  site.live.tell(reader._id, 'cleared', { id, unread: await unreadFor(reader._id) });
+  const unread = await unreadFor(reader._id);
+  site.live.tell(reader._id, 'cleared', { id, unread });
+  return unread;
 }
 
 // Something about the listing changed, so open chats about it should look again.

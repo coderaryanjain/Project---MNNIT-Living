@@ -1,0 +1,226 @@
+.chat {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.chat-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 14px 8px;
+}
+
+.chat-who {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.chat-who h2 {
+  overflow: hidden;
+  font-size: 1.2rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-who a {
+  text-decoration: none;
+}
+
+.chat-who a:hover {
+  text-decoration: underline;
+}
+
+.chat-back {
+  display: none;
+}
+
+.chat-gone {
+  padding-top: 28px;
+}
+
+.pinned {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-decoration: none;
+}
+
+.pinned img {
+  flex: none;
+  width: 44px;
+  height: 55px;
+  object-fit: cover;
+  border-radius: 2px;
+}
+
+.pinned-words {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.pinned-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pinned .tag {
+  flex: none;
+  font-size: 1.15rem;
+}
+
+.chat-offline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+  padding-top: 8px;
+  font-weight: 600;
+}
+
+/* Drawn from the bottom up, so the newest message is in view and older ones load without a jump. */
+.chat-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column-reverse;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.chat-scroll:focus-visible {
+  outline-offset: -2px;
+}
+
+.chat-lines {
+  padding: 16px 4px;
+}
+
+.chat-earlier,
+.chat-day {
+  text-align: center;
+}
+
+.chat-day {
+  padding-block: 16px 10px;
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+
+.line {
+  display: grid;
+  justify-items: start;
+  margin-bottom: 4px;
+}
+
+.line-mine {
+  justify-items: end;
+}
+
+.line-text {
+  max-width: min(82%, 34rem);
+  padding: 9px 13px 8px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  line-height: 1.4;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.line-mine .line-text {
+  background: var(--mint);
+  color: #0e1f1b;
+}
+
+.line-note {
+  margin: 2px 2px 8px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.line-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0 12px;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.composer {
+  display: grid;
+  gap: 10px;
+  padding-block: 10px 20px;
+}
+
+.composer-replies {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.composer-replies button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1.5px var(--muted);
+  font-weight: 550;
+}
+
+.composer-replies button:hover {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.composer-replies button:focus-visible {
+  outline-offset: -3px;
+}
+
+.composer-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.composer .input {
+  flex: 1;
+  max-height: 9.5rem;
+  field-sizing: content;
+  resize: none;
+}
+
+.composer-send {
+  flex: none;
+  width: 52px;
+  padding: 0;
+}
+
+.chat-closed {
+  padding-top: 16px;
+  font-weight: 600;
+}
+
+@media (max-width: 759px) {
+  .chat-top {
+    gap: 4px;
+    padding-block: 8px 6px;
+    margin-left: -12px;
+  }
+
+  .chat-back {
+    display: inline-grid;
+  }
+
+  .composer {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+}

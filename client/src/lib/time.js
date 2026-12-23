@@ -33,6 +33,13 @@ export function ago(date, now = Date.now()) {
 }
 
 export const clockTime = (date) => clock.format(new Date(date));
+// For lists, where there's only room for a word.
+export function shortTime(date, now = Date.now()) {
+  const days = Math.round((midnight(now) - midnight(date)) / DAY);
+  if (days === 0) return clockTime(date);
+  return days === 1 ? 'Yesterday' : day.format(new Date(date));
+}
+
 export const monthOf = (date) => monthAndYear.format(new Date(date));
 
 export function dayName(date, now = Date.now()) {

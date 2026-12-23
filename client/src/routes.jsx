@@ -1,6 +1,7 @@
 import { createBrowserRouter } from 'react-router';
 import { Frame } from './components/Frame.jsx';
 import { Broken, NotHere } from './components/NotHere.jsx';
+import { Private } from './components/Private.jsx';
 import Browse from './pages/Browse.jsx';
 import Listing from './pages/Listing.jsx';
 
@@ -22,6 +23,10 @@ export const router = createBrowserRouter([
           { path: '/item/:id', element: <Listing /> },
           { path: '/item/:id/edit', ...page(sell, 'Edit') },
           { path: '/sell', ...page(sell, 'Sell') },
+          {
+            element: <Private />,
+            children: [{ path: '/inbox/:id?', ...page(() => import('./pages/Inbox.jsx')) }],
+          },
           { path: '*', element: <NotHere /> },
         ],
       },
