@@ -5,8 +5,11 @@ import { COLLEGE_DOMAIN, isCollegeEmail, LIMITS } from '../../../shared/limits.j
 import { startCode } from '../lib/codes.js';
 import { Problem } from '../lib/errors.js';
 import { email, line, name, password, read, spot } from '../lib/inputs.js';
+import { cards, visible } from '../lib/market.js';
 import { closeSessions, signedIn } from '../lib/sessions.js';
 import { meView } from '../lib/views.js';
+import { Listing } from '../models/Listing.js';
+import { Save } from '../models/Save.js';
 import { User } from '../models/User.js';
 
 const thisYear = new Date().getFullYear();
@@ -68,6 +71,20 @@ export function meRoutes(site) {
       refuseEmail('That address already has an account.');
     const details = { purpose: 'email', email: form.email, user: req.user._id };
     res.json({ pending: await startCode(site, res, details) });
+  });
+
+  router.get('/listings', async (req, res) => {
+    const mine = await Listing.find({ seller: req.user._id }).sort({ createdAt: -1 });
+    const views = await cards(site, mine, req.user);
+    res.json({ items: views.map((view, i) => ({ ...view, hidden: mine[i].hidden })) });
+  });
+
+  router.get('/saved', async (req, res) => {
+    const saves = await Save.find({ user: req.user._id })
+      .sort({ createdAt: -1 })
+      .populate({ path: 'listing', match: visible });
+    const listings = saves.map((save) => save.listing).filter(Boolean);
+    res.json({ items: await cards(site, listings, req.user) });
   });
 
   return router;

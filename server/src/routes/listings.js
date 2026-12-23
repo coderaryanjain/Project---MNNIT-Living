@@ -1,0 +1,178 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { CATEGORIES, CONDITIONS } from '../../../shared/categories.js';
+import { LIMITS } from '../../../shared/limits.js';
+import { removeListing } from '../lib/cleanup.js';
+import { notFound, Problem } from '../lib/errors.js';
+import { checkId } from '../lib/ids.js';
+import { line, read, spot, text } from '../lib/inputs.js';
+import { browse, moreLike, picks } from '../lib/market.js';
+import { takePhotos } from '../lib/photos.js';
+import { signedIn } from '../lib/sessions.js';
+import { listingView } from '../lib/views.js';
+import { Listing } from '../models/Listing.js';
+import { Save } from '../models/Save.js';
+
+const oneOf = (list, message) =>
+  z.enum(
+    list.map((item) => item.key),
+    message,
+  );
+const dearest = `The most you can ask is ₹${LIMITS.price.toLocaleString('en-IN')}.`;
+
+const form = {
+  title: line(LIMITS.title, 'Say what it is.'),
+  price: z
+    .string('Set a price.')
+    .trim()
+    .regex(/^\d{1,9}$/, 'Set a price in whole rupees.')
+    .transform(Number)
+    .pipe(z.number().max(LIMITS.price, dearest)),
+  category: oneOf(CATEGORIES, 'Pick a category.'),
+  condition: oneOf(CONDITIONS, 'Say what shape it is in.'),
+  description: text(LIMITS.description).default(''),
+  spot,
+};
+const atLeastOne = z.number().min(1, 'Add at least one photo.');
+const newListing = z.object({
+  ...form,
+  postKey: z.string().max(80).optional(),
+  photos: atLeastOne,
+});
+const editedListing = z.object({ ...form, photos: atLeastOne });
+
+const order = z
+  .string()
+  .transform((value) => JSON.parse(value))
+  .pipe(z.array(z.string()).max(LIMITS.photos));
+
+const sellerFields = 'name collegeEmail course year createdAt sample suspended';
+
+export async function findListing(id, reader) {
+  const listing = await Listing.findById(id).populate('seller', sellerFields);
+  const mine = Boolean(listing && reader && listing.seller._id.equals(reader._id));
+  if (!listing || (!mine && (listing.hidden || listing.paused))) throw notFound('listing');
+  return listing;
+}
+
+export async function showListing(site, id, reader) {
+  const listing = await findListing(id, reader);
+  const saved = Boolean(reader && (await Save.exists({ user: reader._id, listing: id })));
+  return { listing: listingView(site, listing, { reader, saved }) };
+}
+
+export function listingRoutes(site) {
+  const { photos, limits } = site;
+  const router = Router();
+  router.param('id', checkId('listing'));
+
+  const own = async (req) => {
+    const listing = await findListing(req.params.id, req.user);
+    if (!listing.seller._id.equals(req.user._id)) {
+      throw new Problem(403, 'Only the seller can do that.');
+    }
+    return listing;
+  };
+  const show = async (req, res, id, status = 200) =>
+    res.status(status).json(await showListing(site, id, req.user));
+
+  router.get('/', async (req, res) => res.json(await browse(site, req.query, req.user)));
+  router.get('/picks', async (req, res) => res.json(await picks(site, req.user)));
+  router.get('/:id', (req, res) => show(req, res, req.params.id));
+  router.get('/:id/more', async (req, res) => {
+    res.json(await moreLike(site, await findListing(req.params.id, req.user), req.user));
+  });
+
+  router.use(signedIn);
+
+  router.post('/', limits.posts, takePhotos, async (req, res) => {
+    const details = read(newListing, { ...req.body, photos: req.files.length });
+    const { postKey } = details;
+    const seller = req.user._id;
+    const already = postKey && (await Listing.findOne({ seller, postKey }));
+    if (already) return show(req, res, already._id, 201);
+
+    details.photos = await photos.add(req.files);
+    try {
+      const listing = await Listing.create({ ...details, seller });
+      return await show(req, res, listing._id, 201);
+    } catch (error) {
+      await photos.drop(details.photos);
+      if (error.code !== 11000) throw error;
+      const first = await Listing.findOne({ seller, postKey });
+      return show(req, res, first._id, 201);
+    }
+  });
+
+  router.patch('/:id', limits.posts, takePhotos, async (req, res) => {
+    const listing = await own(req);
+    const places = readOrder(req, listing);
+    const details = read(editedListing, { ...req.body, photos: places.length });
+
+    const added = await photos.add(req.files);
+    const before = listing.photos.toObject();
+    const kept = new Map(before.map((photo) => [photo.key, photo]));
+    const fresh = [...added];
+    details.photos = places.map((key) => (key === 'new' ? fresh.shift() : kept.get(key)));
+
+    listing.set(details);
+    try {
+      await listing.save();
+    } catch (error) {
+      await photos.drop(added);
+      throw error;
+    }
+    await photos.drop(before.filter((photo) => !places.includes(photo.key)));
+    return show(req, res, listing._id);
+  });
+
+  router.post('/:id/status', async (req, res) => {
+    const listing = await own(req);
+    const { status } = read(
+      z.object({ status: z.enum(['available', 'reserved', 'sold'], 'Pick what happened to it.') }),
+      req.body,
+    );
+    listing.status = status;
+    await listing.save();
+    return show(req, res, listing._id);
+  });
+
+  router.delete('/:id', async (req, res) => {
+    await removeListing(site, await own(req));
+    res.json({ ok: true });
+  });
+
+  router.put('/:id/save', async (req, res) => {
+    const listing = await findListing(req.params.id, req.user);
+    const save = { user: req.user._id, listing: listing._id };
+    await Save.updateOne(save, save, { upsert: true });
+    res.json({ saved: true });
+  });
+
+  router.delete('/:id/save', async (req, res) => {
+    await Save.deleteOne({ user: req.user._id, listing: req.params.id });
+    res.json({ saved: false });
+  });
+
+  return router;
+}
+
+// The form sends the order it wants: keys of photos to keep, and "new" where an upload goes.
+function readOrder(req, listing) {
+  const mixedUp = new Problem(400, 'Check the photos.', {
+    photos: 'The photos changed while you were editing. Reload and try again.',
+  });
+  let places;
+  try {
+    places = order.parse(req.body.order);
+  } catch {
+    throw mixedUp;
+  }
+  const uploads = places.filter((key) => key === 'new').length;
+  const keptKeys = places.filter((key) => key !== 'new');
+  const known = new Set(listing.photos.map((photo) => photo.key));
+  const allKnown = keptKeys.every((key) => known.has(key));
+  const noRepeats = new Set(keptKeys).size === keptKeys.length;
+  if (uploads !== req.files.length || !allKnown || !noRepeats) throw mixedUp;
+  return places;
+}

@@ -2,11 +2,13 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MongoMemoryServer } from 'mongodb-memory-server-core';
+import sharp from 'sharp';
 import { createSite } from '../src/app.js';
 import { readConfig } from '../src/config.js';
 import { connect, disconnect } from '../src/db.js';
 import { createMail } from '../src/lib/mail.js';
 import { newToken, hash } from '../src/lib/tokens.js';
+import { Listing } from '../src/models/Listing.js';
 import { Session } from '../src/models/Session.js';
 import { User } from '../src/models/User.js';
 
@@ -53,6 +55,20 @@ export async function startSite(overrides = {}) {
       browser.jar.set('sid', token);
       return Object.assign(browser, { id: String(user._id), name: user.name, email: user.email });
     },
+
+    // Straight into the database, for tests that aren't about posting.
+    listing: (seller, details = {}) =>
+      Listing.create({
+        seller: seller.id,
+        title: 'Steel bucket',
+        price: 150,
+        category: 'room',
+        condition: 'good',
+        description: '',
+        spot: 'tilak',
+        photos: [{ key: newToken().slice(0, 12), width: 1200, height: 1600, color: '#8899aa' }],
+        ...details,
+      }),
 
     async stop() {
       await site.close();
@@ -102,4 +118,26 @@ export function visitor(url) {
     put: (path, body, headers) => call('PUT', path, body, headers),
     del: (path, body, headers) => call('DELETE', path, body, headers),
   };
+}
+
+export const photo = (width = 600, height = 800, background = '#cc5533') =>
+  sharp({ create: { width, height, channels: 3, background } })
+    .jpeg()
+    .toBuffer();
+
+export function listingForm(details = {}, photos = []) {
+  const form = new FormData();
+  const fields = {
+    title: 'Hero Sprint cycle',
+    price: 2800,
+    category: 'cycles',
+    condition: 'good',
+    description: 'New brake wires last month.',
+    spot: 'tilak',
+    postKey: newToken(),
+    ...details,
+  };
+  for (const [key, value] of Object.entries(fields)) form.set(key, value);
+  photos.forEach((bytes, i) => form.append('photos', new Blob([bytes]), `photo-${i}.jpg`));
+  return form;
 }

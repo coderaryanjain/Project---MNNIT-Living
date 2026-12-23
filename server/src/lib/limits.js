@@ -31,6 +31,7 @@ export function createLimits(config) {
       'Too many wrong passwords. Wait 15 minutes or reset your password.',
       { skipSuccessfulRequests: true },
     ),
+    posts: limit(100, HOUR, person, "That's a lot of posting. Take a break for an hour."),
     secrets: limit(20, HOUR, person, 'Too many tries. Wait an hour.', {
       skipSuccessfulRequests: true,
     }),
