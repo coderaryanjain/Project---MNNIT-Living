@@ -1,0 +1,42 @@
+.spots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.spot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 4px;
+  border-radius: var(--radius);
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+.spot-check {
+  position: absolute;
+  top: -1px;
+  right: -3px;
+  display: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 2px;
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.spot:has(:checked) {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.spot:has(:checked) .spot-check {
+  display: grid;
+}
+
+.spot:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}

@@ -1,0 +1,17 @@
+.toast-place {
+  position: fixed;
+  z-index: 30;
+  inset: auto 16px calc(var(--bar) + 16px);
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
+
+.toast {
+  max-width: 460px;
+  padding: 13px 18px;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--ground);
+  font-weight: 550;
+}

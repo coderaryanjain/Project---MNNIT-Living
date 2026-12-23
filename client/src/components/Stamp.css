@@ -1,0 +1,36 @@
+/* Stamped on the photo itself, so it looks the same by day and by night. */
+.stamp {
+  position: absolute;
+  top: 14px;
+  right: 10px;
+  padding: 0.16em 0.32em 0.06em;
+  border: 0.11em solid;
+  background: #ffffff;
+  color: #0e1f1b;
+  font: 800 clamp(1.3rem, 2.2vw, 2rem) / 1 var(--stencil);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  transform: rotate(-8deg);
+}
+
+.stamp-sold {
+  color: #c2186b;
+}
+
+.stamp-fresh {
+  animation: stamp-on 0.42s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+@keyframes stamp-on {
+  from {
+    opacity: 0;
+    transform: rotate(-14deg) scale(2.4);
+  }
+  60% {
+    opacity: 1;
+    transform: rotate(-7deg) scale(0.94);
+  }
+  to {
+    transform: rotate(-8deg) scale(1);
+  }
+}

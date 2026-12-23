@@ -1,0 +1,46 @@
+:root {
+  color-scheme: light;
+
+  --ground: #f1f5f3;
+  --surface: #ffffff;
+  --ink: #0e1f1b;
+  --muted: #51635e;
+  --line: #c9d4d0;
+  --mint: #4fd1bd;
+  --rani: #c2186b;
+
+  /* Mint paint with ink on it by day, ink with mint on it by night. */
+  --field: var(--mint);
+  --on-field: #0e1f1b;
+  --focus: var(--ink);
+
+  --font: 'Anek Latin Variable', 'Anek Stand-in', system-ui, sans-serif;
+  --stencil: 'Stick No Bills Variable', 'Arial Narrow', sans-serif;
+
+  --gutter: clamp(16px, 4vw, 48px);
+  --page: 1440px;
+  --radius: 3px;
+  --bar: 0px;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --ground: #0b1513;
+  --surface: #13211d;
+  --ink: #e6f0ec;
+  --muted: #9db0aa;
+  --line: #2a3b36;
+  --rani: #ff6f9c;
+
+  --field: var(--ground);
+  --on-field: var(--mint);
+  --focus: var(--mint);
+}
+
+/* The phone bar covers this much of the bottom edge. */
+@media (max-width: 759px) {
+  :root {
+    --bar: calc(64px + env(safe-area-inset-bottom));
+  }
+}

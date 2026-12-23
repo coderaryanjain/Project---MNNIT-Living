@@ -1,0 +1,103 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px 12px;
+}
+
+@media (min-width: 760px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 36px 18px;
+  }
+}
+
+@media (min-width: 1000px) {
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1200px) {
+  .grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.tile {
+  position: relative;
+  container-type: inline-size;
+}
+
+.tile-link {
+  display: block;
+  text-decoration: none;
+}
+
+.tile-photo {
+  position: relative;
+  margin-bottom: 0.9rem;
+}
+
+.tile-frame {
+  overflow: hidden;
+  border-radius: var(--radius);
+}
+
+.tile-frame img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+}
+
+/* Flush with the left edge and half off the photo, like a label on a trunk. */
+.tile-tag {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  font-size: clamp(1.05rem, 1.5vw, 1.3rem);
+  transform: translateY(50%);
+}
+
+.tile-price {
+  padding-top: 0.5rem;
+  padding-right: 44px;
+  font-size: 1.75rem;
+  font-weight: 800;
+  font-stretch: 80%;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+.tile-title {
+  font-weight: 450;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.tile-link:hover .tile-title {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}
+
+.tile-time {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+
+/* On the price line but outside the link. The photo above is 4:5, so it is 125% as tall as it is wide. */
+.tile .save {
+  position: absolute;
+  top: calc(125cqw + 0.75rem);
+  right: -10px;
+  color: var(--muted);
+}
+
+.tile .save:hover,
+.tile .save[aria-pressed='true'] {
+  color: var(--ink);
+}

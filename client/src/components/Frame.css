@@ -1,0 +1,61 @@
+.frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  padding-bottom: var(--bar);
+}
+
+.frame > main {
+  flex: 1;
+}
+
+.frame-full {
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.frame-full > main {
+  min-height: 0;
+}
+
+.skip {
+  position: absolute;
+  z-index: 40;
+  top: 8px;
+  left: 8px;
+  transform: translateY(-80px);
+}
+
+.skip:focus {
+  transform: none;
+}
+
+/* Only the photo travels between pages. Everything else just changes. */
+::view-transition-old(root) {
+  display: none;
+}
+
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-group(.grow) {
+  animation-duration: 0.36s;
+  animation-timing-function: cubic-bezier(0.3, 0.1, 0.1, 1);
+  overflow: clip;
+}
+
+::view-transition-old(.grow),
+::view-transition-new(.grow) {
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

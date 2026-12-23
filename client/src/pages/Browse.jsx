@@ -1,0 +1,108 @@
+import { useMemo } from 'react';
+import { useSearchParams } from 'react-router';
+import { CATEGORIES } from '../../../shared/categories.js';
+import { CategoryTabs } from '../components/CategoryTabs.jsx';
+import { FilterRow } from '../components/FilterRow.jsx';
+import { Headline } from '../components/Headline.jsx';
+import { Grid } from '../components/Tile.jsx';
+import { Trouble } from '../components/Trouble.jsx';
+import { countFilters, readFilters, writeFilters } from '../lib/filters.js';
+import { useMarket } from '../lib/queries.js';
+import { useTitle } from '../lib/title.js';
+import './Browse.css';
+
+export default function Browse() {
+  const [params, setParams] = useSearchParams();
+  const filters = useMemo(() => readFilters(params), [params]);
+  const market = useMarket(filters);
+  const first = market.data?.pages[0];
+  const items = market.data?.pages.flatMap((page) => page.items) ?? [];
+  const narrowed = Boolean(filters.q || filters.category || countFilters(filters));
+
+  const change = (part) =>
+    setParams(writeFilters({ ...filters, ...part }), { preventScrollReset: true });
+
+  const name =
+    filters.category === 'free'
+      ? 'Free'
+      : CATEGORIES.find((item) => item.key === filters.category)?.name;
+  useTitle(filters.q ? `“${filters.q}”` : name);
+
+  return (
+    <>
+      {narrowed ? <Results filters={filters} name={name} total={first?.total} /> : <Headline />}
+      <div className="wrap market">
+        <CategoryTabs counts={first?.counts} filters={filters} />
+        <FilterRow filters={filters} change={change} total={first?.total} />
+        {market.isError && <Trouble error={market.error} retry={market.refetch} />}
+        {market.isPending && <Waiting />}
+        {first && items.length === 0 && <Nothing filters={filters} change={change} />}
+        {items.length > 0 && (
+          <div className={market.isPlaceholderData ? 'market-stale' : undefined}>
+            <Grid items={items} eager={narrowed ? 6 : 5} />
+          </div>
+        )}
+        {market.hasNextPage && (
+          <p className="market-more">
+            <button
+              type="button"
+              className="button line"
+              disabled={market.isFetchingNextPage}
+              onClick={() => market.fetchNextPage()}
+            >
+              Show more
+            </button>
+          </p>
+        )}
+      </div>
+    </>
+  );
+}
+
+function Results({ filters, name, total }) {
+  const where = filters.q && name ? ` in ${name}` : '';
+  return (
+    <div className="paint">
+      <div className="wrap results">
+        <h1 className="title">{filters.q ? `“${filters.q}”${where}` : (name ?? 'Everything')}</h1>
+        <p role="status">
+          {total === undefined ? ' ' : total === 1 ? '1 thing' : `${total} things`}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function Nothing({ filters, change }) {
+  const narrowed = countFilters(filters) > 0;
+  if (!filters.q && !filters.category && !narrowed) return null;
+  return (
+    <div className="nothing">
+      <h2 className="subtitle">Nothing like that right now</h2>
+      <p>
+        {narrowed
+          ? 'Try fewer filters, or look again in a day or two.'
+          : 'Try a shorter word, or look again in a day or two.'}
+      </p>
+      {narrowed && (
+        <button
+          type="button"
+          className="button line"
+          onClick={() => change({ condition: [], at: [], min: null, max: null, sort: 'new' })}
+        >
+          Clear the filters
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Waiting() {
+  return (
+    <ul className="grid" aria-label="Loading">
+      {Array.from({ length: 10 }, (_, i) => (
+        <li key={i} className="waiting" />
+      ))}
+    </ul>
+  );
+}
