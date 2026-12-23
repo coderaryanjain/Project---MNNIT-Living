@@ -59,3 +59,11 @@ export async function post(person, details = {}, photos = 1) {
   expect(status, JSON.stringify(body)).toBe(201);
   return body.listing;
 }
+
+// Someone who joined the normal way, so they have a password too.
+export async function member(site, email, name = 'Priya Verma') {
+  const browser = site.visitor();
+  await browser.post('/api/auth/signup', { name, email, password });
+  const { body } = await browser.post('/api/auth/confirm', { code: site.codeFor(email) });
+  return Object.assign(browser, { id: body.user.id, name, email });
+}
