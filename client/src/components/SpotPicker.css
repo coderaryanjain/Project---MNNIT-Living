@@ -1,7 +1,8 @@
 .spots {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 8px;
+  gap: 6px 10px;
+  margin-left: -4px;
 }
 
 .spot {
@@ -17,8 +18,8 @@
 
 .spot-check {
   position: absolute;
-  top: -1px;
-  right: -3px;
+  top: -9px;
+  right: -9px;
   display: none;
   place-items: center;
   width: 20px;

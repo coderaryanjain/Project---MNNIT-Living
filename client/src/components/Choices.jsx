@@ -19,3 +19,23 @@ export function Choices({ name, options, value, onChange, several = false }) {
     </label>
   ));
 }
+
+// The same choice as a row of blocks, for forms where every option should be in view.
+export function Blocks({ name, options, value, onChange }) {
+  return (
+    <div className="blocks">
+      {options.map((option) => (
+        <label key={option.key} className="block">
+          <input
+            type="radio"
+            name={name}
+            className="unseen"
+            checked={value === option.key}
+            onChange={() => onChange(option.key)}
+          />
+          {option.name}
+        </label>
+      ))}
+    </div>
+  );
+}

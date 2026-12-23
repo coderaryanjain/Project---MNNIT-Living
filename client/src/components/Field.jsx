@@ -25,6 +25,28 @@ export function Field({ label, hint, error, children }) {
   );
 }
 
+// The same for a group of controls, such as radio buttons.
+export function FieldGroup({ label, hint, error, children }) {
+  const id = useId();
+  const notes = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ');
+  return (
+    <fieldset
+      className="field"
+      aria-describedby={notes || undefined}
+      data-wrong={error ? true : undefined}
+    >
+      <legend className="field-name">{label}</legend>
+      {hint && (
+        <p id={`${id}-hint`} className="field-hint">
+          {hint}
+        </p>
+      )}
+      {children}
+      <FieldError id={`${id}-error`} error={error} />
+    </fieldset>
+  );
+}
+
 export function FieldError({ id, error }) {
   if (!error) return null;
   return (

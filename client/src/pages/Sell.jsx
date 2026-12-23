@@ -1,0 +1,313 @@
+import { useMutation } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate, useParams } from 'react-router';
+import { CATEGORIES, CONDITIONS } from '../../../shared/categories.js';
+import { LIMITS } from '../../../shared/limits.js';
+import { Blocks } from '../components/Choices.jsx';
+import { Field, FieldGroup } from '../components/Field.jsx';
+import { NotHere } from '../components/NotHere.jsx';
+import { PhotoPicker } from '../components/PhotoPicker.jsx';
+import { SpotPicker } from '../components/SpotPicker.jsx';
+import { TileFace } from '../components/Tile.jsx';
+import { Trouble } from '../components/Trouble.jsx';
+import { api } from '../lib/api.js';
+import { cache, refreshLists } from '../lib/cache.js';
+import { useFocusOnError } from '../lib/focus.js';
+import { dropDraft, keepFields, keepPhotos, loadDraft } from '../lib/formDrafts.js';
+import { useGate } from '../lib/gate.js';
+import { useListing, useMe } from '../lib/queries.js';
+import { useTitle } from '../lib/title.js';
+import { say } from '../lib/toast.js';
+import './Sell.css';
+
+const HOUR = 60 * 60 * 1000;
+const blank = {
+  title: '',
+  price: '',
+  free: false,
+  category: '',
+  condition: '',
+  description: '',
+  spot: '',
+};
+
+export function Sell() {
+  useTitle('Sell something');
+  const { user } = useMe();
+  const [draft, clear] = useDraft('sell');
+  if (user === undefined || !draft) return <div className="wrap sell-wait" />;
+  return (
+    <ListingForm
+      key={draft.round}
+      title="Sell something"
+      button="Put it up"
+      name="sell"
+      start={{ fields: { ...blank, spot: user?.spot ?? '' }, photos: [], ...draft.found }}
+      clear={isStarted(draft.found) && clear}
+      send={(form) => api('/listings', { method: 'POST', body: form })}
+      done="It’s up."
+    />
+  );
+}
+
+export function Edit() {
+  useTitle('Edit your listing');
+  const { id } = useParams();
+  const { data, error, isPlaceholderData } = useListing(id);
+  // Long enough to survive a reload, short enough that last week's changes don't come back.
+  const [draft, clear] = useDraft(`edit-${id}`, HOUR);
+  if (error) return <NotHere title="This isn’t here any more" />;
+  if (!data || isPlaceholderData || !draft) return <div className="wrap sell-wait" />;
+
+  const { listing } = data;
+  if (!listing.mine) return <NotHere title="Only the seller can edit this" />;
+  const fields = {
+    ...Object.fromEntries(Object.keys(blank).map((name) => [name, listing[name]])),
+    price: listing.price ? String(listing.price) : '',
+    free: listing.price === 0,
+  };
+  const photos = listing.photos.map((photo) => ({ key: photo.key, photo }));
+  return (
+    <ListingForm
+      key={draft.round}
+      title="Edit your listing"
+      button="Save changes"
+      name={`edit-${id}`}
+      start={{ fields, photos, ...draft.found }}
+      clear={Boolean(draft.found) && clear}
+      send={(form) => api(`/listings/${id}`, { method: 'PATCH', body: form })}
+      done="Saved."
+    />
+  );
+}
+
+function useDraft(name, maxAge) {
+  const [draft, setDraft] = useState(null);
+  useEffect(() => {
+    let wanted = true;
+    loadDraft(name, maxAge).then((found) => wanted && setDraft({ found, round: 0 }));
+    return () => {
+      wanted = false;
+    };
+  }, [name, maxAge]);
+  const clear = async () => {
+    await dropDraft(name);
+    setDraft(({ round }) => ({ found: null, round: round + 1 }));
+  };
+  return [draft, clear];
+}
+
+const isStarted = (draft) =>
+  Boolean(draft && (draft.photos.length || draft.fields.title || draft.fields.description));
+
+const digits = (text) => text.replace(/[₹,\s]/g, '');
+
+// The same answers the server gives, without sending five photos to hear them.
+function findGaps({ title, price, free, category, condition, spot }, photos) {
+  const gaps = {
+    photos: !photos.length && 'Add at least one photo.',
+    title: !title.trim() && 'Say what it is.',
+    price: !free && !/^\d+$/.test(digits(price)) && 'Set a price in whole rupees.',
+    category: !category && 'Pick a category.',
+    condition: !condition && 'Say what shape it is in.',
+    spot: !spot && 'Pick a spot from the list.',
+  };
+  return Object.fromEntries(Object.entries(gaps).filter(([, message]) => message));
+}
+
+function toForm({ free, price, ...fields }, photos) {
+  const form = new FormData();
+  for (const [name, value] of Object.entries(fields)) form.set(name, value);
+  form.set('price', free ? '0' : digits(price));
+  form.set('order', JSON.stringify(photos.map((item) => (item.blob ? 'new' : item.key))));
+  for (const { blob } of photos) if (blob) form.append('photos', blob, 'photo.jpg');
+  return form;
+}
+
+function ListingForm({ title, button, name, start, clear, send, done }) {
+  // The post key stays with the draft, so sending again after a lost connection posts it once.
+  const [fields, setFields] = useState(() => ({ postKey: crypto.randomUUID(), ...start.fields }));
+  const [photos, setPhotos] = useState(start.photos);
+  const [wrong, setWrong] = useState({});
+  const form = useRef(null);
+  const navigate = useNavigate();
+  const gate = useGate();
+
+  useEffect(() => void keepFields(name, fields), [name, fields]);
+  useEffect(() => void keepPhotos(name, photos), [name, photos]);
+  useFocusOnError(form, wrong);
+
+  const fixed = (names) =>
+    setWrong((now) =>
+      Object.fromEntries(Object.entries(now).filter(([key]) => !names.includes(key))),
+    );
+  const change = (part) => {
+    setFields((now) => ({ ...now, ...part }));
+    if (Object.keys(wrong).length) fixed([...Object.keys(part), 'free' in part && 'price']);
+  };
+  const type = (field) => (event) => change({ [field]: event.target.value });
+
+  const post = useMutation({
+    mutationFn: () => send(toForm(fields, photos)),
+    onSuccess: async (answer) => {
+      const { id } = answer.listing;
+      cache.setQueryData(['listing', id], answer);
+      await dropDraft(name);
+      navigate(`/item/${id}`, { replace: true });
+      say(done);
+      refreshLists();
+    },
+    onError: (error) => setWrong(error.fields ?? {}),
+  });
+
+  const submit = (event) => {
+    event.preventDefault();
+    if (post.isPending) return;
+    const gaps = findGaps(fields, photos);
+    setWrong(gaps);
+    if (!Object.keys(gaps).length) gate(() => post.mutate());
+  };
+
+  const [cover] = photos;
+  const amount = digits(fields.price);
+  return (
+    <div className="wrap sell">
+      <form ref={form} className="sell-form" onSubmit={submit} noValidate>
+        <div>
+          <h1 className="title">{title}</h1>
+          {clear && (
+            <p className="sell-draft">
+              This is what you had last time.{' '}
+              <button type="button" className="plain" onClick={clear}>
+                Start over
+              </button>
+            </p>
+          )}
+        </div>
+
+        <PhotoPicker
+          photos={photos}
+          error={wrong.photos}
+          onChange={(update) => {
+            setPhotos(update);
+            fixed(['photos']);
+          }}
+        />
+
+        <Field
+          label="What is it?"
+          hint="The brand and model help people find it."
+          error={wrong.title}
+        >
+          {(props) => (
+            <input
+              {...props}
+              value={fields.title}
+              maxLength={LIMITS.title}
+              autoComplete="off"
+              onChange={type('title')}
+            />
+          )}
+        </Field>
+
+        <Field label="Price" error={wrong.price}>
+          {(props) => (
+            <div className="sell-price">
+              <span className="sell-rupee" aria-hidden="true">
+                ₹
+              </span>
+              <input
+                {...props}
+                value={fields.free ? '' : fields.price}
+                disabled={fields.free}
+                inputMode="numeric"
+                maxLength={9}
+                autoComplete="off"
+                onChange={type('price')}
+              />
+              <label className="choice">
+                <input
+                  type="checkbox"
+                  checked={fields.free}
+                  onChange={(event) => change({ free: event.target.checked })}
+                />
+                Giving it away
+              </label>
+            </div>
+          )}
+        </Field>
+
+        <FieldGroup label="Category" error={wrong.category}>
+          <Blocks
+            name="category"
+            options={CATEGORIES}
+            value={fields.category}
+            onChange={(category) => change({ category })}
+          />
+        </FieldGroup>
+
+        <FieldGroup label="What shape is it in?" error={wrong.condition}>
+          <Blocks
+            name="condition"
+            options={CONDITIONS}
+            value={fields.condition}
+            onChange={(condition) => change({ condition })}
+          />
+        </FieldGroup>
+
+        <Field
+          label="Anything they should know? (optional)"
+          hint="How old it is, what’s wrong with it, what comes with it."
+          error={wrong.description}
+        >
+          {(props) => (
+            <textarea
+              {...props}
+              rows={5}
+              value={fields.description}
+              maxLength={LIMITS.description}
+              onChange={type('description')}
+            />
+          )}
+        </Field>
+
+        <FieldGroup
+          label="Where can they pick it up?"
+          hint="Pick anywhere you’re happy to meet. It doesn’t have to be your hostel."
+          error={wrong.spot}
+        >
+          <SpotPicker value={fields.spot} onChange={(spot) => change({ spot })} />
+        </FieldGroup>
+
+        <div>
+          {post.isError && !Object.keys(wrong).length && <Trouble error={post.error} />}
+          <button className="button sell-send" disabled={post.isPending}>
+            {post.isPending ? 'Sending…' : button}
+          </button>
+        </div>
+      </form>
+
+      <aside className="sell-preview" aria-hidden="true">
+        <p className="muted">In the market it looks like this</p>
+        <div className="tile">
+          <TileFace
+            item={{
+              id: 'preview',
+              title: fields.title.trim() || 'What it is',
+              price: fields.free ? 0 : /^\d+$/.test(amount) ? Number(amount) : null,
+              spot: fields.spot,
+            }}
+          >
+            <div className="tile-frame">
+              {cover ? (
+                <img src={cover.url ?? cover.photo.small} alt="" />
+              ) : (
+                <div className="sell-no-photo" />
+              )}
+            </div>
+          </TileFace>
+        </div>
+      </aside>
+    </div>
+  );
+}

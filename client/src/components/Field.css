@@ -8,6 +8,11 @@
   font-weight: 650;
 }
 
+/* A legend ignores the gap of its fieldset. */
+.field > legend {
+  margin-bottom: 6px;
+}
+
 .field-hint {
   color: var(--muted);
   font-size: 0.94rem;

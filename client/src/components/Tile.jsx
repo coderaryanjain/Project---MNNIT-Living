@@ -14,24 +14,35 @@ export function Tile({ item, eager = false, own = false }) {
   return (
     <article className="tile">
       <Link to={`/item/${item.id}`} className="tile-link">
-        <div className="tile-photo">
+        <TileFace item={item}>
           <ViewTransition name={`photo-${item.id}`} share="grow" default="none">
             <div className="tile-frame">
               <Photo photo={item.photo} size={tileSize} crop={0.8} eager={eager} />
             </div>
           </ViewTransition>
-          <Stamp status={item.status} />
-          <Tag spot={item.spot} seed={item.id} className="tile-tag" />
-        </div>
-        <p className="tile-price">{price(item.price)}</p>
-        <h3 className="tile-title">{item.title}</h3>
-        <p className="tile-time">
-          {item.sample && 'Sample, '}
-          {ago(item.createdAt)}
-        </p>
+        </TileFace>
       </Link>
       {!own && <SaveButton item={item} />}
     </article>
+  );
+}
+
+// What people see of a listing in the market. The sell form shows it too, as it's being written.
+export function TileFace({ item, children }) {
+  return (
+    <>
+      <div className="tile-photo">
+        {children}
+        <Stamp status={item.status} />
+        <Tag spot={item.spot} seed={item.id} className="tile-tag" />
+      </div>
+      <p className="tile-price">{item.price === null ? '₹' : price(item.price)}</p>
+      <h3 className="tile-title">{item.title}</h3>
+      <p className="tile-time">
+        {item.sample && 'Sample, '}
+        {item.createdAt ? ago(item.createdAt) : 'just now'}
+      </p>
+    </>
   );
 }
 

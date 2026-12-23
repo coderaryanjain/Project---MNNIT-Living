@@ -43,6 +43,10 @@ fieldset {
   min-width: 0;
 }
 
+legend {
+  padding: 0;
+}
+
 h1,
 h2,
 h3 {

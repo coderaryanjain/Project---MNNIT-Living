@@ -1,0 +1,85 @@
+.sell {
+  display: grid;
+  gap: 48px clamp(40px, 8vw, 120px);
+  padding-top: clamp(24px, 4vw, 48px);
+}
+
+@media (min-width: 1000px) {
+  .sell {
+    grid-template-columns: minmax(0, 42rem) minmax(240px, 300px);
+    justify-content: space-between;
+    align-items: start;
+  }
+}
+
+.sell-wait {
+  min-height: 80vh;
+}
+
+.sell-form {
+  display: grid;
+  gap: 32px;
+}
+
+.sell-draft {
+  margin-top: 8px;
+}
+
+.sell-price {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.sell-price .input {
+  width: 190px;
+  height: 52px;
+  padding-left: 40px;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.sell-price .input:disabled {
+  opacity: 0.45;
+}
+
+.sell-rupee {
+  position: absolute;
+  left: 15px;
+  top: 0;
+  line-height: 52px;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.sell-send {
+  min-width: 200px;
+}
+
+.sell-preview {
+  position: sticky;
+  top: 32px;
+}
+
+.sell-preview > p {
+  margin-bottom: 14px;
+}
+
+.sell-no-photo {
+  aspect-ratio: 4 / 5;
+  background: var(--line);
+}
+
+@media (max-width: 999px) {
+  .sell-preview {
+    display: none;
+  }
+}
+
+@media (max-width: 759px) {
+  .sell-send {
+    width: 100%;
+  }
+}

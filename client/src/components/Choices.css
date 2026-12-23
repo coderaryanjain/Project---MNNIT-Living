@@ -20,3 +20,35 @@
   margin: 0;
   accent-color: var(--ink);
 }
+
+.blocks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.block {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1.5px var(--muted);
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.block:hover {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.block:has(:checked) {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.block:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
