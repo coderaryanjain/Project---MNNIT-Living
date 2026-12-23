@@ -190,38 +190,40 @@ function Lines({ chat, messages, me }) {
   const lastMine = messages.findLast((message) => message.from === me);
 
   return (
-    <ol role="log" aria-label={`Messages with ${chat.other.name}`}>
-      {all.map((message, i) => {
-        const [before, after] = [all[i - 1], all[i + 1]];
-        const day = dayName(message.at);
-        const sameRun =
-          after?.from === message.from && new Date(after.at) - new Date(message.at) < 5 * MINUTE;
-        const seen = message === lastMine && chat.seenAt >= message.at;
-        return (
-          <li key={message.clientId ?? message.id}>
-            {(!before || dayName(before.at) !== day) && <p className="chat-day">{day}</p>}
-            <div className={message.from === me ? 'line line-mine' : 'line'}>
-              <p className="line-text">{message.text}</p>
-              {'problem' in message && message.problem ? (
-                <p className="line-note line-failed">
-                  {message.problem}
-                  <button type="button" className="plain" onClick={() => sendAgain(message)}>
-                    Send again
-                  </button>
-                </p>
-              ) : (
-                (!sameRun || seen) && (
-                  <p className="line-note">
-                    {arrived.has(message.clientId) ? clockTime(message.at) : 'Sending…'}
-                    {seen && ', seen'}
+    <div role="log" aria-label={`Messages with ${chat.other.name}`}>
+      <ol>
+        {all.map((message, i) => {
+          const [before, after] = [all[i - 1], all[i + 1]];
+          const day = dayName(message.at);
+          const sameRun =
+            after?.from === message.from && new Date(after.at) - new Date(message.at) < 5 * MINUTE;
+          const seen = message === lastMine && chat.seenAt >= message.at;
+          return (
+            <li key={message.clientId ?? message.id}>
+              {(!before || dayName(before.at) !== day) && <p className="chat-day">{day}</p>}
+              <div className={message.from === me ? 'line line-mine' : 'line'}>
+                <p className="line-text">{message.text}</p>
+                {'problem' in message && message.problem ? (
+                  <p className="line-note line-failed">
+                    {message.problem}
+                    <button type="button" className="plain" onClick={() => sendAgain(message)}>
+                      Send again
+                    </button>
                   </p>
-                )
-              )}
-            </div>
-          </li>
-        );
-      })}
-    </ol>
+                ) : (
+                  (!sameRun || seen) && (
+                    <p className="line-note">
+                      {arrived.has(message.clientId) ? clockTime(message.at) : 'Sending…'}
+                      {seen && ', seen'}
+                    </p>
+                  )
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 

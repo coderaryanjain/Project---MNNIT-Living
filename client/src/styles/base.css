@@ -16,7 +16,8 @@ body {
   font: 400 1.0625rem/1.5 var(--font);
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
-  overflow-wrap: break-word;
+  /* People type long things without spaces. */
+  overflow-wrap: anywhere;
 }
 
 h1,
@@ -202,6 +203,7 @@ h1:focus {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-width: 44px;
   min-height: 44px;
   font-weight: 600;
   text-decoration: underline;
@@ -230,9 +232,8 @@ h1:focus {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    animation: none !important;
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }

@@ -1,5 +1,6 @@
 .listing {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 48px clamp(28px, 4vw, 64px);
   padding-top: 28px;
 }
@@ -89,7 +90,13 @@
     background: var(--surface);
   }
 
+  .listing-bar .button {
+    min-width: 0;
+    white-space: normal;
+  }
+
   .listing-bar-price {
+    flex: none;
     font-size: 1.75rem;
     font-weight: 800;
     font-stretch: 80%;

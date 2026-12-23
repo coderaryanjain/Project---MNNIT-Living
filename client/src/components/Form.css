@@ -19,6 +19,7 @@
   position: absolute;
   top: 2px;
   right: 14px;
+  justify-content: flex-end;
 }
 
 @media (max-width: 759px) {
