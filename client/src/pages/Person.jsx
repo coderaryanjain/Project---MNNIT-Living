@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router';
+import { firstName } from '../lib/names.js';
 import { NotHere } from '../components/NotHere.jsx';
 import { Badge } from '../components/Person.jsx';
 import { ReportButton } from '../components/ReportButton.jsx';
@@ -26,7 +27,7 @@ export default function Person() {
 
   const { person, selling, sold } = data;
   const mine = user?.id === id;
-  const first = person.name.split(' ')[0];
+  const first = firstName(person);
   return (
     <div className="wrap profile">
       <header>

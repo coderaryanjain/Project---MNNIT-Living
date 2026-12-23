@@ -97,6 +97,6 @@ test('deleting an account needs the password and leaves the other person’s cha
 
   const hers = await visit(`/inbox/${body.conversation}`, buyer);
   await expect(hers.getByRole('heading', { name: 'Deleted account' })).toBeVisible();
-  await expect(hers.locator('.line-text')).toHaveText('Does it fold?');
+  await expect(hers.locator('.message-text')).toHaveText('Does it fold?');
   await expect(hers.getByText('This account was deleted')).toBeVisible();
 });

@@ -95,11 +95,11 @@ test('someone can find, ask about and discuss a thing by keyboard alone', async 
   await expect(page.getByText('Sent.')).toBeVisible();
   await tabTo(page.getByRole('link', { name: 'Open the chat' }));
   await page.keyboard.press('Enter');
-  await expect(page.locator('.line-text')).toHaveText('Is this still available?');
+  await expect(page.locator('.message-text')).toHaveText('Is this still available?');
   await tabTo(page.locator('.composer textarea'));
   await page.keyboard.type('I can come at five.');
   await page.keyboard.press('Enter');
-  await expect(page.locator('.line-text').last()).toHaveText('I can come at five.');
+  await expect(page.locator('.message-text').last()).toHaveText('I can come at five.');
   expect(unseen).toEqual([]);
 });
 

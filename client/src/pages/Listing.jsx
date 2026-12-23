@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
+import { firstName } from '../lib/names.js';
 import { conditionLine } from '../../../shared/categories.js';
 import { price } from '../../../shared/format.js';
 import { findSpot } from '../../../shared/spots.js';
@@ -98,7 +99,7 @@ function Details({ listing }) {
             </Link>
           ) : (
             <button type="button" className="button" onClick={write}>
-              Message {seller.name.split(' ')[0]}
+              Message {firstName(seller)}
             </button>
           )}
         </div>

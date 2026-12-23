@@ -41,13 +41,25 @@
 }
 
 .pinned {
-  display: flex;
-  align-items: center;
-  gap: 14px;
   padding: 10px 12px;
   border-radius: var(--radius);
   background: var(--surface);
+}
+
+.pinned-link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
   text-decoration: none;
+}
+
+.pinned-deal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 20px;
+  margin-top: 8px;
 }
 
 .pinned img {
@@ -114,17 +126,42 @@
   font-size: 0.94rem;
 }
 
-.line {
+.chat-note {
+  padding-block: 8px 14px;
+  color: var(--muted);
+  font-weight: 550;
+  text-align: center;
+}
+
+.offer {
+  display: grid;
+  gap: 6px;
+  justify-items: inherit;
+  padding-block: 8px 4px;
+}
+
+.offer-words {
+  font-weight: 600;
+}
+
+.offer-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.message {
   display: grid;
   justify-items: start;
   margin-bottom: 4px;
 }
 
-.line-mine {
+.message-mine {
   justify-items: end;
 }
 
-.line-text {
+.message-text {
   max-width: min(82%, 34rem);
   padding: 9px 13px 8px;
   border-radius: var(--radius);
@@ -134,18 +171,18 @@
   overflow-wrap: anywhere;
 }
 
-.line-mine .line-text {
+.message-mine .message-text {
   background: var(--mint);
   color: #0e1f1b;
 }
 
-.line-note {
+.message-note {
   margin: 2px 2px 8px;
   color: var(--muted);
   font-size: 0.85rem;
 }
 
-.line-failed {
+.message-failed {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

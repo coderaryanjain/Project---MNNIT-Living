@@ -1,25 +1,20 @@
 import { useMutation } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
-import { price } from '../../../shared/format.js';
-import { LIMITS } from '../../../shared/limits.js';
 import { del, put } from '../lib/api.js';
 import { cache } from '../lib/cache.js';
-import { loadEarlier, markRead, sendAgain, sendMessage, useChat, useOutbox } from '../lib/chats.js';
-import { keepDraft, readDraft } from '../lib/draft.js';
-import { connectNow, tellTyping, useConnected, useTyping } from '../lib/live.js';
+import { loadEarlier, markRead, useChat } from '../lib/chats.js';
+import { connectNow, useConnected, useTyping } from '../lib/live.js';
 import { useMe } from '../lib/queries.js';
-import { clockTime, dayName } from '../lib/time.js';
 import { say } from '../lib/toast.js';
+import { ChatLines } from './ChatLines.jsx';
+import { Composer } from './Composer.jsx';
 import { Icon } from './Icon.jsx';
 import { Menu } from './Menu.jsx';
+import { Pinned } from './Pinned.jsx';
 import { ReportButton } from './ReportButton.jsx';
-import { Tag } from './Tag.jsx';
 import { Trouble } from './Trouble.jsx';
 import './Chat.css';
-
-const MINUTE = 60_000;
-const byTouch = window.matchMedia('(pointer: coarse)');
 
 export function Chat({ id }) {
   const { user } = useMe();
@@ -46,7 +41,7 @@ export function Chat({ id }) {
   return (
     <div className="chat">
       <ChatTop chat={conversation} />
-      <Pinned listing={conversation.listing} />
+      <Pinned chat={conversation} />
       {!connected && (
         <p className="chat-offline" role="status">
           <Icon name="alert" size={20} />
@@ -59,7 +54,7 @@ export function Chat({ id }) {
       <div ref={scroller} className="chat-scroll" tabIndex={0} role="group" aria-label="Messages">
         <div className="chat-lines">
           {earlier && <Earlier id={id} />}
-          <Lines chat={conversation} messages={messages} me={user.id} />
+          <ChatLines chat={conversation} messages={messages} me={user.id} />
         </div>
       </div>
       {conversation.closed ? (
@@ -138,31 +133,6 @@ function ChatTop({ chat }) {
   );
 }
 
-function Pinned({ listing }) {
-  if (listing.gone) {
-    return (
-      <p className="pinned">
-        <span className="pinned-title">{listing.title}</span>
-        <span className="muted">No longer listed</span>
-      </p>
-    );
-  }
-  const { id, photo, title, status, spot } = listing;
-  return (
-    <Link to={`/item/${id}`} className="pinned">
-      <img src={photo.small} alt="" />
-      <span className="pinned-words">
-        <span className="pinned-title">{title}</span>
-        <span>
-          <strong>{price(listing.price)}</strong>
-          {status !== 'available' && `, ${status}`}
-        </span>
-      </span>
-      <Tag spot={spot} seed={id} />
-    </Link>
-  );
-}
-
 function Earlier({ id }) {
   const load = useMutation({
     mutationFn: () => loadEarlier(id),
@@ -179,127 +149,6 @@ function Earlier({ id }) {
         Show earlier messages
       </button>
     </p>
-  );
-}
-
-function Lines({ chat, messages, me }) {
-  const outbox = useOutbox(chat.id);
-  const arrived = new Set(messages.map((message) => message.clientId));
-  const waiting = outbox.filter((item) => !arrived.has(item.clientId));
-  const all = [...messages, ...waiting.map((item) => ({ ...item, id: item.clientId, from: me }))];
-  const lastMine = messages.findLast((message) => message.from === me);
-
-  return (
-    <div role="log" aria-label={`Messages with ${chat.other.name}`}>
-      <ol>
-        {all.map((message, i) => {
-          const [before, after] = [all[i - 1], all[i + 1]];
-          const day = dayName(message.at);
-          const sameRun =
-            after?.from === message.from && new Date(after.at) - new Date(message.at) < 5 * MINUTE;
-          const seen = message === lastMine && chat.seenAt >= message.at;
-          return (
-            <li key={message.clientId ?? message.id}>
-              {(!before || dayName(before.at) !== day) && <p className="chat-day">{day}</p>}
-              <div className={message.from === me ? 'line line-mine' : 'line'}>
-                <p className="line-text">{message.text}</p>
-                {'problem' in message && message.problem ? (
-                  <p className="line-note line-failed">
-                    {message.problem}
-                    <button type="button" className="plain" onClick={() => sendAgain(message)}>
-                      Send again
-                    </button>
-                  </p>
-                ) : (
-                  (!sameRun || seen) && (
-                    <p className="line-note">
-                      {arrived.has(message.clientId) ? clockTime(message.at) : 'Sending…'}
-                      {seen && ', seen'}
-                    </p>
-                  )
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-    </div>
-  );
-}
-
-const replies = [
-  'Yes, still available.',
-  'Come and see it today if you’re free.',
-  'Sorry, it’s gone.',
-];
-
-function Composer({ chat, waiting, onSend }) {
-  const key = `chat-${chat.id}`;
-  const [text, setText] = useState(() => readDraft(key));
-  const field = useRef(null);
-
-  const change = (value) => {
-    setText(value);
-    keepDraft(key, value);
-    if (value) tellTyping(chat.id);
-  };
-  const send = () => {
-    const words = text.trim();
-    if (!words) return field.current.focus();
-    sendMessage(chat.id, words);
-    change('');
-    return onSend();
-  };
-
-  return (
-    <form
-      className="composer"
-      onSubmit={(event) => {
-        event.preventDefault();
-        send();
-      }}
-    >
-      {chat.other.sample && (
-        <p className="muted small">This is a sample person, so nobody will reply.</p>
-      )}
-      {waiting && !text && (
-        <div className="composer-replies">
-          {replies.map((reply) => (
-            <button
-              key={reply}
-              type="button"
-              onClick={() => {
-                change(reply);
-                field.current.focus();
-              }}
-            >
-              {reply}
-            </button>
-          ))}
-        </div>
-      )}
-      <div className="composer-row">
-        <textarea
-          ref={field}
-          className="input"
-          rows={1}
-          aria-label={`Message ${chat.other.name}`}
-          placeholder="Write a message"
-          maxLength={LIMITS.message}
-          value={text}
-          onChange={(event) => change(event.target.value)}
-          onKeyDown={(event) => {
-            const plainEnter = event.key === 'Enter' && !event.shiftKey;
-            if (!plainEnter || event.nativeEvent.isComposing || byTouch.matches) return;
-            event.preventDefault();
-            send();
-          }}
-        />
-        <button className="button composer-send" aria-label="Send">
-          <Icon name="send" />
-        </button>
-      </div>
-    </form>
   );
 }
 

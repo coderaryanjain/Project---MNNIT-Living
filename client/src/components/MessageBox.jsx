@@ -6,6 +6,8 @@ import { post } from '../lib/api.js';
 import { cache, patchListing } from '../lib/cache.js';
 import { keepDraft, readDraft } from '../lib/draft.js';
 import { useGate } from '../lib/gate.js';
+import { firstName } from '../lib/names.js';
+import { OfferForm } from './OfferForm.jsx';
 import { Trouble } from './Trouble.jsx';
 import './MessageBox.css';
 
@@ -18,20 +20,22 @@ const openers = (free) => [
 // The first message is written on the listing itself, so nobody has to open a chat to start one.
 export function MessageBox({ listing, field }) {
   const { id, seller, conversation, status, sample } = listing;
-  const first = seller.name.split(' ')[0];
+  const first = firstName(seller);
   const key = `message-${id}`;
   const [text, setText] = useState(() => readDraft(key));
   const [sent, setSent] = useState(false);
+  const [offering, setOffering] = useState(false);
   const attempt = useRef({});
   const gate = useGate();
+  const started = (answer) => {
+    keepDraft(key, '');
+    setSent(true);
+    patchListing(id, { conversation: answer.conversation });
+    cache.invalidateQueries({ queryKey: ['chats'] });
+  };
   const send = useMutation({
     mutationFn: (message) => post(`/listings/${id}/messages`, message),
-    onSuccess: (answer) => {
-      keepDraft(key, '');
-      setSent(true);
-      patchListing(id, { conversation: answer.conversation });
-      cache.invalidateQueries({ queryKey: ['chats'] });
-    },
+    onSuccess: started,
   });
 
   if (conversation) {
@@ -52,6 +56,19 @@ export function MessageBox({ listing, field }) {
     return (
       <div className="message-box">
         <p>This one has been sold.</p>
+      </div>
+    );
+  }
+
+  if (offering) {
+    return (
+      <div className="message-box">
+        <OfferForm
+          path={`/listings/${id}`}
+          asking={listing.price}
+          done={started}
+          cancel={() => setOffering(false)}
+        />
       </div>
     );
   }
@@ -102,6 +119,15 @@ export function MessageBox({ listing, field }) {
         <button className="button" disabled={send.isPending}>
           Send
         </button>
+        {status === 'available' && listing.price > 0 && (
+          <button
+            type="button"
+            className="button line"
+            onClick={() => gate(() => setOffering(true))}
+          >
+            Make an offer
+          </button>
+        )}
         <p className="muted small">
           {sample
             ? 'This is a sample, so nobody will reply.'

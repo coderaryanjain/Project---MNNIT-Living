@@ -1,7 +1,7 @@
 import { expect, post, test } from './site.js';
 
 const line = (page, text) =>
-  page.locator('.line', { has: page.locator('.line-text', { hasText: text }) });
+  page.locator('.message', { has: page.locator('.message-text', { hasText: text }) });
 
 async function write(page, text) {
   const box = page.locator('.composer textarea');
@@ -58,10 +58,10 @@ test('two people talk live, in order, in every tab, and it is all there after a 
   for (const word of ['one', 'two', 'three']) await write(hers, word);
   const all = ['Is this still available?', 'Yes, still available.', 'one', 'two', 'three'];
   for (const page of [his, hers, herPhone]) {
-    await expect(page.locator('.line-text')).toHaveText(all);
+    await expect(page.locator('.message-text')).toHaveText(all);
   }
   await his.reload();
-  await expect(his.locator('.line-text')).toHaveText(all);
+  await expect(his.locator('.message-text')).toHaveText(all);
   await expect(his.locator('.chat-day')).toHaveText('Today');
 });
 
@@ -80,7 +80,7 @@ test('a third person can open neither the chat nor its messages', async ({ site,
   const { path } = await meet(site);
   const page = await visit(path, await site.person());
   await expect(page.getByText('This chat isn’t here any more.')).toBeVisible();
-  await expect(page.locator('.line')).toHaveCount(0);
+  await expect(page.locator('.message')).toHaveCount(0);
   const nobody = await visit(path);
   await expect(nobody).toHaveURL(`/signin?next=${encodeURIComponent(path)}`);
 });
@@ -148,10 +148,10 @@ test('older messages load when asked for', async ({ site, visit }) => {
   }
   const page = await visit(path, buyer);
   await expect(line(page, 'Line 43')).toBeInViewport();
-  await expect(page.locator('.line')).toHaveCount(40);
+  await expect(page.locator('.message')).toHaveCount(40);
   await page.getByRole('button', { name: 'Show earlier messages' }).click();
-  await expect(page.locator('.line')).toHaveCount(45);
-  await expect(page.locator('.line-text').first()).toHaveText('Is this still available?');
+  await expect(page.locator('.message')).toHaveCount(45);
+  await expect(page.locator('.message-text').first()).toHaveText('Is this still available?');
 });
 
 test('on a phone it is the list, then the chat, then back', async ({ site, visit }) => {

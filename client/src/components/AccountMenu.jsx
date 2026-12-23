@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { signOut } from '../lib/account.js';
+import { firstName } from '../lib/names.js';
 import { Icon } from './Icon.jsx';
 import { Menu } from './Menu.jsx';
 
@@ -13,7 +14,7 @@ export function AccountMenu({ user }) {
   ].filter(Boolean);
   const label = (
     <>
-      {user.name.split(' ')[0]}
+      {firstName(user)}
       <Icon name="down" size={18} />
     </>
   );

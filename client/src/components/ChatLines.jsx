@@ -1,0 +1,137 @@
+import { useMutation } from '@tanstack/react-query';
+import { price } from '../../../shared/format.js';
+import { post } from '../lib/api.js';
+import { cache } from '../lib/cache.js';
+import { sendAgain, useOutbox } from '../lib/chats.js';
+import { firstName } from '../lib/names.js';
+import { clockTime, dayName } from '../lib/time.js';
+import { say } from '../lib/toast.js';
+import { PriceTag } from './PriceTag.jsx';
+
+const MINUTE = 60_000;
+
+// Messages close together from one person share a single time under the last of them.
+const sameRun = (one, next) =>
+  next?.from === one.from &&
+  next.kind !== 'note' &&
+  new Date(next.at) - new Date(one.at) < 5 * MINUTE;
+
+export function ChatLines({ chat, messages, me }) {
+  const outbox = useOutbox(chat.id);
+  const arrived = new Set(messages.map((message) => message.clientId));
+  const waiting = outbox
+    .filter((item) => !arrived.has(item.clientId))
+    .map((item) => ({ ...item, id: item.clientId, from: me, waiting: true }));
+  const all = [...messages, ...waiting];
+  const lastMine = messages.findLast(({ from, kind }) => from === me && kind !== 'note');
+  const newestOffer = messages.findLast(({ kind }) => kind === 'offer');
+
+  return (
+    <div role="log" aria-label={`Messages with ${chat.other.name}`}>
+      <ol>
+        {all.map((message, i) => {
+          const [before, after] = [all[i - 1], all[i + 1]];
+          const day = dayName(message.at);
+          const mine = message.from === me;
+          return (
+            <li key={message.clientId}>
+              {(!before || dayName(before.at) !== day) && <p className="chat-day">{day}</p>}
+              {message.kind === 'note' ? (
+                <p className="chat-note">
+                  {mine ? 'You' : firstName(chat.other)} {message.text}
+                </p>
+              ) : (
+                <Line
+                  chat={chat}
+                  message={message}
+                  mine={mine}
+                  ends={!sameRun(message, after)}
+                  seen={message === lastMine && chat.seenAt >= message.at}
+                  newest={message === newestOffer}
+                />
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+function Line({ chat, message, mine, ends, seen, newest }) {
+  return (
+    <div className={mine ? 'message message-mine' : 'message'}>
+      {message.kind === 'offer' ? (
+        <Offer chat={chat} message={message} mine={mine} newest={newest} />
+      ) : (
+        <p className="message-text">{message.text}</p>
+      )}
+      {message.problem ? (
+        <p className="message-note message-failed">
+          {message.problem}
+          <button type="button" className="plain" onClick={() => sendAgain(message)}>
+            Send again
+          </button>
+        </p>
+      ) : (
+        (ends || seen) && (
+          <p className="message-note">
+            {message.waiting ? 'Sending…' : clockTime(message.at)}
+            {seen && ', seen'}
+          </p>
+        )
+      )}
+    </div>
+  );
+}
+
+const onHold = { reserved: 'On hold while it’s reserved', sold: 'It’s been sold' };
+
+function Offer({ chat, message, mine, newest }) {
+  const { amount } = message.offer;
+  // A newer offer may have just arrived, before the server's word on this one has.
+  const status = message.offer.status === 'open' && !newest ? 'replaced' : message.offer.status;
+  const answer = useMutation({
+    mutationFn: (what) => post(`/conversations/${chat.id}/offers/${message.id}/${what}`),
+    onError: (error) => say(error.message),
+    onSettled: () => {
+      for (const key of ['chat', 'chats', 'listing']) cache.invalidateQueries({ queryKey: [key] });
+    },
+  });
+
+  const open = status === 'open' && chat.canOffer;
+  // Accepting and declining leave a line of their own in the chat.
+  const words = {
+    open: open ? mine && `Waiting for ${firstName(chat.other)}` : onHold[chat.listing.status],
+    replaced: 'Replaced by a newer offer',
+  }[status];
+  return (
+    <div className="offer">
+      <p>
+        <span className="unseen">{mine ? 'You offered ' : 'Offer: '}</span>
+        <PriceTag amount={amount} seed={message.id} over={/declined|replaced/.test(status)} />
+      </p>
+      {words && <p className="offer-words">{words}</p>}
+      {open && !mine && (
+        <div className="offer-answers">
+          <button
+            type="button"
+            className="button"
+            disabled={answer.isPending}
+            onClick={() => answer.mutate('accept')}
+          >
+            Accept {price(amount)}
+          </button>
+          <button
+            type="button"
+            className="button line"
+            disabled={answer.isPending}
+            onClick={() => answer.mutate('decline')}
+          >
+            Decline
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

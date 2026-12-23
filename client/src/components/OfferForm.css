@@ -1,0 +1,23 @@
+.offer-row {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.offer-row .input {
+  width: 150px;
+  padding-left: 36px;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.offer-rupee {
+  position: absolute;
+  left: 14px;
+  top: 0;
+  line-height: 48px;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
