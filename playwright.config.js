@@ -1,0 +1,13 @@
+import { defineConfig } from '@playwright/test';
+
+const ci = Boolean(process.env.CI);
+
+export default defineConfig({
+  testDir: 'e2e',
+  fullyParallel: true,
+  workers: ci ? 2 : 4,
+  timeout: 45_000,
+  retries: ci ? 1 : 0,
+  reporter: ci ? 'github' : 'list',
+  use: { channel: 'chrome', trace: 'retain-on-failure' },
+});

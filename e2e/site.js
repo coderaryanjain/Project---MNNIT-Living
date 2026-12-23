@@ -1,0 +1,61 @@
+import { fileURLToPath } from 'node:url';
+import { expect, test as base } from '@playwright/test';
+import { listingForm, photo, startSite } from '../server/test/helpers.js';
+
+export { expect };
+export const password = 'kettle and books';
+
+export const test = base.extend({
+  // Each worker gets the built site with its own database. `npm run test:web` builds it first.
+  site: [
+    // eslint-disable-next-line no-empty-pattern
+    async ({}, use) => {
+      const site = await startSite({
+        clientDir: fileURLToPath(new URL('../client/dist', import.meta.url)),
+        admins: ['admin@example.com'],
+        feedbackEmail: 'owner-inbox@example.org',
+      });
+      await use(site);
+      await site.stop();
+    },
+    { scope: 'worker' },
+  ],
+
+  // Opens a page in a browser of its own, signed in as `person`, or as nobody. Anything the
+  // page logs as an error fails the test.
+  visit: async ({ browser, site }, use) => {
+    const contexts = [];
+    const problems = [];
+    await use(async (path, person, options = {}) => {
+      const context = await browser.newContext({
+        baseURL: site.url,
+        viewport: { width: 1280, height: 800 },
+        reducedMotion: 'reduce',
+        ...options,
+      });
+      contexts.push(context);
+      if (person) {
+        const value = person.jar.get('sid');
+        await context.addCookies([{ name: 'sid', value, url: site.url }]);
+      }
+      const page = await context.newPage();
+      page.on('pageerror', (error) => problems.push(error.message));
+      page.on('console', (line) => {
+        // Refused requests are logged too, and many tests are about those.
+        const refused = line.text().startsWith('Failed to load resource');
+        if (line.type() === 'error' && !refused) problems.push(line.text());
+      });
+      await page.goto(path);
+      return page;
+    });
+    for (const context of contexts) await context.close();
+    expect(problems).toEqual([]);
+  },
+});
+
+export async function post(person, details = {}, photos = 1) {
+  const files = await Promise.all(Array.from({ length: photos }, () => photo()));
+  const { status, body } = await person.post('/api/listings', listingForm(details, files));
+  expect(status, JSON.stringify(body)).toBe(201);
+  return body.listing;
+}
