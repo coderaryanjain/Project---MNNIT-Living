@@ -1,0 +1,31 @@
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+
+const list = (text = '') =>
+  text
+    .split(',')
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean);
+
+export function readConfig(env = process.env) {
+  const production = env.NODE_ENV === 'production';
+  return {
+    production,
+    port: Number(env.PORT) || 3000,
+    host: production ? '0.0.0.0' : '127.0.0.1',
+    url: new URL(env.APP_URL || env.RENDER_EXTERNAL_URL || 'http://localhost:3000').origin,
+    behindCloudflare: Boolean(env.RENDER),
+    mongo: env.MONGODB_URI || '',
+    cloudinary: env.CLOUDINARY_URL || '',
+    brevoKey: env.BREVO_API_KEY || '',
+    mailFrom: env.MAIL_FROM || '',
+    feedbackEmail: env.FEEDBACK_EMAIL || '',
+    admins: list(env.ADMIN_EMAILS),
+    studentsOnly: env.STUDENTS_ONLY === 'true',
+    hashRounds: 10,
+    photoDir: join(root, '.data/photos'),
+    clientDir: join(root, 'client/dist'),
+  };
+}
