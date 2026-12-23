@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import { useSearchParams } from 'react-router';
+import { startTransition, useMemo, useOptimistic } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
 import { CATEGORIES } from '../../../shared/categories.js';
 import { CategoryTabs } from '../components/CategoryTabs.jsx';
 import { FilterRow } from '../components/FilterRow.jsx';
@@ -12,15 +12,24 @@ import { useTitle } from '../lib/title.js';
 import './Browse.css';
 
 export default function Browse() {
-  const [params, setParams] = useSearchParams();
-  const filters = useMemo(() => readFilters(params), [params]);
-  const market = useMarket(filters);
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const current = useMemo(() => readFilters(params), [params]);
+  const market = useMarket(current);
+  // A pick shows at once and counts for the next one, even before the address has changed.
+  const [filters, show] = useOptimistic(current);
   const first = market.data?.pages[0];
   const items = market.data?.pages.flatMap((page) => page.items) ?? [];
   const narrowed = Boolean(filters.q || filters.category || countFilters(filters));
 
-  const change = (part) =>
-    setParams(writeFilters({ ...filters, ...part }), { preventScrollReset: true });
+  const change = (part) => {
+    const next = { ...filters, ...part };
+    startTransition(async () => {
+      show(next);
+      const search = writeFilters(next).toString();
+      await navigate({ pathname: '/', search }, { preventScrollReset: true });
+    });
+  };
 
   const name =
     filters.category === 'free'

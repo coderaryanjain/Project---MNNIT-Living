@@ -45,6 +45,9 @@ export function Menu({ label, children, className = '', align = 'start', buttonC
         id={id}
         className={`menu-panel menu-${align}`}
         hidden={!open}
+        // Clicking a label puts the focus on whatever holds it. Without this that's the page
+        // behind, which would close the menu before the click lands.
+        tabIndex={-1}
         onClick={(event) => event.target.closest('a') && setOpen(false)}
       >
         {open && children}

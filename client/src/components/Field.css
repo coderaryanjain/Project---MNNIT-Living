@@ -53,3 +53,19 @@ textarea.input {
   display: block;
   resize: vertical;
 }
+
+.select {
+  position: relative;
+}
+
+.select .input {
+  padding-right: 44px;
+  appearance: none;
+}
+
+.select svg {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  pointer-events: none;
+}

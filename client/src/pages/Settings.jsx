@@ -5,6 +5,7 @@ import { LIMITS } from '../../../shared/limits.js';
 import { Dialog } from '../components/Dialog.jsx';
 import { Field, FieldGroup } from '../components/Field.jsx';
 import { EmailField, Form, PasswordField, TextField } from '../components/Form.jsx';
+import { Icon } from '../components/Icon.jsx';
 import { Badge } from '../components/Person.jsx';
 import { SpotPicker } from '../components/SpotPicker.jsx';
 import { signOut, updateUser } from '../lib/account.js';
@@ -80,16 +81,19 @@ function Details({ user }) {
       />
       <Field label="Passing out in (optional)" error={form.fields.year}>
         {(props) => (
-          <select
-            {...props}
-            value={form.values.year ?? ''}
-            onChange={(event) => form.change({ year: Number(event.target.value) || null })}
-          >
-            <option value="">Not saying</option>
-            {years.map((value) => (
-              <option key={value}>{value}</option>
-            ))}
-          </select>
+          <div className="select">
+            <select
+              {...props}
+              value={form.values.year ?? ''}
+              onChange={(event) => form.change({ year: Number(event.target.value) || null })}
+            >
+              <option value="">Not saying</option>
+              {years.map((value) => (
+                <option key={value}>{value}</option>
+              ))}
+            </select>
+            <Icon name="down" size={20} />
+          </div>
         )}
       </Field>
       <FieldGroup

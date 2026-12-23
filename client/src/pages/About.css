@@ -17,6 +17,21 @@
   max-width: 16ch;
 }
 
+@media (min-width: 1000px) {
+  .about-words {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 38rem);
+    column-gap: 64px;
+  }
+
+  .about-words .title {
+    grid-row: 1 / span 4;
+  }
+
+  .about-words section {
+    grid-column: 2;
+  }
+}
+
 .about-words section {
   display: grid;
   gap: 14px;

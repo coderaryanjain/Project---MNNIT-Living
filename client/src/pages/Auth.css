@@ -49,10 +49,12 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
   }
 
+  /* Starts under the logo, however wide the screen is. */
   .auth-form {
-    justify-self: end;
-    padding-right: clamp(48px, 7vw, 120px);
-    max-width: calc(26rem + var(--gutter) + clamp(48px, 7vw, 120px));
+    --edge: max(var(--gutter), (100vw - var(--page)) / 2);
+
+    max-width: calc(26rem + var(--edge) + 48px);
+    padding-inline: var(--edge) 48px;
   }
 }
 

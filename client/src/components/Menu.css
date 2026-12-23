@@ -16,6 +16,10 @@
     0 0 0 1px var(--line);
 }
 
+.menu-panel:focus {
+  outline: none;
+}
+
 .menu-start {
   left: 0;
 }
