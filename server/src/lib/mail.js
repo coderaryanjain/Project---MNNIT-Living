@@ -37,6 +37,17 @@ export function createMail(config, send = pickSender(config)) {
         page(`/inbox/${chat}`, 'Reply'),
       ),
 
+    report: (to, { kind, title, reason, details }) =>
+      post(
+        to,
+        `Reported: ${title}`,
+        [`Someone reported a ${kind}: ${title}.`, `Reason: ${reason}.`, details].filter(Boolean),
+        page('/admin', 'Open reports'),
+      ),
+
+    feedback: (to, { message, from }) =>
+      post(to, 'Feedback on MNNIT Living', [message, from ? `From ${from}` : 'No address left.']),
+
     emailChanged: (to, email) =>
       post(to, 'Your sign-in address was changed', [
         `Your MNNIT Living account now signs in with ${email}.`,

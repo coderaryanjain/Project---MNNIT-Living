@@ -3,7 +3,9 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { COLLEGE_DOMAIN, isCollegeEmail, LIMITS } from '../../../shared/limits.js';
 import { unreadFor } from '../lib/chats.js';
+import { removePerson } from '../lib/cleanup.js';
 import { startCode } from '../lib/codes.js';
+import { clearCookie } from '../lib/cookies.js';
 import { notFound, Problem } from '../lib/errors.js';
 import { checkId } from '../lib/ids.js';
 import { email, line, name, password, read, spot } from '../lib/inputs.js';
@@ -82,6 +84,14 @@ export function meRoutes(site) {
     res.json({ pending: await startCode(site, res, details) });
   });
 
+  router.delete('/', limits.secrets, async (req, res) => {
+    const form = read(z.object({ password: secret }), req.body);
+    await checkPassword(req.user, form.password, 'password');
+    await removePerson(site, req.user);
+    clearCookie(res, config, 'sid');
+    res.json({ ok: true });
+  });
+
   router.get('/listings', async (req, res) => {
     const mine = await Listing.find({ seller: req.user._id }).sort({ createdAt: -1 });
     const views = await cards(site, mine, req.user);
@@ -119,7 +129,7 @@ export function meRoutes(site) {
   return router;
 }
 
-export async function checkPassword(user, given, field) {
+async function checkPassword(user, given, field) {
   if (!(await bcrypt.compare(given, user.passwordHash ?? ''))) {
     throw new Problem(400, 'Check your password.', { [field]: "That's not your password." });
   }

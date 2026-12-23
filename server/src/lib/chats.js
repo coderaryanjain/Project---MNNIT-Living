@@ -165,6 +165,14 @@ export async function markRead(site, chat, reader) {
   site.live.tell(reader._id, 'cleared', { id, unread: await unreadFor(reader._id) });
 }
 
+// Something about the listing changed, so open chats about it should look again.
+export async function tellChats(site, listing) {
+  for (const chat of await Conversation.find({ listing })) {
+    const id = String(chat._id);
+    for (const user of [chat.buyer, chat.seller]) site.live.tell(user, 'changed', { id });
+  }
+}
+
 export async function passTyping(site, userId, id) {
   if (!isObjectIdOrHexString(id)) return;
   const typist = await User.findById(userId);

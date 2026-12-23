@@ -1,8 +1,43 @@
+import { Code } from '../models/Code.js';
+import { Conversation } from '../models/Conversation.js';
+import { Feedback } from '../models/Feedback.js';
 import { Listing } from '../models/Listing.js';
+import { Message } from '../models/Message.js';
+import { Report } from '../models/Report.js';
 import { Save } from '../models/Save.js';
+import { User } from '../models/User.js';
+import { other, roleOf, tellChats } from './chats.js';
+import { closeSessions } from './sessions.js';
 
 export async function removeListing(site, listing) {
   await Listing.deleteOne({ _id: listing._id });
   await Save.deleteMany({ listing: listing._id });
   await site.photos.drop(listing.photos);
+  await tellChats(site, listing._id);
+}
+
+// The person goes last, so that if this stops halfway it can simply be run again.
+export async function removePerson(site, person) {
+  const id = person._id;
+  await closeSessions(site, id);
+  for (const listing of await Listing.find({ seller: id })) await removeListing(site, listing);
+  await Promise.all([
+    Save.deleteMany({ user: id }),
+    Code.deleteMany({ email: { $in: [person.email, person.collegeEmail].filter(Boolean) } }),
+    Report.deleteMany({ about: id }),
+    Report.updateMany({ reporter: id }, { reporter: null }),
+    Feedback.updateMany({ user: id }, { $unset: { user: 1, email: 1 } }),
+    User.updateMany({ blocked: id }, { $pull: { blocked: id } }),
+  ]);
+
+  // The other person keeps the chat. When both have gone, so does it.
+  const chats = await Conversation.find({ $or: [{ buyer: id }, { seller: id }] });
+  const others = chats.map((chat) => chat[other[roleOf(chat, person)]]);
+  const staying = new Set((await User.find({ _id: { $in: others } }).distinct('_id')).map(String));
+  const empty = chats.filter((chat, i) => !staying.has(String(others[i]))).map((chat) => chat._id);
+  await Message.deleteMany({ conversation: { $in: empty } });
+  await Conversation.deleteMany({ _id: { $in: empty } });
+
+  await User.deleteOne({ _id: id });
+  chats.forEach((chat, i) => site.live.tell(others[i], 'changed', { id: String(chat._id) }));
 }

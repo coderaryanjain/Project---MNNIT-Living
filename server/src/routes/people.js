@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { notFound } from '../lib/errors.js';
 import { checkId } from '../lib/ids.js';
 import { cards, onSale, visible } from '../lib/market.js';
+import { fileReport } from '../lib/reports.js';
+import { signedIn } from '../lib/sessions.js';
 import { personView } from '../lib/views.js';
 import { Listing } from '../models/Listing.js';
 import { User } from '../models/User.js';
@@ -30,6 +32,13 @@ export function peopleRoutes(site) {
   router.param('id', checkId('person'));
   router.get('/:id', async (req, res) => {
     res.json(await showPerson(site, req.params.id, req.user));
+  });
+  router.post('/:id/report', signedIn, site.limits.reports, async (req, res) => {
+    const person = await User.findById(req.params.id);
+    if (!person) throw notFound('person');
+    const { _id, name } = person;
+    await fileReport(site, req, { kind: 'person', target: _id, about: _id, title: name });
+    res.status(201).json({ ok: true });
   });
   return router;
 }

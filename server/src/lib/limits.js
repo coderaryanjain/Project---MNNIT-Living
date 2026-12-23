@@ -33,6 +33,8 @@ export function createLimits(config) {
     ),
     posts: limit(100, HOUR, person, "That's a lot of posting. Take a break for an hour."),
     messages: limit(60, 1, person, "You're sending messages very fast. Wait a minute."),
+    reports: limit(30, HOUR, person, "That's a lot of reports. Try again in an hour."),
+    feedback: limit(30, HOUR, person, "That's a lot of feedback. Try again in an hour."),
     secrets: limit(20, HOUR, person, 'Too many tries. Wait an hour.', {
       skipSuccessfulRequests: true,
     }),

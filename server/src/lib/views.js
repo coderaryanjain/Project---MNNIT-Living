@@ -1,3 +1,5 @@
+import { isAdmin } from './admins.js';
+
 // What each reader is allowed to see. Nothing leaves the server except through these.
 export const meView = (user, config) => ({
   id: String(user._id),
@@ -9,7 +11,7 @@ export const meView = (user, config) => ({
   year: user.year,
   spot: user.spot,
   emailAlerts: user.emailAlerts,
-  admin: config.admins.includes(user.email),
+  admin: isAdmin(config, user),
 });
 
 export const personView = (user) =>
@@ -55,6 +57,20 @@ export const chatView = (site, chat, { role, person, listing, closed }) => ({
   unread: chat.unread[role],
   seenAt: chat.readAt[role === 'buyer' ? 'seller' : 'buyer'],
   closed,
+});
+
+export const reportView = (report, listing) => ({
+  id: String(report._id),
+  kind: report.kind,
+  title: report.title,
+  reason: report.reason,
+  details: report.details,
+  at: report.createdAt,
+  reporter: personView(report.reporter),
+  about: { ...personView(report.about), suspended: report.about?.suspended },
+  targetId: String(report.target),
+  gone: report.kind === 'listing' && !listing,
+  hidden: Boolean(listing?.hidden),
 });
 
 export const listingView = (site, listing, { reader, saved = false, chat } = {}) => {

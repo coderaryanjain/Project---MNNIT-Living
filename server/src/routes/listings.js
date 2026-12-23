@@ -2,13 +2,15 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { CATEGORIES, CONDITIONS } from '../../../shared/categories.js';
 import { LIMITS } from '../../../shared/limits.js';
-import { chatAbout, refuseIfClosed, sendMessage } from '../lib/chats.js';
+import { isAdmin } from '../lib/admins.js';
+import { chatAbout, refuseIfClosed, sendMessage, tellChats } from '../lib/chats.js';
 import { removeListing } from '../lib/cleanup.js';
 import { notFound, Problem } from '../lib/errors.js';
 import { checkId } from '../lib/ids.js';
 import { line, messageForm, read, spot, text } from '../lib/inputs.js';
 import { browse, moreLike, picks } from '../lib/market.js';
 import { takePhotos } from '../lib/photos.js';
+import { fileReport } from '../lib/reports.js';
 import { signedIn } from '../lib/sessions.js';
 import { listingView, messageView } from '../lib/views.js';
 import { Conversation } from '../models/Conversation.js';
@@ -50,15 +52,16 @@ const order = z
 
 const sellerFields = 'name collegeEmail course year createdAt sample suspended';
 
-export async function findListing(id, reader) {
+export async function findListing(site, id, reader) {
   const listing = await Listing.findById(id).populate('seller', sellerFields);
-  const mine = Boolean(listing && reader && listing.seller._id.equals(reader._id));
-  if (!listing || (!mine && (listing.hidden || listing.paused))) throw notFound('listing');
+  if (!listing) throw notFound('listing');
+  const theirs = reader && (listing.seller._id.equals(reader._id) || isAdmin(site.config, reader));
+  if ((listing.hidden || listing.paused) && !theirs) throw notFound('listing');
   return listing;
 }
 
 export async function showListing(site, id, reader) {
-  const listing = await findListing(id, reader);
+  const listing = await findListing(site, id, reader);
   if (!reader) return { listing: listingView(site, listing) };
   const [saved, chat] = await Promise.all([
     Save.exists({ user: reader._id, listing: id }),
@@ -73,7 +76,7 @@ export function listingRoutes(site) {
   router.param('id', checkId('listing'));
 
   const own = async (req) => {
-    const listing = await findListing(req.params.id, req.user);
+    const listing = await findListing(site, req.params.id, req.user);
     if (!listing.seller._id.equals(req.user._id)) {
       throw new Problem(403, 'Only the seller can do that.');
     }
@@ -86,7 +89,7 @@ export function listingRoutes(site) {
   router.get('/picks', async (req, res) => res.json(await picks(site, req.user)));
   router.get('/:id', (req, res) => show(req, res, req.params.id));
   router.get('/:id/more', async (req, res) => {
-    res.json(await moreLike(site, await findListing(req.params.id, req.user), req.user));
+    res.json(await moreLike(site, await findListing(site, req.params.id, req.user), req.user));
   });
 
   router.use(signedIn);
@@ -129,6 +132,7 @@ export function listingRoutes(site) {
       throw error;
     }
     await photos.drop(before.filter((photo) => !places.includes(photo.key)));
+    await tellChats(site, listing._id);
     return show(req, res, listing._id);
   });
 
@@ -140,6 +144,7 @@ export function listingRoutes(site) {
     );
     listing.status = status;
     await listing.save();
+    await tellChats(site, listing._id);
     return show(req, res, listing._id);
   });
 
@@ -150,7 +155,7 @@ export function listingRoutes(site) {
 
   router.post('/:id/messages', limits.messages, async (req, res) => {
     const form = read(messageForm, req.body);
-    const listing = await findListing(req.params.id, req.user);
+    const listing = await findListing(site, req.params.id, req.user);
     if (listing.seller._id.equals(req.user._id)) {
       throw new Problem(400, 'This is your own listing.');
     }
@@ -162,8 +167,14 @@ export function listingRoutes(site) {
     res.status(201).json({ conversation: String(chat._id), message: messageView(message) });
   });
 
+  router.post('/:id/report', limits.reports, async (req, res) => {
+    const { _id, title, seller } = await findListing(site, req.params.id, req.user);
+    await fileReport(site, req, { kind: 'listing', target: _id, about: seller._id, title });
+    res.status(201).json({ ok: true });
+  });
+
   router.put('/:id/save', async (req, res) => {
-    const listing = await findListing(req.params.id, req.user);
+    const listing = await findListing(site, req.params.id, req.user);
     const save = { user: req.user._id, listing: listing._id };
     await Save.updateOne(save, save, { upsert: true });
     res.json({ saved: true });
