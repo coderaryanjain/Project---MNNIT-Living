@@ -1,19 +1,39 @@
 {
-  "name": "mnnitliivng",
-  "version": "1.0.0",
-  "description": "",
-  "main": "app.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "nodemon src/app.js -e js,hbs"
-  },
-  "keywords": [],
-  "author": "",
+  "name": "mnnit-living",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Buy and sell on the MNNIT campus",
+  "author": "Aryan Jain",
+  "contributors": [
+    "Devansh"
+  ],
   "license": "ISC",
-  "dependencies": {
-    "express": "^4.18.2",
-    "hbs": "^4.2.0",
-    "mongoose": "^7.3.0",
-    "nodemon": "^2.0.22"
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "build": "npm run build --workspace client",
+    "start": "npm start --workspace server",
+    "test": "npm run test:api && npm run test:web",
+    "test:api": "node --test \"server/test/*.test.js\"",
+    "test:web": "npm run build && playwright test",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.66.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "lighthouse": "^13.8.0",
+    "prettier": "^3.10.3"
   }
 }

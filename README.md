@@ -1,6 +1,14 @@
-# Project - MNNIT Living
- 
-To run this locally
-1) open in terminal
-2) type npm run dev
-3) go to localhost:3000
+# MNNIT Living
+
+Buy and sell used things on the MNNIT campus.
+
+## Run it
+
+You need Node 24 or newer.
+
+```
+npm install
+npm run dev
+```
+
+Then open http://localhost:3000.
