@@ -1,5 +1,6 @@
 import { useLocation, useNavigate } from 'react-router';
 import { put } from './api.js';
+import { keepDraft, readDraft } from './draft.js';
 import { useMe } from './queries.js';
 
 // Runs `action` for someone who is signed in. Anyone else signs in first and comes back here.
@@ -10,14 +11,14 @@ export function useGate() {
   const { pathname, search } = useLocation();
   return (action, later) => {
     if (user) return action();
-    if (later) sessionStorage.setItem('save-later', later);
+    if (later) keepDraft('save-later', later);
     return navigate(`/signin?next=${encodeURIComponent(pathname + search)}`);
   };
 }
 
 export async function finishLater() {
-  const id = sessionStorage.getItem('save-later');
-  sessionStorage.removeItem('save-later');
+  const id = readDraft('save-later');
+  keepDraft('save-later', '');
   if (id) await put(`/listings/${id}/save`).catch(() => {});
 }
 

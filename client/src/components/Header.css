@@ -6,6 +6,7 @@
 }
 
 .top-brand {
+  display: flex;
   text-decoration: none;
   border-radius: var(--radius);
 }

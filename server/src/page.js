@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isObjectIdOrHexString } from 'mongoose';
-import { conditionName } from '../../shared/categories.js';
+import { conditionLine } from '../../shared/categories.js';
 import { price } from '../../shared/format.js';
 import { spotName } from '../../shared/spots.js';
 import { notFound, Problem } from './lib/errors.js';
@@ -92,7 +92,7 @@ async function listing(site, id, reader) {
     status === 'available' ? `${amount ? price(amount) : 'free'} at ${spotName(spot)}` : status;
   return {
     title: `${title}, ${tail}`,
-    description: shorten(`${conditionName(condition)}. ${description}`),
+    description: shorten(`${conditionLine(condition)}. ${description}`),
     image: photo.medium,
     type: 'product',
     first: { listing: found },

@@ -1,0 +1,121 @@
+import { useRef, useState } from 'react';
+import { Link, useParams } from 'react-router';
+import { conditionLine } from '../../../shared/categories.js';
+import { price } from '../../../shared/format.js';
+import { findSpot } from '../../../shared/spots.js';
+import { Gallery } from '../components/Gallery.jsx';
+import { MessageBox } from '../components/MessageBox.jsx';
+import { NotHere } from '../components/NotHere.jsx';
+import { OwnerTools } from '../components/OwnerTools.jsx';
+import { PersonLine } from '../components/Person.jsx';
+import { ReportButton } from '../components/ReportButton.jsx';
+import { SaveButton } from '../components/SaveButton.jsx';
+import { ShareButton } from '../components/ShareButton.jsx';
+import { Stamp } from '../components/Stamp.jsx';
+import { Tag } from '../components/Tag.jsx';
+import { Grid } from '../components/Tile.jsx';
+import { Trouble } from '../components/Trouble.jsx';
+import { useItems, useListing } from '../lib/queries.js';
+import { ago } from '../lib/time.js';
+import { useTitle } from '../lib/title.js';
+import './Listing.css';
+
+export default function Listing() {
+  const { id } = useParams();
+  const { data, error, refetch } = useListing(id);
+  const listing = data?.listing;
+  useTitle(listing?.title);
+
+  if (error?.status === 404) {
+    return (
+      <NotHere title="This isn’t here any more">
+        It may have been sold and taken down, or the link is wrong.
+      </NotHere>
+    );
+  }
+  if (!listing) {
+    return (
+      <div className="wrap listing-wait">{error && <Trouble error={error} retry={refetch} />}</div>
+    );
+  }
+  return (
+    <>
+      <Details key={id} listing={listing} />
+      <More id={id} />
+    </>
+  );
+}
+
+function Details({ listing }) {
+  const { id, title, description, photos, seller, mine, status, spot, conversation } = listing;
+  const [justSold, setJustSold] = useState(false);
+  const field = useRef(null);
+  const place = findSpot(spot);
+  // Coming from a tile, the seller and the rest arrive a moment after the photo and price.
+  const theirs = Boolean(seller) && !mine;
+
+  const write = () => {
+    field.current.scrollIntoView({ block: 'center' });
+    field.current.focus({ preventScroll: true });
+  };
+
+  return (
+    <article className="wrap listing">
+      <Gallery id={id} photos={photos} title={title}>
+        <Stamp status={status} fresh={justSold} />
+        <Tag spot={spot} seed={id} className="gallery-tag" />
+      </Gallery>
+
+      <div className="listing-words">
+        <div>
+          <p className="listing-price">{price(listing.price)}</p>
+          <h1 className="listing-title">{title}</h1>
+          <p className="listing-facts">
+            {conditionLine(listing.condition)}. Pick up at{' '}
+            {place.hostel ? place.name : `the ${place.name.toLowerCase()}`}. Posted{' '}
+            {ago(listing.createdAt)}.
+          </p>
+        </div>
+        {mine && <OwnerTools listing={listing} onSold={() => setJustSold(true)} />}
+        {description && <p className="listing-description">{description}</p>}
+        {theirs && <PersonLine person={seller} />}
+        {theirs && <MessageBox listing={listing} field={field} />}
+        {seller && (
+          <div className="listing-actions">
+            {theirs && <SaveButton item={listing} label />}
+            <ShareButton title={title} />
+            {theirs && <ReportButton path={`/listings/${id}`} what="this listing" />}
+          </div>
+        )}
+      </div>
+
+      {theirs && status !== 'sold' && (
+        <div className="listing-bar">
+          <span className="listing-bar-price">{price(listing.price)}</span>
+          {conversation ? (
+            <Link to={`/inbox/${conversation}`} className="button">
+              Open the chat
+            </Link>
+          ) : (
+            <button type="button" className="button" onClick={write}>
+              Message {seller.name.split(' ')[0]}
+            </button>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}
+
+function More({ id }) {
+  const { data } = useItems(['more', id], `/listings/${id}/more`);
+  if (!data?.items.length) return null;
+  return (
+    <section className="wrap listing-more" aria-labelledby="more">
+      <h2 id="more" className="subtitle">
+        More like this
+      </h2>
+      <Grid items={data.items} />
+    </section>
+  );
+}

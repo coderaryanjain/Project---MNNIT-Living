@@ -1,0 +1,28 @@
+.owner {
+  display: grid;
+  gap: 8px;
+}
+
+.owner-main {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.owner-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+
+.owner-note {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.owner-note svg {
+  flex: none;
+  margin-top: 2px;
+}

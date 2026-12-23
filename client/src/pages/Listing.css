@@ -1,0 +1,98 @@
+.listing {
+  display: grid;
+  gap: 48px clamp(28px, 4vw, 64px);
+  padding-top: 28px;
+}
+
+@media (min-width: 1000px) {
+  .listing {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.listing-wait {
+  min-height: 70vh;
+}
+
+.listing-words {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+  max-width: 40rem;
+}
+
+.listing-price {
+  font-size: clamp(3rem, 6vw, 5.5rem);
+  font-weight: 800;
+  font-stretch: 80%;
+  line-height: 0.9;
+  letter-spacing: -0.025em;
+}
+
+.listing-title {
+  margin-top: 12px;
+  font-size: clamp(1.6rem, 2.6vw, 2.25rem);
+  font-weight: 650;
+  font-stretch: 92%;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.listing-facts {
+  margin-top: 8px;
+  color: var(--muted);
+}
+
+.listing-description {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.listing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+
+.listing-more {
+  margin-top: 72px;
+}
+
+.listing-more .subtitle {
+  margin-bottom: 18px;
+}
+
+.listing-bar {
+  display: none;
+}
+
+@media (max-width: 759px) {
+  .listing {
+    padding-top: 0;
+    gap: 40px;
+  }
+
+  /* Stays above the phone bar until the listing has scrolled past. */
+  .listing-bar {
+    position: sticky;
+    z-index: 5;
+    bottom: var(--bar);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-inline: calc(-1 * var(--gutter));
+    padding: 10px var(--gutter);
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+
+  .listing-bar-price {
+    font-size: 1.75rem;
+    font-weight: 800;
+    font-stretch: 80%;
+    line-height: 1;
+  }
+}

@@ -1,0 +1,8 @@
+.not-here {
+  padding-block: clamp(40px, 9vw, 120px);
+}
+
+.not-here p {
+  max-width: 34rem;
+  margin-block: 16px 24px;
+}
