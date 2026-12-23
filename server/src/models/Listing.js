@@ -1,6 +1,12 @@
 import { Schema, model } from 'mongoose';
 import { searchText } from '../lib/search.js';
 
+// Who it's reserved for, and at what price. Only those two people ever see this.
+const deal = new Schema(
+  { buyer: { type: Schema.Types.ObjectId, ref: 'User' }, price: Number },
+  { _id: false },
+);
+
 const schema = new Schema(
   {
     seller: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
@@ -12,6 +18,7 @@ const schema = new Schema(
     spot: { type: String, required: true },
     photos: [{ _id: false, key: String, width: Number, height: Number, color: String }],
     status: { type: String, enum: ['available', 'reserved', 'sold'], default: 'available' },
+    deal,
     hidden: { type: Boolean, default: false },
     // Set while the seller is suspended.
     paused: { type: Boolean, default: false },

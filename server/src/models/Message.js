@@ -6,7 +6,13 @@ const schema = new Schema(
   {
     conversation: { type: ObjectId, ref: 'Conversation', required: true },
     from: { type: ObjectId, ref: 'User', required: true },
+    // A note is something that happened, such as an offer being accepted.
+    kind: { type: String, enum: ['text', 'offer', 'note'], default: 'text' },
     text: { type: String, required: true },
+    offer: {
+      amount: Number,
+      status: { type: String, enum: ['open', 'accepted', 'declined', 'replaced'] },
+    },
     // Made up by the sender's browser, so sending again after a lost connection is harmless.
     clientId: { type: String, required: true },
   },

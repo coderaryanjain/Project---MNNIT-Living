@@ -1,4 +1,5 @@
 import { isAdmin } from './admins.js';
+import { takesOffers } from './deals.js';
 
 // What each reader is allowed to see. Nothing leaves the server except through these.
 export const meView = (user, config) => ({
@@ -43,7 +44,11 @@ export const cardView = (site, listing) => ({
 export const messageView = (message) => ({
   id: String(message._id),
   from: String(message.from),
+  kind: message.kind,
   text: message.text,
+  ...(message.kind === 'offer' && {
+    offer: { amount: message.offer.amount, status: message.offer.status },
+  }),
   at: message.createdAt,
   clientId: message.clientId,
 });
@@ -57,7 +62,15 @@ export const chatView = (site, chat, { role, person, listing, closed }) => ({
   unread: chat.unread[role],
   seenAt: chat.readAt[role === 'buyer' ? 'seller' : 'buyer'],
   closed,
+  canOffer: !closed && takesOffers(listing),
+  deal: dealFor(chat, listing),
 });
+
+// Shown only in the chat of the person it's reserved for.
+const dealFor = (chat, listing) =>
+  listing?.status === 'reserved' && listing.deal?.buyer.equals(chat.buyer)
+    ? { price: listing.deal.price }
+    : null;
 
 export const reportView = (report, listing) => ({
   id: String(report._id),

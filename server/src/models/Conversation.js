@@ -11,6 +11,8 @@ const schema = new Schema(
     buyer: { type: ObjectId, ref: 'User', required: true, index: true },
     seller: { type: ObjectId, ref: 'User', required: true, index: true },
     last: { text: String, from: ObjectId, at: Date },
+    // The newest offer. Older ones can't be accepted, whatever their status says.
+    openOffer: { type: ObjectId, default: null },
     unread: each({ type: Number, default: 0 }),
     readAt: each({ type: Date, default: null }),
     // Whether they've already had an email about this chat since they last read it.

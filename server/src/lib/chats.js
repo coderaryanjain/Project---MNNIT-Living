@@ -101,24 +101,27 @@ export async function refuseIfClosed(reader, personId) {
   return person;
 }
 
-export async function sendMessage(site, chat, sender, { text, clientId }) {
+// `says` is the line for the email when it isn't simply something they wrote.
+export async function sendMessage(site, chat, sender, { says, ...content }) {
   const from = roleOf(chat, sender);
   const to = other[from];
   const person = await refuseIfClosed(sender, chat[to]);
 
+  const { kind, text, clientId } = content;
   const same = { conversation: chat._id, from: sender._id, clientId };
   let message;
   try {
-    message = await Message.create({ ...same, text });
+    message = await Message.create({ ...content, ...same });
   } catch (error) {
     if (error.code === 11000) return Message.findOne(same);
     throw error;
   }
 
   const at = message.createdAt;
-  await Conversation.updateOne(
+  const before = await Conversation.findOneAndUpdate(
     { _id: chat._id },
     {
+      ...(kind === 'offer' && { openOffer: message._id }),
       last: { text, from: sender._id, at },
       [`unread.${from}`]: 0,
       [`readAt.${from}`]: at,
@@ -126,6 +129,12 @@ export async function sendMessage(site, chat, sender, { text, clientId }) {
       $inc: { [`unread.${to}`]: 1 },
     },
   );
+  if (kind === 'offer' && before.openOffer) {
+    await Message.updateOne(
+      { _id: before.openOffer, 'offer.status': 'open' },
+      { 'offer.status': 'replaced' },
+    );
+  }
   for (const user of [sender._id, person._id]) {
     site.live.tell(user, 'message', {
       conversation: String(chat._id),
@@ -133,12 +142,12 @@ export async function sendMessage(site, chat, sender, { text, clientId }) {
       unread: await unreadFor(user),
     });
   }
-  emailIfAway(site, chat, { sender, person, role: to, text }).catch(console.error);
+  emailIfAway(site, chat, { sender, person, role: to, text, says }).catch(console.error);
   return message;
 }
 
 // One email per chat until they come back and read it.
-async function emailIfAway(site, chat, { sender, person, role, text }) {
+async function emailIfAway(site, chat, { sender, person, role, text, says }) {
   if (!person.emailAlerts || person.sample || site.live.isHere(person._id)) return;
   const claim = await Conversation.updateOne(
     { _id: chat._id, [`alerted.${role}`]: false },
@@ -149,6 +158,7 @@ async function emailIfAway(site, chat, { sender, person, role, text }) {
     from: sender.name,
     title: chat.title,
     text,
+    says,
     chat: chat._id,
   });
 }

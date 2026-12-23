@@ -21,6 +21,9 @@ export async function removePerson(site, person) {
   const id = person._id;
   await closeSessions(site, id);
   for (const listing of await Listing.find({ seller: id })) await removeListing(site, listing);
+  // Whatever was promised to them goes back up.
+  await Listing.updateMany({ 'deal.buyer': id, status: 'reserved' }, { status: 'available' });
+  await Listing.updateMany({ 'deal.buyer': id }, { $unset: { deal: 1 } });
   await Promise.all([
     Save.deleteMany({ user: id }),
     Code.deleteMany({ email: { $in: [person.email, person.collegeEmail].filter(Boolean) } }),

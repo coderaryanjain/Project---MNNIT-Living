@@ -64,6 +64,17 @@ export const messageForm = z.object({
   clientId: z.string().min(1).max(80),
 });
 
+const wholeRupees = 'Offer a whole number of rupees.';
+
+export const offerForm = z.object({
+  amount: z
+    .number(wholeRupees)
+    .int(wholeRupees)
+    .min(1, wholeRupees)
+    .max(LIMITS.price, "That's more than anything here can cost."),
+  clientId: z.string().min(1).max(80),
+});
+
 export function read(schema, input) {
   const result = schema.safeParse(input ?? {});
   if (result.success) return result.data;

@@ -7,8 +7,9 @@ import { chatAbout, refuseIfClosed, sendMessage, tellChats } from '../lib/chats.
 import { removeListing } from '../lib/cleanup.js';
 import { notFound, Problem } from '../lib/errors.js';
 import { checkId } from '../lib/ids.js';
-import { line, messageForm, read, spot, text } from '../lib/inputs.js';
+import { line, messageForm, offerForm, read, spot, text } from '../lib/inputs.js';
 import { browse, moreLike, picks } from '../lib/market.js';
+import { endDeal, makeOffer, refuseOffers } from '../lib/offers.js';
 import { takePhotos } from '../lib/photos.js';
 import { fileReport } from '../lib/reports.js';
 import { signedIn } from '../lib/sessions.js';
@@ -142,8 +143,11 @@ export function listingRoutes(site) {
       z.object({ status: z.enum(['available', 'reserved', 'sold'], 'Pick what happened to it.') }),
       req.body,
     );
+    const buyer = listing.deal?.buyer;
     listing.status = status;
+    if (status === 'available') listing.deal = undefined;
     await listing.save();
+    if (status === 'available' && buyer) await endDeal(site, listing, buyer, req.user);
     await tellChats(site, listing._id);
     return show(req, res, listing._id);
   });
@@ -153,19 +157,25 @@ export function listingRoutes(site) {
     res.json({ ok: true });
   });
 
-  router.post('/:id/messages', limits.messages, async (req, res) => {
-    const form = read(messageForm, req.body);
+  // What a buyer writes from the listing itself, before there is a chat.
+  const firstWords = (form, check, send) => async (req, res) => {
+    const words = read(form, req.body);
     const listing = await findListing(site, req.params.id, req.user);
     if (listing.seller._id.equals(req.user._id)) {
       throw new Problem(400, 'This is your own listing.');
     }
-    const known = await Conversation.exists({ listing: listing._id, buyer: req.user._id });
-    if (listing.status === 'sold' && !known) throw new Problem(409, "It's been sold.");
+    await check(listing, req.user);
     await refuseIfClosed(req.user, listing.seller._id);
     const chat = await chatAbout(listing, req.user);
-    const message = await sendMessage(site, chat, req.user, form);
+    const message = await send(site, chat, req.user, words);
     res.status(201).json({ conversation: String(chat._id), message: messageView(message) });
-  });
+  };
+  const refuseSold = async (listing, buyer) => {
+    const known = await Conversation.exists({ listing: listing._id, buyer: buyer._id });
+    if (listing.status === 'sold' && !known) throw new Problem(409, "It's been sold.");
+  };
+  router.post('/:id/messages', limits.messages, firstWords(messageForm, refuseSold, sendMessage));
+  router.post('/:id/offers', limits.messages, firstWords(offerForm, refuseOffers, makeOffer));
 
   router.post('/:id/report', limits.reports, async (req, res) => {
     const { _id, title, seller } = await findListing(site, req.params.id, req.user);

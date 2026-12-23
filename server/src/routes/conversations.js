@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { findChat, history, inbox, markRead, sendMessage, showChats } from '../lib/chats.js';
 import { checkId } from '../lib/ids.js';
-import { messageForm, read } from '../lib/inputs.js';
+import { messageForm, offerForm, read } from '../lib/inputs.js';
+import { answerOffer, makeOffer } from '../lib/offers.js';
 import { signedIn } from '../lib/sessions.js';
 import { messageView } from '../lib/views.js';
 
@@ -28,6 +29,20 @@ export function conversationRoutes(site) {
     const message = await sendMessage(site, chat, req.user, read(messageForm, req.body));
     res.status(201).json({ message: messageView(message) });
   });
+
+  router.post('/:id/offers', site.limits.messages, async (req, res) => {
+    const chat = await findChat(req.params.id, req.user);
+    const message = await makeOffer(site, chat, req.user, read(offerForm, req.body));
+    res.status(201).json({ message: messageView(message) });
+  });
+
+  const answer = (status) => async (req, res) => {
+    const chat = await findChat(req.params.id, req.user);
+    await answerOffer(site, chat, req.user, req.params.offer, status);
+    res.json({ ok: true });
+  };
+  router.post('/:id/offers/:offer/accept', answer('accepted'));
+  router.post('/:id/offers/:offer/decline', answer('declined'));
 
   router.post('/:id/read', async (req, res) => {
     const chat = await findChat(req.params.id, req.user);
