@@ -49,10 +49,15 @@ export function signedIn(req, res, next) {
 }
 
 export async function closeSession(site, req, res) {
-  if (req.session) await Session.deleteOne({ _id: req.session._id });
+  if (req.session) {
+    await Session.deleteOne({ _id: req.session._id });
+    site.live.signOut([req.session._id]);
+  }
   clearCookie(res, site.config, 'sid');
 }
 
-export async function closeSessions(user, except) {
-  await Session.deleteMany({ user, _id: { $ne: except } });
+export async function closeSessions(site, user, except) {
+  const sessions = await Session.find({ user, _id: { $ne: except } }).distinct('_id');
+  await Session.deleteMany({ _id: { $in: sessions } });
+  site.live.signOut(sessions);
 }

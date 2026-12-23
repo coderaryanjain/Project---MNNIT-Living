@@ -2,12 +2,14 @@ import bcrypt from 'bcrypt';
 import { Router } from 'express';
 import { z } from 'zod';
 import { COLLEGE_DOMAIN, isCollegeEmail, LIMITS } from '../../../shared/limits.js';
+import { unreadFor } from '../lib/chats.js';
 import { startCode } from '../lib/codes.js';
-import { Problem } from '../lib/errors.js';
+import { notFound, Problem } from '../lib/errors.js';
+import { checkId } from '../lib/ids.js';
 import { email, line, name, password, read, spot } from '../lib/inputs.js';
 import { cards, visible } from '../lib/market.js';
 import { closeSessions, signedIn } from '../lib/sessions.js';
-import { meView } from '../lib/views.js';
+import { meView, personView } from '../lib/views.js';
 import { Listing } from '../models/Listing.js';
 import { Save } from '../models/Save.js';
 import { User } from '../models/User.js';
@@ -34,8 +36,15 @@ export function meRoutes(site) {
   const { config, limits } = site;
   const router = Router();
 
-  router.get('/', (req, res) => {
-    res.json({ user: req.user ? meView(req.user, config) : null });
+  router.param('id', checkId('person'));
+
+  router.get('/', async (req, res) => {
+    const { user } = req;
+    res.json(
+      user
+        ? { user: meView(user, config), unread: await unreadFor(user._id) }
+        : { user: null, unread: 0 },
+    );
   });
 
   router.use(signedIn);
@@ -51,7 +60,7 @@ export function meRoutes(site) {
     await checkPassword(req.user, form.current, 'current');
     req.user.passwordHash = await bcrypt.hash(form.password, config.hashRounds);
     await req.user.save();
-    await closeSessions(req.user._id, req.session._id);
+    await closeSessions(site, req.user._id, req.session._id);
     res.json({ user: meView(req.user, config) });
   });
 
@@ -85,6 +94,26 @@ export function meRoutes(site) {
       .populate({ path: 'listing', match: visible });
     const listings = saves.map((save) => save.listing).filter(Boolean);
     res.json({ items: await cards(site, listings, req.user) });
+  });
+
+  router.get('/blocked', async (req, res) => {
+    const people = await User.find({ _id: { $in: req.user.blocked } });
+    res.json({ people: people.map(personView) });
+  });
+
+  router.put('/blocked/:id', async (req, res) => {
+    const { id } = req.params;
+    if (req.user._id.equals(id)) throw new Problem(400, "You can't block yourself.");
+    if (!(await User.exists({ _id: id }))) throw notFound('person');
+    await User.updateOne({ _id: req.user._id }, { $addToSet: { blocked: id } });
+    site.live.tell(req.user._id, 'changed', {});
+    res.json({ blocked: true });
+  });
+
+  router.delete('/blocked/:id', async (req, res) => {
+    await User.updateOne({ _id: req.user._id }, { $pull: { blocked: req.params.id } });
+    site.live.tell(req.user._id, 'changed', {});
+    res.json({ blocked: false });
   });
 
   return router;

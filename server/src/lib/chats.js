@@ -1,0 +1,175 @@
+import { isObjectIdOrHexString } from 'mongoose';
+import { Conversation } from '../models/Conversation.js';
+import { Listing } from '../models/Listing.js';
+import { Message } from '../models/Message.js';
+import { User } from '../models/User.js';
+import { notFound, Problem } from './errors.js';
+import { visible } from './market.js';
+import { chatView, messageView } from './views.js';
+
+const PAGE = 40;
+
+export const other = { buyer: 'seller', seller: 'buyer' };
+export const roleOf = (chat, user) => (chat.buyer.equals(user._id) ? 'buyer' : 'seller');
+
+const takesPart = (user) => ({ $or: [{ buyer: user._id }, { seller: user._id }] });
+const started = { 'last.at': { $ne: null } };
+
+const reasons = {
+  deleted: 'This account was deleted, so nobody will read this.',
+  suspended: 'This account is suspended, so messages are off.',
+  'you-blocked': "You've blocked this person. Unblock them to write again.",
+  blocked: "You can't send messages in this chat.",
+};
+
+export function closedFor(reader, person) {
+  if (!person) return 'deleted';
+  if (person.suspended) return 'suspended';
+  if (reader.blocked.includes(person._id)) return 'you-blocked';
+  if (person.blocked.includes(reader._id)) return 'blocked';
+  return '';
+}
+
+export async function findChat(id, reader) {
+  const chat = await Conversation.findOne({ _id: id, ...takesPart(reader) });
+  if (!chat) throw notFound('chat');
+  return chat;
+}
+
+export async function showChats(site, chats, reader) {
+  const [people, listings] = await Promise.all([
+    User.find({ _id: { $in: chats.map((chat) => chat[other[roleOf(chat, reader)]]) } }),
+    Listing.find({ _id: { $in: chats.map((chat) => chat.listing) }, ...visible }),
+  ]);
+  const byId = new Map([...people, ...listings].map((item) => [String(item._id), item]));
+  return chats.map((chat) => {
+    const role = roleOf(chat, reader);
+    const person = byId.get(String(chat[other[role]]));
+    const listing = byId.get(String(chat.listing));
+    return chatView(site, chat, { role, person, listing, closed: closedFor(reader, person) });
+  });
+}
+
+export async function inbox(site, reader) {
+  const chats = await Conversation.find({ ...takesPart(reader), ...started })
+    .sort({ 'last.at': -1 })
+    .limit(100);
+  return { items: await showChats(site, chats, reader), unread: await unreadFor(reader._id) };
+}
+
+// How many chats have something new in them.
+export const unreadFor = (user) =>
+  Conversation.countDocuments({
+    $or: [
+      { buyer: user, 'unread.buyer': { $gt: 0 } },
+      { seller: user, 'unread.seller': { $gt: 0 } },
+    ],
+  });
+
+export async function history(chat, before) {
+  if (before && !isObjectIdOrHexString(before)) throw notFound('message');
+  const found = await Message.find({
+    conversation: chat._id,
+    ...(before && { _id: { $lt: before } }),
+  })
+    .sort({ _id: -1 })
+    .limit(PAGE + 1);
+  const page = found.slice(0, PAGE).reverse();
+  return { messages: page.map(messageView), earlier: found.length > PAGE };
+}
+
+export async function chatAbout(listing, buyer) {
+  const pair = { listing: listing._id, buyer: buyer._id };
+  const start = { seller: listing.seller._id, title: listing.title };
+  try {
+    return await Conversation.findOneAndUpdate(
+      pair,
+      { $setOnInsert: start },
+      { upsert: true, returnDocument: 'after' },
+    );
+  } catch (error) {
+    // Two first messages at once: the other one made it.
+    if (error.code === 11000) return Conversation.findOne(pair);
+    throw error;
+  }
+}
+
+export async function refuseIfClosed(reader, personId) {
+  const person = await User.findById(personId);
+  const closed = closedFor(reader, person);
+  if (closed) throw new Problem(403, reasons[closed]);
+  return person;
+}
+
+export async function sendMessage(site, chat, sender, { text, clientId }) {
+  const from = roleOf(chat, sender);
+  const to = other[from];
+  const person = await refuseIfClosed(sender, chat[to]);
+
+  const same = { conversation: chat._id, from: sender._id, clientId };
+  let message;
+  try {
+    message = await Message.create({ ...same, text });
+  } catch (error) {
+    if (error.code === 11000) return Message.findOne(same);
+    throw error;
+  }
+
+  const at = message.createdAt;
+  await Conversation.updateOne(
+    { _id: chat._id },
+    {
+      last: { text, from: sender._id, at },
+      [`unread.${from}`]: 0,
+      [`readAt.${from}`]: at,
+      [`alerted.${from}`]: false,
+      $inc: { [`unread.${to}`]: 1 },
+    },
+  );
+  for (const user of [sender._id, person._id]) {
+    site.live.tell(user, 'message', {
+      conversation: String(chat._id),
+      message: messageView(message),
+      unread: await unreadFor(user),
+    });
+  }
+  emailIfAway(site, chat, { sender, person, role: to, text }).catch(console.error);
+  return message;
+}
+
+// One email per chat until they come back and read it.
+async function emailIfAway(site, chat, { sender, person, role, text }) {
+  if (!person.emailAlerts || person.sample || site.live.isHere(person._id)) return;
+  const claim = await Conversation.updateOne(
+    { _id: chat._id, [`alerted.${role}`]: false },
+    { [`alerted.${role}`]: true },
+  );
+  if (!claim.modifiedCount) return;
+  await site.mail.newMessage(person.email, {
+    from: sender.name,
+    title: chat.title,
+    text,
+    chat: chat._id,
+  });
+}
+
+export async function markRead(site, chat, reader) {
+  const role = roleOf(chat, reader);
+  const now = new Date();
+  await Conversation.updateOne(
+    { _id: chat._id },
+    { [`unread.${role}`]: 0, [`readAt.${role}`]: now, [`alerted.${role}`]: false },
+  );
+  const id = String(chat._id);
+  site.live.tell(chat[other[role]], 'read', { id, seenAt: now });
+  site.live.tell(reader._id, 'cleared', { id, unread: await unreadFor(reader._id) });
+}
+
+export async function passTyping(site, userId, id) {
+  if (!isObjectIdOrHexString(id)) return;
+  const typist = await User.findById(userId);
+  const chat = typist && (await Conversation.findOne({ _id: id, ...takesPart(typist) }));
+  if (!chat) return;
+  const person = await User.findById(chat[other[roleOf(chat, typist)]]);
+  if (!closedFor(typist, person)) site.live.tell(person._id, 'typing', { id: String(chat._id) });
+}

@@ -102,7 +102,7 @@ const finish = {
       { returnDocument: 'after' },
     );
     if (!user || user.suspended) throw new Problem(403, "That account can't be used right now.");
-    await closeSessions(user._id);
+    await closeSessions(site, user._id);
     return user;
   },
 

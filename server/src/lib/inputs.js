@@ -59,6 +59,11 @@ export const spot = z.string().refine((key) => findSpot(key), 'Pick a spot from 
 
 export const name = line(LIMITS.name, 'What should people call you?');
 
+export const messageForm = z.object({
+  text: text(LIMITS.message, 'Write a message first.'),
+  clientId: z.string().min(1).max(80),
+});
+
 export function read(schema, input) {
   const result = schema.safeParse(input ?? {});
   if (result.success) return result.data;

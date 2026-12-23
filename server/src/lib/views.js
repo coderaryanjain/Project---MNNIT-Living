@@ -38,7 +38,26 @@ export const cardView = (site, listing) => ({
   sample: listing.sample,
 });
 
-export const listingView = (site, listing, { reader, saved = false } = {}) => {
+export const messageView = (message) => ({
+  id: String(message._id),
+  from: String(message.from),
+  text: message.text,
+  at: message.createdAt,
+  clientId: message.clientId,
+});
+
+export const chatView = (site, chat, { role, person, listing, closed }) => ({
+  id: String(chat._id),
+  role,
+  other: personView(person),
+  listing: listing ? cardView(site, listing) : { title: chat.title, gone: true },
+  last: chat.last?.at && { text: chat.last.text, from: String(chat.last.from), at: chat.last.at },
+  unread: chat.unread[role],
+  seenAt: chat.readAt[role === 'buyer' ? 'seller' : 'buyer'],
+  closed,
+});
+
+export const listingView = (site, listing, { reader, saved = false, chat } = {}) => {
   const mine = Boolean(reader && listing.seller._id.equals(reader._id));
   return {
     ...cardView(site, listing),
@@ -47,6 +66,7 @@ export const listingView = (site, listing, { reader, saved = false } = {}) => {
     seller: personView(listing.seller),
     mine,
     saved,
+    conversation: chat ? String(chat._id) : null,
     ...(mine && { hidden: listing.hidden }),
   };
 };

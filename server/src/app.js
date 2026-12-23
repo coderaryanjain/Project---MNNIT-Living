@@ -8,7 +8,9 @@ import { createMail } from './lib/mail.js';
 import { refuseOtherSites } from './lib/origin.js';
 import { createPhotos } from './lib/photos.js';
 import { whoIsThis } from './lib/sessions.js';
+import { createLive } from './live.js';
 import { authRoutes } from './routes/auth.js';
+import { conversationRoutes } from './routes/conversations.js';
 import { listingRoutes } from './routes/listings.js';
 import { meRoutes } from './routes/me.js';
 import { peopleRoutes } from './routes/people.js';
@@ -17,6 +19,7 @@ export function createSite(config, { mail = createMail(config) } = {}) {
   const app = express();
   const server = createServer(app);
   const site = { config, mail, limits: createLimits(config), photos: createPhotos(config) };
+  site.live = createLive(server, site);
 
   app.set('trust proxy', 1);
   app.use(helmet());
@@ -37,6 +40,7 @@ export function createSite(config, { mail = createMail(config) } = {}) {
   api.use('/me', meRoutes(site));
   api.use('/listings', listingRoutes(site));
   api.use('/people', peopleRoutes(site));
+  api.use('/conversations', conversationRoutes(site));
   api.use(() => {
     throw notFound();
   });
@@ -53,10 +57,10 @@ export function createSite(config, { mail = createMail(config) } = {}) {
           resolve(`http://${config.host}:${server.address().port}`);
         });
       }),
-    close: () =>
-      new Promise((resolve) => {
-        server.close(resolve);
-        server.closeAllConnections();
-      }),
+    async close() {
+      const closed = site.live.close();
+      server.closeAllConnections();
+      await closed;
+    },
   };
 }

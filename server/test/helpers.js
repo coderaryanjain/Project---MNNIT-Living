@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MongoMemoryServer } from 'mongodb-memory-server-core';
 import sharp from 'sharp';
+import { io } from 'socket.io-client';
 import { createSite } from '../src/app.js';
 import { readConfig } from '../src/config.js';
 import { connect, disconnect } from '../src/db.js';
@@ -13,6 +14,16 @@ import { Session } from '../src/models/Session.js';
 import { User } from '../src/models/User.js';
 
 export const DAY = 24 * 60 * 60 * 1000;
+export const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export async function until(check, what = 'something') {
+  for (let i = 0; i < 100; i += 1) {
+    const result = await check();
+    if (result) return result;
+    await pause(20);
+  }
+  throw new Error(`Gave up waiting for ${what}`);
+}
 
 // A whole site on its own port with its own empty database. Emails land in `outbox`.
 export async function startSite(overrides = {}) {
@@ -25,6 +36,7 @@ export async function startSite(overrides = {}) {
     mail: createMail(config, async (message) => void outbox.push(message)),
   });
   const url = await site.listen();
+  const tabs = [];
   let count = 0;
 
   return {
@@ -56,6 +68,26 @@ export async function startSite(overrides = {}) {
       return Object.assign(browser, { id: String(user._id), name: user.name, email: user.email });
     },
 
+    // One open tab: remembers every live event it hears.
+    async tab(person, headers = {}) {
+      const socket = io(url, {
+        transports: ['websocket'],
+        reconnection: false,
+        forceNew: true,
+        extraHeaders: { cookie: `sid=${person?.jar.get('sid') ?? ''}`, ...headers },
+      });
+      const heard = [];
+      socket.onAny((event, data) => heard.push({ event, ...data }));
+      await new Promise((resolve, reject) => {
+        socket.once('connect', resolve);
+        socket.once('connect_error', reject);
+      });
+      tabs.push(socket);
+      const hears = (event) =>
+        until(() => heard.find((item) => item.event === event), `the "${event}" event`);
+      return { socket, heard, hears };
+    },
+
     // Straight into the database, for tests that aren't about posting.
     listing: (seller, details = {}) =>
       Listing.create({
@@ -71,6 +103,7 @@ export async function startSite(overrides = {}) {
       }),
 
     async stop() {
+      for (const socket of tabs) socket.disconnect();
       await site.close();
       await disconnect();
       await mongo.stop();

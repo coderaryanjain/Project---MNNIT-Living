@@ -2,14 +2,16 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { CATEGORIES, CONDITIONS } from '../../../shared/categories.js';
 import { LIMITS } from '../../../shared/limits.js';
+import { chatAbout, refuseIfClosed, sendMessage } from '../lib/chats.js';
 import { removeListing } from '../lib/cleanup.js';
 import { notFound, Problem } from '../lib/errors.js';
 import { checkId } from '../lib/ids.js';
-import { line, read, spot, text } from '../lib/inputs.js';
+import { line, messageForm, read, spot, text } from '../lib/inputs.js';
 import { browse, moreLike, picks } from '../lib/market.js';
 import { takePhotos } from '../lib/photos.js';
 import { signedIn } from '../lib/sessions.js';
-import { listingView } from '../lib/views.js';
+import { listingView, messageView } from '../lib/views.js';
+import { Conversation } from '../models/Conversation.js';
 import { Listing } from '../models/Listing.js';
 import { Save } from '../models/Save.js';
 
@@ -57,8 +59,12 @@ export async function findListing(id, reader) {
 
 export async function showListing(site, id, reader) {
   const listing = await findListing(id, reader);
-  const saved = Boolean(reader && (await Save.exists({ user: reader._id, listing: id })));
-  return { listing: listingView(site, listing, { reader, saved }) };
+  if (!reader) return { listing: listingView(site, listing) };
+  const [saved, chat] = await Promise.all([
+    Save.exists({ user: reader._id, listing: id }),
+    Conversation.exists({ listing: id, buyer: reader._id, 'last.at': { $ne: null } }),
+  ]);
+  return { listing: listingView(site, listing, { reader, saved: Boolean(saved), chat }) };
 }
 
 export function listingRoutes(site) {
@@ -140,6 +146,20 @@ export function listingRoutes(site) {
   router.delete('/:id', async (req, res) => {
     await removeListing(site, await own(req));
     res.json({ ok: true });
+  });
+
+  router.post('/:id/messages', limits.messages, async (req, res) => {
+    const form = read(messageForm, req.body);
+    const listing = await findListing(req.params.id, req.user);
+    if (listing.seller._id.equals(req.user._id)) {
+      throw new Problem(400, 'This is your own listing.');
+    }
+    const known = await Conversation.exists({ listing: listing._id, buyer: req.user._id });
+    if (listing.status === 'sold' && !known) throw new Problem(409, "It's been sold.");
+    await refuseIfClosed(req.user, listing.seller._id);
+    const chat = await chatAbout(listing, req.user);
+    const message = await sendMessage(site, chat, req.user, form);
+    res.status(201).json({ conversation: String(chat._id), message: messageView(message) });
   });
 
   router.put('/:id/save', async (req, res) => {

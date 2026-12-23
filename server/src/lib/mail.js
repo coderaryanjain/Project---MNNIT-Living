@@ -25,6 +25,18 @@ export function createMail(config, send = pickSender(config)) {
         page('/signin', 'Sign in'),
       ),
 
+    newMessage: (to, { from, title, text, chat }) =>
+      post(
+        to,
+        `${from} wrote to you about “${title}”`,
+        [
+          `${from} wrote to you about ${title}:`,
+          `“${text.length > 300 ? `${text.slice(0, 300)}…` : text}”`,
+          "You won't get another email about this chat until you've read it. You can turn these off in Settings.",
+        ],
+        page(`/inbox/${chat}`, 'Reply'),
+      ),
+
     emailChanged: (to, email) =>
       post(to, 'Your sign-in address was changed', [
         `Your MNNIT Living account now signs in with ${email}.`,
