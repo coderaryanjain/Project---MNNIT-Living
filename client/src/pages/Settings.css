@@ -1,0 +1,44 @@
+.part {
+  display: grid;
+  gap: 16px 48px;
+  padding-block: 32px;
+  border-top: 1px solid var(--line);
+}
+
+.settings > .title {
+  margin-bottom: 32px;
+}
+
+.part > div {
+  max-width: 30rem;
+}
+
+@media (min-width: 1000px) {
+  .part {
+    grid-template-columns: 18rem minmax(0, 1fr);
+  }
+}
+
+.settings-lead {
+  margin-bottom: 20px;
+}
+
+.settings-choice {
+  padding-inline: 0;
+}
+
+.settings-choice:hover {
+  background: none;
+}
+
+.settings-blocked,
+.settings-leave {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 24px;
+}
+
+.settings-blocked {
+  justify-content: space-between;
+}

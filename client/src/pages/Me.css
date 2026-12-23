@@ -1,0 +1,37 @@
+.me {
+  display: grid;
+  gap: 36px;
+  padding-top: 14px;
+}
+
+.me-wait {
+  min-height: 60vh;
+}
+
+.me-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.me-empty {
+  margin-bottom: 20px;
+}
+
+.me section > .subtitle {
+  margin-bottom: 18px;
+}
+
+.tab.active {
+  box-shadow: inset 0 -3px 0 var(--ink);
+}
+
+/* The bar at the bottom already has a Sell button. */
+@media (max-width: 759px) {
+  .me-top .button {
+    display: none;
+  }
+}

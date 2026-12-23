@@ -1,4 +1,4 @@
-import { createBrowserRouter } from 'react-router';
+import { createBrowserRouter, Navigate } from 'react-router';
 import { Frame } from './components/Frame.jsx';
 import { Broken, NotHere } from './components/NotHere.jsx';
 import { Private } from './components/Private.jsx';
@@ -10,6 +10,8 @@ const page = (load, name = 'default') => ({
   lazy: async () => ({ Component: (await load())[name] }),
 });
 const sell = () => import('./pages/Sell.jsx');
+const auth = () => import('./pages/Auth.jsx');
+const me = () => import('./pages/Me.jsx');
 
 export const router = createBrowserRouter([
   {
@@ -23,9 +25,28 @@ export const router = createBrowserRouter([
           { path: '/item/:id', element: <Listing /> },
           { path: '/item/:id/edit', ...page(sell, 'Edit') },
           { path: '/sell', ...page(sell, 'Sell') },
+          { path: '/people/:id', ...page(() => import('./pages/Person.jsx')) },
+          { path: '/signin', ...page(auth, 'SignIn') },
+          { path: '/join', ...page(auth, 'Join') },
+          { path: '/forgot', ...page(auth, 'Forgot') },
+          { path: '/code', ...page(auth, 'EnterCode') },
+          { path: '/about', ...page(() => import('./pages/About.jsx')) },
+          { path: '/feedback', ...page(() => import('./pages/Feedback.jsx')) },
+          { path: '/admin', ...page(() => import('./pages/Admin.jsx')) },
           {
             element: <Private />,
-            children: [{ path: '/inbox/:id?', ...page(() => import('./pages/Inbox.jsx')) }],
+            children: [
+              { path: '/inbox/:id?', ...page(() => import('./pages/Inbox.jsx')) },
+              { path: '/me', element: <Navigate to="/me/listings" replace /> },
+              {
+                ...page(me, 'MeFrame'),
+                children: [
+                  { path: '/me/listings', ...page(me, 'MyListings') },
+                  { path: '/me/saved', ...page(me, 'Saved') },
+                  { path: '/me/settings', ...page(() => import('./pages/Settings.jsx')) },
+                ],
+              },
+            ],
           },
           { path: '*', element: <NotHere /> },
         ],

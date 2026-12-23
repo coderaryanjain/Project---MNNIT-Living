@@ -1,0 +1,30 @@
+.reports {
+  padding-top: clamp(24px, 4vw, 48px);
+}
+
+.reports .title {
+  margin-bottom: 24px;
+}
+
+.report {
+  max-width: 46rem;
+  padding-block: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.report-title {
+  font-size: 1.2rem;
+  overflow-wrap: anywhere;
+}
+
+.report-details {
+  margin-top: 8px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}

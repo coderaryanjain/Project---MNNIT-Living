@@ -1,0 +1,44 @@
+.about .wall {
+  justify-content: center;
+  padding-block: clamp(32px, 5vw, 64px);
+}
+
+.about .wall .tag {
+  font-size: clamp(1.5rem, 3.4vw, 3.4rem);
+}
+
+.about-words {
+  display: grid;
+  gap: 44px;
+  padding-top: clamp(32px, 5vw, 64px);
+}
+
+.about-words .title {
+  max-width: 16ch;
+}
+
+.about-words section {
+  display: grid;
+  gap: 14px;
+  max-width: 38rem;
+}
+
+.about-list {
+  display: grid;
+  gap: 12px;
+}
+
+.about-list li {
+  position: relative;
+  padding-left: 26px;
+}
+
+.about-list li::before {
+  content: '';
+  position: absolute;
+  top: 0.62em;
+  left: 0;
+  width: 12px;
+  height: 3px;
+  background: currentColor;
+}

@@ -1,0 +1,78 @@
+import { Link, useParams } from 'react-router';
+import { NotHere } from '../components/NotHere.jsx';
+import { Badge } from '../components/Person.jsx';
+import { ReportButton } from '../components/ReportButton.jsx';
+import { ShareButton } from '../components/ShareButton.jsx';
+import { Grid } from '../components/Tile.jsx';
+import { Trouble } from '../components/Trouble.jsx';
+import { useMe, usePerson } from '../lib/queries.js';
+import { monthOf } from '../lib/time.js';
+import { useTitle } from '../lib/title.js';
+import './Person.css';
+
+export default function Person() {
+  const { id } = useParams();
+  const { user } = useMe();
+  const { data, error, refetch } = usePerson(id);
+  useTitle(data?.person.name);
+  if (error?.status === 404) {
+    return <NotHere title="This person isn’t here">Their account may have been closed.</NotHere>;
+  }
+  if (!data) {
+    return (
+      <div className="wrap profile-wait">{error && <Trouble error={error} retry={refetch} />}</div>
+    );
+  }
+
+  const { person, selling, sold } = data;
+  const mine = user?.id === id;
+  const first = person.name.split(' ')[0];
+  return (
+    <div className="wrap profile">
+      <header>
+        <h1 className="title">{person.name}</h1>
+        <p className="profile-facts">
+          {person.verified && <Badge />}
+          <span className="muted">
+            {[person.course, person.year, `joined ${monthOf(person.joined)}`]
+              .filter(Boolean)
+              .join(', ')}
+          </span>
+        </p>
+        {person.sample && (
+          <p className="muted">A sample person, here to show how the site works.</p>
+        )}
+        <div className="profile-actions">
+          <ShareButton title={`${person.name} on MNNIT Living`} />
+          {mine ? (
+            <Link to="/me/settings" className="plain">
+              Change your details
+            </Link>
+          ) : (
+            <ReportButton path={`/people/${id}`} what={first} />
+          )}
+        </div>
+      </header>
+
+      <section aria-labelledby="selling">
+        <h2 id="selling" className="subtitle">
+          {selling.length ? 'For sale' : `${mine ? 'You have' : `${first} has`} nothing for sale`}
+        </h2>
+        {selling.length > 0 && <Grid items={selling} eager={5} own={mine} />}
+        {mine && !selling.length && (
+          <Link to="/sell" className="button">
+            Sell something
+          </Link>
+        )}
+      </section>
+      {sold.length > 0 && (
+        <section aria-labelledby="sold">
+          <h2 id="sold" className="subtitle">
+            Sold
+          </h2>
+          <Grid items={sold} own={mine} />
+        </section>
+      )}
+    </div>
+  );
+}

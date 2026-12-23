@@ -1,0 +1,31 @@
+.profile {
+  display: grid;
+  gap: 48px;
+  padding-top: clamp(24px, 4vw, 48px);
+}
+
+.profile-wait {
+  min-height: 70vh;
+}
+
+.profile .title {
+  overflow-wrap: anywhere;
+}
+
+.profile-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 12px;
+}
+
+.profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  margin-top: 8px;
+}
+
+.profile .subtitle {
+  margin-bottom: 18px;
+}
