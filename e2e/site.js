@@ -41,9 +41,9 @@ export const test = base.extend({
       const page = await context.newPage();
       page.on('pageerror', (error) => problems.push(error.message));
       page.on('console', (line) => {
-        // Refused requests are logged too, and many tests are about those.
-        const refused = line.text().startsWith('Failed to load resource');
-        if (line.type() === 'error' && !refused) problems.push(line.text());
+        // Refused requests are logged too, and so is a network that a test switched off itself.
+        const meant = /^Failed to load resource|ERR_INTERNET_DISCONNECTED/.test(line.text());
+        if (line.type() === 'error' && !meant) problems.push(line.text());
       });
       await page.goto(path);
       return page;
@@ -67,3 +67,9 @@ export async function member(site, email, name = 'Priya Verma') {
   const { body } = await browser.post('/api/auth/confirm', { code: site.codeFor(email) });
   return Object.assign(browser, { id: body.user.id, name, email });
 }
+
+let admin;
+
+// There is one admin per site, and each worker has one site.
+export const theAdmin = (site) =>
+  (admin ??= site.person({ name: 'Admin', email: 'admin@example.com' }));

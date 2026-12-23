@@ -1,0 +1,60 @@
+import { post, theAdmin } from './site.js';
+
+const long = 'W'.repeat(60);
+let pages;
+
+// One of everything, filled with the kind of text that breaks layouts, and every page showing it.
+export const tour = (site) => (pages ??= setOut(site));
+
+async function setOut(site) {
+  const admin = await theAdmin(site);
+  const seller = await site.person({
+    name: 'V'.repeat(40),
+    course: 'M'.repeat(40),
+    year: 2027,
+    collegeEmail: 'tour@mnnit.ac.in',
+  });
+  const wide = await post(
+    seller,
+    { title: long, price: 500000, description: `${long.repeat(4)}\n<b>साइकिल</b> 🚲`, spot: 'ih' },
+    3,
+  );
+  const mine = await post(admin, { title: long, spot: 'malaviya' });
+  await admin.put(`/api/listings/${wide.id}/save`);
+  const { body } = await admin.post(`/api/listings/${wide.id}/messages`, {
+    text: long.repeat(5),
+    clientId: 'tour',
+  });
+  await seller.post(`/api/listings/${mine.id}/report`, { reason: 'other', details: long });
+  await seller.put(`/api/me/blocked/${(await site.person()).id}`);
+
+  return {
+    admin,
+    open: [
+      '/',
+      '/?q=nothingatall',
+      `/item/${wide.id}`,
+      `/people/${seller.id}`,
+      '/signin',
+      '/join',
+      '/forgot',
+      '/code',
+      '/about',
+      '/feedback',
+      '/no/such/page',
+    ],
+    signedIn: [
+      '/',
+      `/item/${wide.id}`,
+      `/item/${mine.id}`,
+      `/item/${mine.id}/edit`,
+      '/sell',
+      '/inbox',
+      `/inbox/${body.conversation}`,
+      '/me/listings',
+      '/me/saved',
+      '/me/settings',
+      '/admin',
+    ],
+  };
+}
