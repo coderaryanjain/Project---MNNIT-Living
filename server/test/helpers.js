@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MongoMemoryServer } from 'mongodb-memory-server-core';
@@ -29,8 +29,11 @@ export async function until(check, what = 'something') {
 export async function startSite(overrides = {}) {
   const mongo = await MongoMemoryServer.create();
   await connect(mongo.getUri('test'));
-  const photoDir = await mkdtemp(join(tmpdir(), 'mnnit-photos-'));
-  const config = { ...readConfig({}), port: 0, hashRounds: 4, photoDir, ...overrides };
+  const folder = await mkdtemp(join(tmpdir(), 'mnnit-living-'));
+  const photoDir = join(folder, 'photos');
+  const clientDir = join(folder, 'client');
+  await buildTinyClient(clientDir);
+  const config = { ...readConfig({}), port: 0, hashRounds: 4, photoDir, clientDir, ...overrides };
   const outbox = [];
   const site = createSite(config, {
     mail: createMail(config, async (message) => void outbox.push(message)),
@@ -107,9 +110,21 @@ export async function startSite(overrides = {}) {
       await site.close();
       await disconnect();
       await mongo.stop();
-      await rm(photoDir, { recursive: true, force: true });
+      await rm(folder, { recursive: true, force: true });
     },
   };
+}
+
+// Stands in for the built client, with the same markers the real page has.
+async function buildTinyClient(folder) {
+  await mkdir(join(folder, 'assets'), { recursive: true });
+  await writeFile(join(folder, 'assets/app-1.js'), 'export {};');
+  await writeFile(
+    join(folder, 'index.html'),
+    `<!doctype html><html lang="en"><head><script>document.documentElement.dataset.theme = 'light';</script>
+<!--page--><title>MNNIT Living</title><!--/page--></head>
+<body><div id="root"></div><!--first--><script type="module" src="/assets/app-1.js"></script></body></html>`,
+  );
 }
 
 // Behaves like one browser: keeps its cookies and sends an Origin with every write.

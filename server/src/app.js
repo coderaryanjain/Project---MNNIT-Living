@@ -9,6 +9,7 @@ import { refuseOtherSites } from './lib/origin.js';
 import { createPhotos } from './lib/photos.js';
 import { whoIsThis } from './lib/sessions.js';
 import { createLive } from './live.js';
+import { inlineScripts, readTemplate, sendPage } from './page.js';
 import { adminRoutes } from './routes/admin.js';
 import { authRoutes } from './routes/auth.js';
 import { conversationRoutes } from './routes/conversations.js';
@@ -23,8 +24,10 @@ export function createSite(config, { mail = createMail(config) } = {}) {
   const site = { config, mail, limits: createLimits(config), photos: createPhotos(config) };
   site.live = createLive(server, site);
 
+  const template = readTemplate(config);
+
   app.set('trust proxy', 1);
-  app.use(helmet());
+  app.use(helmet(protections(config, template)));
   app.use(compression());
   app.get('/healthz', (req, res) => res.json({ ok: true }));
 
@@ -49,6 +52,18 @@ export function createSite(config, { mail = createMail(config) } = {}) {
     throw notFound();
   });
   app.use('/api', api);
+
+  app.use(
+    express.static(config.clientDir, {
+      index: false,
+      setHeaders: (res, file) => {
+        // Built files carry a hash in their name, so they never change.
+        const forever = file.includes('/assets/') || file.includes('\\assets\\');
+        res.set('Cache-Control', forever ? 'public, max-age=31536000, immutable' : 'no-cache');
+      },
+    }),
+  );
+  app.get(/.*/, whoIsThis(site), sendPage(site, template));
   app.use(sendProblem);
 
   return {
@@ -66,5 +81,37 @@ export function createSite(config, { mail = createMail(config) } = {}) {
       server.closeAllConnections();
       await closed;
     },
+  };
+}
+
+function protections(config, template) {
+  const { host, protocol } = new URL(config.url);
+  const secure = protocol === 'https:';
+  const self = "'self'";
+  return {
+    contentSecurityPolicy: {
+      useDefaults: false,
+      directives: {
+        defaultSrc: [self],
+        scriptSrc: [self, ...inlineScripts(template)],
+        styleSrc: [self],
+        fontSrc: [self],
+        imgSrc: [
+          self,
+          'data:',
+          'blob:',
+          ...(config.cloudinary ? ['https://res.cloudinary.com'] : []),
+        ],
+        connectSrc: [self, `${secure ? 'wss' : 'ws'}://${host}`],
+        manifestSrc: [self],
+        objectSrc: ["'none'"],
+        baseUri: [self],
+        formAction: [self],
+        frameAncestors: ["'none'"],
+        ...(secure && { upgradeInsecureRequests: [] }),
+      },
+    },
+    strictTransportSecurity: secure,
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
   };
 }

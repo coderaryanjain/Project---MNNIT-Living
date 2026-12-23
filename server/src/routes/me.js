@@ -34,20 +34,18 @@ const profileForm = z
 
 const secret = z.string('Type your password.').min(1, 'Type your password.').max(200);
 
+export const showMe = async (site, user) =>
+  user
+    ? { user: meView(user, site.config), unread: await unreadFor(user._id) }
+    : { user: null, unread: 0 };
+
 export function meRoutes(site) {
   const { config, limits } = site;
   const router = Router();
 
   router.param('id', checkId('person'));
 
-  router.get('/', async (req, res) => {
-    const { user } = req;
-    res.json(
-      user
-        ? { user: meView(user, config), unread: await unreadFor(user._id) }
-        : { user: null, unread: 0 },
-    );
-  });
+  router.get('/', async (req, res) => res.json(await showMe(site, req.user)));
 
   router.use(signedIn);
 

@@ -1,0 +1,145 @@
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { isObjectIdOrHexString } from 'mongoose';
+import { conditionName } from '../../shared/categories.js';
+import { price } from '../../shared/format.js';
+import { spotName } from '../../shared/spots.js';
+import { notFound, Problem } from './lib/errors.js';
+import { escapeHtml } from './lib/html.js';
+import { browse, picks } from './lib/market.js';
+import { showListing } from './routes/listings.js';
+import { showMe } from './routes/me.js';
+import { showPerson } from './routes/people.js';
+
+const NAME = 'MNNIT Living';
+const pitch =
+  'Cycles, books, kettles and everything else people at MNNIT are passing on. Meet at a hostel, the library or the main gate.';
+
+export function readTemplate(config) {
+  const file = join(config.clientDir, 'index.html');
+  return existsSync(file) ? readFileSync(file, 'utf8') : '';
+}
+
+// The theme script runs before anything is drawn, so it has to be inline.
+export const inlineScripts = (template) =>
+  [...template.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
+    ([, code]) => `'sha256-${createHash('sha256').update(code).digest('base64')}'`,
+  );
+
+// Sends the app with its title, link preview and first data already filled in.
+export function sendPage(site, template) {
+  return async (req, res) => {
+    if (!template) throw new Problem(404, 'The site is not built yet. Run: npm run build');
+    const [about, me] = await Promise.all([describe(site, req), showMe(site, req.user)]);
+    const { status = 200, first, ...tags } = about;
+    const html = template
+      .replace(/<!--page-->[\s\S]*<!--\/page-->/, () => head(site.config, req.path, tags))
+      .replace('<!--first-->', () => firstData({ me, ...first }));
+    res.status(status).set('Cache-Control', 'private, no-cache').type('html').send(html);
+  };
+}
+
+async function describe(site, req) {
+  const [, area, id, more] = req.path.split('/');
+  try {
+    if (!area) return await home(site, req);
+    if (area === 'item' && id && !more) return await listing(site, id, req.user);
+    if (area === 'people' && id && !more) return await person(site, id, req.user);
+  } catch (error) {
+    if (error.status !== 404) throw error;
+    return { status: 404, title: `Not here | ${NAME}`, noindex: true };
+  }
+  const title = titleOf(req.path);
+  if (!title) return { status: 404, title: `Not here | ${NAME}`, noindex: true };
+  return { title: `${title} | ${NAME}`, noindex: !open.has(req.path) };
+}
+
+const open = new Set(['/about', '/feedback', '/join']);
+const titles = [
+  [/^\/sell$/, 'Sell something'],
+  [/^\/item\/[^/]+\/edit$/, 'Edit your listing'],
+  [/^\/inbox(\/[^/]+)?$/, 'Inbox'],
+  [/^\/me(\/[a-z]+)?$/, 'My things'],
+  [/^\/join$/, 'Join'],
+  [/^\/code$/, 'Enter your code'],
+  [/^\/signin$/, 'Sign in'],
+  [/^\/forgot$/, 'Forgotten password'],
+  [/^\/about$/, 'About'],
+  [/^\/feedback$/, 'Feedback'],
+  [/^\/admin$/, 'Reports'],
+];
+const titleOf = (path) => titles.find(([pattern]) => pattern.test(path))?.[1];
+
+async function home(site, req) {
+  const [page, headline] = await Promise.all([
+    browse(site, req.query, req.user),
+    picks(site, req.user),
+  ]);
+  const search = new URL(req.originalUrl, site.config.url).search.slice(1);
+  return {
+    title: `${NAME}: buy and sell on campus`,
+    description: pitch,
+    first: { market: { search, page }, picks: headline },
+  };
+}
+
+async function listing(site, id, reader) {
+  if (!isObjectIdOrHexString(id)) throw notFound('listing');
+  const found = await showListing(site, id, reader);
+  const { title, price: amount, spot, status, condition, description, photo } = found.listing;
+  const tail =
+    status === 'available' ? `${amount ? price(amount) : 'free'} at ${spotName(spot)}` : status;
+  return {
+    title: `${title}, ${tail}`,
+    description: shorten(`${conditionName(condition)}. ${description}`),
+    image: photo.medium,
+    type: 'product',
+    first: { listing: found },
+  };
+}
+
+async function person(site, id, reader) {
+  if (!isObjectIdOrHexString(id)) throw notFound('person');
+  const found = await showPerson(site, id, reader);
+  const count = found.selling.length;
+  return {
+    title: `${found.person.name} | ${NAME}`,
+    description: count
+      ? `${count} ${count === 1 ? 'thing' : 'things'} for sale at MNNIT.`
+      : 'Nothing for sale right now.',
+    image: found.selling[0]?.photo.medium,
+    first: { person: found },
+  };
+}
+
+function shorten(text) {
+  const line = text.replace(/\s+/g, ' ').trim();
+  return line.length > 180 ? `${line.slice(0, 177).trimEnd()}...` : line;
+}
+
+function head(config, path, { title, description = pitch, image, type = 'website', noindex }) {
+  const url = config.url + path;
+  const picture = new URL(image ?? '/share.png', config.url).href;
+  const meta = [
+    ['name', 'description', description],
+    noindex && ['name', 'robots', 'noindex'],
+    ['property', 'og:site_name', NAME],
+    ['property', 'og:type', type],
+    ['property', 'og:title', title],
+    ['property', 'og:description', description],
+    ['property', 'og:url', url],
+    ['property', 'og:image', picture],
+    ['name', 'twitter:card', 'summary_large_image'],
+  ].filter(Boolean);
+  return [
+    `<title>${escapeHtml(title)}</title>`,
+    `<link rel="canonical" href="${escapeHtml(url)}">`,
+    ...meta.map(
+      ([kind, name, content]) => `<meta ${kind}="${name}" content="${escapeHtml(content)}">`,
+    ),
+  ].join('\n    ');
+}
+
+const firstData = (data) =>
+  `<script type="application/json" id="first">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
