@@ -11,9 +11,10 @@ export default function Privacy() {
         <section>
           <h2 className="subtitle">What everyone sees</h2>
           <p>
-            Your name, and your course and year if you fill them in. The “Verified student” badge,
-            but not the address behind it. The day you leave, if you set one. Your listings, your
-            wanted posts and their photos, and what people said about you after a sale.
+            Your name, the month you joined, and your course and year if you fill them in. The
+            “Verified student” badge, but not the address behind it. The day you leave, if you set
+            one. Your listings with their photos, your wanted posts, and what people said about you
+            after a sale. What you say about someone shows on their page, with your name.
           </p>
           <p>
             Phones hide the place and the time inside a photo. We take both out before anyone sees
@@ -42,7 +43,10 @@ export default function Privacy() {
           <ul className="about-list">
             <li>Render runs the server. It sees your network address, as every server does.</li>
             <li>MongoDB Atlas holds accounts, listings and chats.</li>
-            <li>Cloudinary holds the photos.</li>
+            <li>
+              Cloudinary holds the photos. Your browser gets them straight from there, so it sees
+              your network address too.
+            </li>
             <li>Brevo sends our emails, so it sees your address and what they say.</li>
             <li>
               Google, only if you press its button, tells us your name and email address. We never
@@ -78,7 +82,11 @@ export default function Privacy() {
             <Link to="/me/settings">Settings</Link> has a button for that at the bottom. Your
             details, listings, photos, wanted posts and saved things go at once. People you’ve
             talked to keep the chat, and what you said after a sale stays, both without your name.
-            Otherwise only bare counts are left, such as how many things were sold on a day.
+          </p>
+          <p>
+            Reports and feedback you wrote stay too. Here they lose your name, but feedback is also
+            emailed to us, with your address on it. Apart from that only bare counts are left, such
+            as how many things were sold on a day.
           </p>
           <p>
             Anything unclear? <Link to="/feedback">Ask</Link>.
