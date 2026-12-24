@@ -19,7 +19,7 @@ const openers = (free) => [
 
 // The first message is written on the listing itself, so nobody has to open a chat to start one.
 export function MessageBox({ listing, field, offering, setOffering }) {
-  const { id, seller, conversation, status, sample } = listing;
+  const { id, seller, conversation, status } = listing;
   const first = firstName(seller);
   const key = `message-${id}`;
   const [text, setText] = useState(() => readDraft(key));
@@ -73,7 +73,6 @@ export function MessageBox({ listing, field, offering, setOffering }) {
           done={started}
           cancel={() => setOffering(false)}
         />
-        {sample && <p className="muted small">This is a sample, so nobody will reply.</p>}
       </div>
     );
   }
@@ -133,11 +132,7 @@ export function MessageBox({ listing, field, offering, setOffering }) {
             Make an offer
           </button>
         )}
-        <p className="muted small">
-          {sample
-            ? 'This is a sample, so nobody will reply.'
-            : 'Meet in person and see it before you pay.'}
-        </p>
+        <p className="muted small">Meet in person and see it before you pay.</p>
       </div>
     </form>
   );

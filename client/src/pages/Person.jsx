@@ -45,9 +45,6 @@ export default function Person() {
             {person.verified && <Badge />}
             <span className="muted">{aboutPerson(person)}</span>
           </p>
-          {person.sample && (
-            <p className="muted">A sample person, here to show how the site works.</p>
-          )}
           <div className="profile-actions">
             <ShareButton title={`${person.name} on MNNIT Living`} />
             {mine && selling.length > 0 && (

@@ -13,7 +13,7 @@ export function Badge() {
 }
 
 export function PersonLine({ person }) {
-  const { id, name, verified, gone, sample } = person;
+  const { id, name, verified, gone } = person;
   if (gone) return <p className="person-name">{name}</p>;
   return (
     <div className="person">
@@ -23,10 +23,7 @@ export function PersonLine({ person }) {
         </Link>
         {verified && <Badge />}
       </p>
-      <p className="muted small">
-        {sample && 'Sample person. '}
-        {aboutPerson(person)}
-      </p>
+      <p className="muted small">{aboutPerson(person)}</p>
     </div>
   );
 }

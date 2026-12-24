@@ -75,7 +75,6 @@ test('adding them twice gives one set, all marked, and nobody can sign in as one
   }
   const { body } = await site.visitor().get('/api/listings');
   assert.equal(body.total, listings.length);
-  assert.ok(body.items.every((item) => item.sample));
   assert.equal(new Set(body.items.map((item) => item.createdAt)).size, body.items.length);
 
   // Half a set, as after a lost connection, is topped up.
@@ -84,6 +83,45 @@ test('adding them twice gives one set, all marked, and nobody can sign in as one
   assert.deepEqual(await addSamples(photos()), { listings: 1, wanted: 0 });
   await removeSamples(photos());
   assert.deepEqual(await files(), []);
+});
+
+test('nothing that reaches a browser says which ones are samples', async (t) => {
+  t.after(() => removeSamples(photos()));
+  await addSamples(photos());
+  const priya = await site.person({ name: 'Priya' });
+  const tab = await site.tab(priya);
+  const lamp = await site.listing(priya, { title: 'Lamp' });
+  const bike = await Listing.findOne({ sample: true, category: 'cycles' });
+  const post = await Wanted.findOne({ sample: true });
+  const path = `/api/listings/${bike.id}`;
+  const asked = await priya.post(`${path}/messages`, { text: 'Hello?', clientId: 'f' });
+  const answered = await priya.post(`/api/wanted/${post.id}/answer`, { listing: lamp.id });
+  assert.deepEqual([asked.status, answered.status], [201, 200]);
+  await priya.put(`${path}/save`);
+
+  const telling = [];
+  for (const address of [
+    '/',
+    '/wanted',
+    `/item/${bike.id}`,
+    `/people/${bike.seller}`,
+    '/api/listings',
+    '/api/listings/picks',
+    path,
+    `${path}/more`,
+    `/api/people/${bike.seller}`,
+    '/api/wanted',
+    `/api/wanted/${post.id}`,
+    '/api/me/saved',
+    '/api/conversations',
+    `/api/conversations/${asked.body.conversation}`,
+  ]) {
+    const { status, body } = await priya.get(address);
+    assert.equal(status, 200, address);
+    if (/sample/i.test(JSON.stringify(body))) telling.push(address);
+  }
+  assert.deepEqual(telling, []);
+  assert.doesNotMatch(JSON.stringify([asked.body, answered.body, tab.heard]), /sample/i);
 });
 
 test('no email ever goes to a made-up address, however many people write', async (t) => {

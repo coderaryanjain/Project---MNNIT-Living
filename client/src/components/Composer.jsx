@@ -70,9 +70,6 @@ export function Composer({ chat, waiting, onSend }) {
         send();
       }}
     >
-      {chat.other.sample && (
-        <p className="muted small">This is a sample person, so nobody will reply.</p>
-      )}
       {(ready.length > 0 || chat.canOffer) && (
         <div className="composer-replies">
           {ready.map((reply) => (

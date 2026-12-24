@@ -114,23 +114,13 @@ const wanted = async (req) => ({
 async function listing(site, id, reader) {
   if (!isObjectIdOrHexString(id)) throw notFound('listing');
   const found = await showListing(site, id, reader);
-  const {
-    title,
-    price: amount,
-    spot,
-    status,
-    condition,
-    description,
-    photo,
-    goBy,
-    sample,
-  } = found.listing;
+  const { title, price: amount, spot, status, condition, description, photo, goBy } = found.listing;
   const tail =
     status === 'available' ? `${amount ? price(amount) : 'free'} at ${spotName(spot)}` : status;
   return {
     title: `${title}, ${tail}`,
     description: shorten(
-      `${sample ? 'Sample listing. ' : ''}${goBy ? `Must go by ${plainDay(goBy)}. ` : ''}${conditionLine(condition)}. ${description}`,
+      `${goBy ? `Must go by ${plainDay(goBy)}. ` : ''}${conditionLine(condition)}. ${description}`,
     ),
     image: photo.medium,
     type: 'product',
