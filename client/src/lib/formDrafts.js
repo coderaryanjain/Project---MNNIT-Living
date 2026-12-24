@@ -1,4 +1,4 @@
-import { isOurs, writer } from './draft.js';
+import { isOurs, quietly as tryTo, writer } from './draft.js';
 
 // Unfinished listings, photos included. Text and photos are kept apart, so typing stays cheap.
 // If the browser won't store anything the form still works; it just can't be picked up again.
@@ -23,13 +23,24 @@ function run(mode, job) {
   });
 }
 
-const quietly = async (work) => {
-  try {
-    return await work();
-  } catch {
-    return undefined;
-  }
-};
+// It may also never answer. A page that was left while it opened the storage for the first time can
+// hold up the ones after it. What was asked for still happens if it comes round, but nobody waits
+// longer than this for it.
+const quietly = (work, patience = 1000) =>
+  Promise.race([
+    work().catch(() => undefined),
+    new Promise((resolve) => setTimeout(resolve, patience)),
+  ]);
+
+// When someone signed out, unless their drafts were cleared then. Whatever is older is nobody's.
+const LEFT = 'left-behind';
+const isOver = ({ at }) => at <= Number(tryTo(() => localStorage.getItem(LEFT), 0));
+
+// A slow phone gets more time here, or it would cost someone what they had written.
+async function read(key) {
+  const kept = await quietly(() => run('readonly', (store) => store.get(key)), 3000);
+  return kept && isOurs(kept) && !isOver(kept) ? kept : undefined;
+}
 
 const keep = (key, value) =>
   quietly(() =>
@@ -55,10 +66,7 @@ export const dropDraft = (name) =>
 export const keepSending = (id, blob) => keep(`sending/${id}`, blob);
 export const dropSending = (id) =>
   quietly(() => run('readwrite', (store) => store.delete(`sending/${id}`)));
-export async function loadSending(id) {
-  const kept = await quietly(() => run('readonly', (store) => store.get(`sending/${id}`)));
-  return kept && isOurs(kept) ? kept.value : undefined;
-}
+export const loadSending = async (id) => (await read(`sending/${id}`))?.value;
 
 // Those of a tab that was closed before they went out. Nobody will ask for them again.
 export const sweepSending = (maxAge) =>
@@ -84,7 +92,7 @@ export const claimForms = (person) =>
         const { result: entry } = walk;
         if (!entry) return;
         const { by } = entry.value;
-        if (by && by !== person) entry.delete();
+        if ((by && by !== person) || isOver(entry.value)) entry.delete();
         else entry.update({ ...entry.value, by: person });
         entry.continue();
       };
@@ -92,12 +100,17 @@ export const claimForms = (person) =>
     }),
   );
 
-export const forgetForms = () => quietly(() => run('readwrite', (store) => store.clear()));
+export function forgetForms() {
+  tryTo(() => localStorage.setItem(LEFT, Date.now()));
+  return quietly(async () => {
+    await run('readwrite', (store) => store.clear());
+    localStorage.removeItem(LEFT);
+  });
+}
 
 export async function loadDraft(name, maxAge = Infinity) {
-  const read = (part) => quietly(() => run('readonly', (store) => store.get(`${name}/${part}`)));
-  const [fields, photos] = await Promise.all([read('fields'), read('photos')]);
-  if (!fields || !isOurs(fields) || Date.now() - fields.at > maxAge) return null;
+  const [fields, photos] = await Promise.all([read(`${name}/fields`), read(`${name}/photos`)]);
+  if (!fields || Date.now() - fields.at > maxAge) return null;
   return {
     fields: fields.value,
     photos: (photos?.value ?? []).map((item) =>

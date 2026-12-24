@@ -65,6 +65,70 @@ test('on a shared computer the next person finds nothing of the last one', async
   await nothingLeft();
 });
 
+// A page that is left while it's opening the browser's storage for the first time can keep the next
+// one from ever getting an answer.
+const goSilent = () => {
+  IDBFactory.prototype.open = () => ({});
+};
+
+test('when the browser’s storage never answers, everything goes on without it', async ({
+  site,
+  visit,
+}) => {
+  const email = 'no.answer@example.com';
+  const page = await visit('/me/settings', await member(site, email), {
+    before: (tab) => tab.addInitScript(goSilent),
+  });
+  const done = page.waitForResponse('**/api/auth/signout');
+  const left = page.waitForRequest(`${site.url}/`);
+  await page.getByRole('button', { name: 'Sign out' }).last().click();
+  await done;
+  const from = Date.now();
+  await left;
+  expect(Date.now() - from).toBeLessThan(2500);
+  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+
+  await signIn(page, email);
+  await page.goto('/sell');
+  await fillIn(page, 'Goes up all the same');
+  await putItUp(page).click();
+  await expect(page.locator('.listing-title')).toHaveText('Goes up all the same');
+});
+
+test('a draft that could not be cleared then never shows up for the next person', async ({
+  site,
+  visit,
+}) => {
+  await member(site, 'left.behind@example.com');
+  await member(site, 'comes.next@example.com', 'Kabir Anand');
+  const page = await visit('/sell', null, {
+    before: (tab) => tab.addInitScript(`if (sessionStorage.silent) (${goSilent})()`),
+  });
+  // Written before signing in, so nothing says whose it is.
+  await fillIn(page, 'Hers, not his');
+  await page.reload();
+  await expect(title(page)).toHaveValue('Hers, not his');
+  await page.evaluate(() => (sessionStorage.silent = 'yes'));
+  await signIn(page, 'left.behind@example.com');
+  await page.getByRole('button', { name: 'Priya' }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+  await page.evaluate(() => delete sessionStorage.silent);
+
+  const nothingLeft = async () => {
+    await page.goto('/sell');
+    await expect(title(page)).toHaveValue('');
+    await expect(thumbs(page)).toHaveCount(0);
+  };
+  await nothingLeft();
+  await signIn(page, 'comes.next@example.com');
+  await nothingLeft();
+  // His own are kept as ever.
+  await title(page).fill('His own');
+  await page.reload();
+  await expect(title(page)).toHaveValue('His own');
+});
+
 // Browsers keep a page as it was for a while after leaving it, and when that's gone they may still
 // have what the server sent. The browser the tests use has the first switched off.
 for (const [kept, ignoreDefaultArgs] of [
