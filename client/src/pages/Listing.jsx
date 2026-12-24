@@ -82,7 +82,6 @@ function Details({ listing }) {
           <h1 className="listing-title">{title}</h1>
           {listing.goBy && <p className="listing-go">Must go by {plainDay(listing.goBy)}</p>}
           <p className="listing-facts">
-            {listing.sample && 'Sample listing. '}
             {conditionLine(listing.condition)}. Pick up at{' '}
             {place.hostel ? place.name : `the ${place.name.toLowerCase()}`}. Posted{' '}
             {ago(listing.createdAt)}.

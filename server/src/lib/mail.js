@@ -4,8 +4,11 @@ import { escapeHtml } from './html.js';
 
 // Every email the site can send. `send` takes { to, subject, text, html }.
 export function createMail(config, send = pickSender(config)) {
-  const write = (to, subject, lines, link) =>
-    send({ to, subject, text: asText(lines, link), html: asHtml(lines, link) });
+  const write = async (to, subject, lines, link) => {
+    // Nobody can own an .invalid address, and the made-up people in the samples have those.
+    if (to.endsWith('.invalid')) return;
+    await send({ to, subject, text: asText(lines, link), html: asHtml(lines, link) });
+  };
   const page = (path, label) => ({ url: config.url + path, label });
 
   return {

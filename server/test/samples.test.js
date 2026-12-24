@@ -12,7 +12,7 @@ import { createPhotos } from '../src/lib/photos.js';
 import { Listing } from '../src/models/Listing.js';
 import { User } from '../src/models/User.js';
 import { Wanted } from '../src/models/Wanted.js';
-import { listingForm, photo, startSite } from './helpers.js';
+import { listingForm, pause, photo, startSite, until } from './helpers.js';
 
 let site;
 before(async () => {
@@ -75,7 +75,6 @@ test('adding them twice gives one set, all marked, and nobody can sign in as one
   }
   const { body } = await site.visitor().get('/api/listings');
   assert.equal(body.total, listings.length);
-  assert.ok(body.items.every((item) => item.sample));
   assert.equal(new Set(body.items.map((item) => item.createdAt)).size, body.items.length);
 
   // Half a set, as after a lost connection, is topped up.
@@ -84,6 +83,87 @@ test('adding them twice gives one set, all marked, and nobody can sign in as one
   assert.deepEqual(await addSamples(photos()), { listings: 1, wanted: 0 });
   await removeSamples(photos());
   assert.deepEqual(await files(), []);
+});
+
+test('nothing that reaches a browser says which ones are samples', async (t) => {
+  t.after(() => removeSamples(photos()));
+  await addSamples(photos());
+  const priya = await site.person({ name: 'Priya' });
+  const tab = await site.tab(priya);
+  const lamp = await site.listing(priya, { title: 'Lamp' });
+  const bike = await Listing.findOne({ sample: true, category: 'cycles' });
+  const post = await Wanted.findOne({ sample: true });
+  const path = `/api/listings/${bike.id}`;
+  const asked = await priya.post(`${path}/messages`, { text: 'Hello?', clientId: 'f' });
+  const answered = await priya.post(`/api/wanted/${post.id}/answer`, { listing: lamp.id });
+  assert.deepEqual([asked.status, answered.status], [201, 200]);
+  await priya.put(`${path}/save`);
+
+  const telling = [];
+  for (const address of [
+    '/',
+    '/wanted',
+    `/item/${bike.id}`,
+    `/people/${bike.seller}`,
+    '/api/listings',
+    '/api/listings/picks',
+    path,
+    `${path}/more`,
+    `/api/people/${bike.seller}`,
+    '/api/wanted',
+    `/api/wanted/${post.id}`,
+    '/api/me/saved',
+    '/api/conversations',
+    `/api/conversations/${asked.body.conversation}`,
+  ]) {
+    const { status, body } = await priya.get(address);
+    assert.equal(status, 200, address);
+    if (/sample/i.test(JSON.stringify(body))) telling.push(address);
+  }
+  assert.deepEqual(telling, []);
+  assert.doesNotMatch(JSON.stringify([asked.body, answered.body, tab.heard]), /sample/i);
+});
+
+test('no email ever goes to a made-up address, however many people write', async (t) => {
+  t.after(() => removeSamples(photos()));
+  await addSamples(photos());
+  const people = await User.find({ sample: true });
+  const things = await Listing.find({ sample: true });
+  const posts = await Wanted.find({ sample: true });
+  // Rohan is real and gets all of it too, last. So we know that these things do send emails, and
+  // that the made-up people don't use up the ones for everybody else.
+  const rohan = await site.person({ name: 'Rohan' });
+  people.push(rohan);
+  things.push(await site.listing(rohan, { title: 'Pump' }));
+  posts.push((await rohan.post('/api/wanted', { title: 'Mini drafter' })).body.post);
+
+  for (let i = 0; i < 3; i += 1) {
+    const person = await site.person();
+    const { id: listing } = await site.listing(person, { title: 'Bucket' });
+    for (const { id } of things) {
+      const message = { text: 'Is this still available?', clientId: id };
+      assert.equal((await person.post(`/api/listings/${id}/messages`, message)).status, 201);
+    }
+    for (const { id } of posts) {
+      assert.equal((await person.post(`/api/wanted/${id}/answer`, { listing })).status, 200);
+    }
+  }
+  const drafter = { title: 'Mini drafter, hardly used', category: 'lab', price: 250 };
+  await (await site.person()).post('/api/listings', listingForm(drafter, [await photo()]));
+  // Their addresses are in the code for anyone to read, so somebody may well try them.
+  for (const { email } of people) {
+    const join = { name: 'Someone', email, password: 'kettle and books' };
+    assert.equal((await site.visitor().post('/api/auth/forgot', { email })).status, 200);
+    assert.equal((await site.visitor().post('/api/auth/signup', join)).status, 200);
+  }
+
+  await until(() => site.mailTo(rohan.email).length === 9, 'all of Rohan’s emails');
+  await pause(80);
+  const madeUp = site.outbox.filter(({ to }) => to.endsWith('.invalid'));
+  assert.deepEqual(
+    madeUp.map(({ to, subject }) => `${to}: ${subject}`),
+    [],
+  );
 });
 
 test('removing them takes every sample and leaves everything else as it was', async () => {

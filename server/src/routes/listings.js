@@ -65,7 +65,7 @@ const order = z
   .transform((value) => JSON.parse(value))
   .pipe(z.array(z.string()).max(LIMITS.photos));
 
-const sellerFields = 'name collegeEmail course year leavingOn createdAt sample suspended';
+const sellerFields = 'name collegeEmail course year leavingOn createdAt suspended';
 
 export async function findListing(site, id, reader) {
   const listing = await Listing.findById(id).populate('seller', sellerFields);

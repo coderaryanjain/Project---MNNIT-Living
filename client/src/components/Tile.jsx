@@ -41,15 +41,9 @@ export function TileFace({ item, children }) {
       <p className="tile-price">{item.price === null ? 'Price' : price(item.price)}</p>
       <h3 className="tile-title">{item.title}</h3>
       {item.goBy ? (
-        <p className="tile-time tile-go">
-          {item.sample && 'Sample, '}
-          {item.sample ? 'must' : 'Must'} go by {plainDay(item.goBy)}
-        </p>
+        <p className="tile-time tile-go">Must go by {plainDay(item.goBy)}</p>
       ) : (
-        <p className="tile-time">
-          {item.sample && 'Sample, '}
-          {item.createdAt ? ago(item.createdAt) : 'just now'}
-        </p>
+        <p className="tile-time">{item.createdAt ? ago(item.createdAt) : 'just now'}</p>
       )}
       {item.drop > 0 && (
         <p className="tile-time tile-go">{price(item.drop)} less than when you saved it</p>

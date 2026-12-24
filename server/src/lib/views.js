@@ -27,7 +27,6 @@ export const personView = (user) =>
         year: user.year,
         joined: user.createdAt,
         leavingOn: stillLeaving(user.leavingOn),
-        sample: user.sample,
       }
     : { id: null, name: 'Deleted account', gone: true };
 
@@ -42,7 +41,6 @@ export const cardView = (site, listing, leavingOn) => ({
   photo: site.photos.view(listing.photos[0]),
   createdAt: listing.createdAt,
   goBy: listing.status === 'sold' ? null : stillLeaving(leavingOn),
-  sample: listing.sample,
 });
 
 export const messageView = (message) => ({
@@ -93,7 +91,6 @@ export const wantedView = (post, reader) => {
     spot: post.spot,
     at: post.createdAt,
     person: personView(post.person),
-    sample: post.sample,
     mine,
     ...(mine && { hidden: post.hidden }),
   };

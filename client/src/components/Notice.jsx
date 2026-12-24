@@ -7,7 +7,7 @@ import './Notice.css';
 
 // One thing somebody needs, set large like a note on a board. `children` is what you can do about it.
 export function Notice({ post, children }) {
-  const { id, note, spot, person, at, sample, mine } = post;
+  const { id, note, spot, person, at, mine } = post;
   return (
     <article className="notice">
       <div className="notice-words">
@@ -17,10 +17,7 @@ export function Notice({ post, children }) {
           <Tag spot={spot} seed={id} />
           <p className="muted">
             {mine ? 'You' : <Link to={`/people/${person.id}`}>{person.name}</Link>},{' '}
-            <span className="notice-when">
-              {ago(at)}
-              {sample && ', sample'}
-            </span>
+            <span className="notice-when">{ago(at)}</span>
           </p>
           {!mine && (
             <ReportButton path={`/wanted/${id}`} what="this post" className="plain report-quiet" />
