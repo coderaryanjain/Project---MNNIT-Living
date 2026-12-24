@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api, post } from './api.js';
-import { cache } from './cache.js';
+import { askAgain, cache } from './cache.js';
 import { keepDraft, readDraft } from './draft.js';
 import { dropSending, keepSending, loadSending, sweepSending } from './formDrafts.js';
 import { createStore, useStore } from './store.js';
@@ -59,8 +59,11 @@ export const losePhotos = (id, gone) =>
 
 // Adds a message once, whether our own request or the live connection brought it first.
 export function addMessage(id, message, me) {
-  cache.setQueryData(['chat', id], (now) => {
-    if (!now || now.messages.some((other) => other.id === message.id)) return now;
+  const key = ['chat', id];
+  // Just being opened, and what's on its way may be from before this.
+  if (!cache.getQueryData(key)) return askAgain(...key);
+  return cache.setQueryData(key, (now) => {
+    if (now.messages.some((other) => other.id === message.id)) return now;
     const { conversation, messages } = now;
     const unread = message.from === me ? 0 : conversation.unread + 1;
     return { ...now, messages: [...messages, message], conversation: { ...conversation, unread } };

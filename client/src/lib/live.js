@@ -1,4 +1,4 @@
-import { cache } from './cache.js';
+import { askAgain } from './cache.js';
 import {
   addMessage,
   changeConversation,
@@ -28,9 +28,7 @@ export function tellTyping(chat) {
   socket?.volatile.emit('typing', { id: chat });
 }
 
-const refresh = (...keys) => {
-  for (const key of keys) cache.invalidateQueries({ queryKey: [key] });
-};
+const refresh = (...keys) => keys.forEach((key) => askAgain(key));
 
 function setTyping(chat, timer) {
   const { [chat]: before, ...rest } = typing.get();
