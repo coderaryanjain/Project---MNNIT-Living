@@ -1,0 +1,41 @@
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.plate {
+  width: 52px;
+  height: auto;
+  flex: none;
+}
+
+.wordmark {
+  font: 800 1.75rem/1 var(--stencil);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  /* The stencil sits a little high in its box. */
+  padding-top: 0.12em;
+}
+
+/* On mint the plate is ink. On the dark ground it turns mint again. */
+.plate-back {
+  fill: #0e1f1b;
+}
+.plate-front {
+  fill: #4fd1bd;
+}
+.plate-arrow {
+  fill: #ff6f9c;
+}
+
+[data-theme='dark'] .plate-back {
+  fill: #4fd1bd;
+}
+[data-theme='dark'] .plate-front {
+  fill: #0e1f1b;
+}
+[data-theme='dark'] .plate-arrow {
+  fill: #c2186b;
+}

@@ -1,0 +1,43 @@
+@import '@fontsource-variable/anek-latin/standard.css';
+@import '@fontsource-variable/stick-no-bills/wght.css';
+
+/* The full files are big. These hold only what nearly every page needs: plain Latin letters, the
+   rupee sign, and the widths and weights used here. For anything else, such as é, the browser
+   still fetches the full ones above. */
+@font-face {
+  font-family: 'Anek Latin Variable';
+  src: url('../fonts/anek-basic.woff2') format('woff2');
+  font-weight: 100 800;
+  font-stretch: 75% 125%;
+  font-display: swap;
+  unicode-range:
+    U+0020-007E, U+00A0, U+00B7, U+00D7, U+2013, U+2014, U+2018, U+2019, U+201C, U+201D, U+2022,
+    U+2026, U+2032, U+2033;
+}
+
+@font-face {
+  font-family: 'Anek Latin Variable';
+  src: url('../fonts/anek-rupee.woff2') format('woff2');
+  font-weight: 100 800;
+  font-stretch: 75% 125%;
+  font-display: swap;
+  unicode-range: U+20B9;
+}
+
+@font-face {
+  font-family: 'Stick No Bills Variable';
+  src: url('../fonts/stencil-basic.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+  unicode-range: U+0020-005F, U+0061-007A;
+}
+
+/* Arial, squeezed to Anek's size, so lines don't move when the real font arrives. */
+@font-face {
+  font-family: 'Anek Stand-in';
+  src: local('Arial');
+  size-adjust: 95%;
+  ascent-override: 95%;
+  descent-override: 21%;
+  line-gap-override: 0%;
+}

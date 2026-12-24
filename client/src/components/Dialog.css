@@ -1,0 +1,65 @@
+.dialog {
+  width: min(520px, calc(100vw - 32px));
+  max-width: none;
+  max-height: min(86dvh, 760px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 20px 60px rgb(11 21 19 / 0.35);
+}
+
+.dialog::backdrop {
+  background: rgb(11 21 19 / 0.6);
+}
+
+.dialog-inside {
+  padding: 20px 24px 24px;
+}
+
+.dialog-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.dialog-top .square {
+  margin-right: -10px;
+}
+
+/* The marks line up with the text. The highlight behind them sticks out a little. */
+.dialog .choice {
+  margin-inline: -12px;
+}
+
+.dialog fieldset + .field {
+  margin-top: 14px;
+}
+
+.dialog-end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+@media (max-width: 759px) {
+  .dialog {
+    width: 100%;
+    max-height: 88dvh;
+    margin: auto 0 0;
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+
+  .dialog-inside {
+    padding: 14px 16px calc(20px + env(safe-area-inset-bottom));
+  }
+
+  .dialog-end .button {
+    flex: 1;
+  }
+}

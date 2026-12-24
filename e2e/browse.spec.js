@@ -1,0 +1,191 @@
+import { listingForm, photo } from '../server/test/helpers.js';
+import { expect, post, test } from './site.js';
+
+// Prices and titles are unusual on purpose, so other tests on the same site don't get in the way.
+const things = [
+  ['Zephyr cycle, 21 gears', 2811, 'cycles', 'good', 'tilak'],
+  ['Zephyr cycle, no gears', 1311, 'cycles', 'worn', 'gate'],
+  ['Zephyr kettle', 411, 'room', 'like-new', 'svbh'],
+  ['Zephyr notes, all of them', 0, 'books', 'worn', 'library'],
+];
+
+let stocked = false;
+test.beforeEach(async ({ site }) => {
+  if (stocked) return;
+  stocked = true;
+  const seller = await site.person({ name: 'Rohan' });
+  for (const [title, price, category, condition, spot] of things) {
+    await post(seller, { title, price, category, condition, spot });
+  }
+});
+
+const titles = (page) => page.locator('.tile-title');
+
+test('typing finds things by part of a word, and Back undoes it', async ({ visit }) => {
+  const page = await visit('/');
+  await expect(page.getByRole('button', { name: 'Show me another' })).toBeVisible();
+  await page.getByRole('searchbox').pressSequentially('zephyr cyc');
+  await expect(titles(page)).toHaveText(['Zephyr cycle, no gears', 'Zephyr cycle, 21 gears']);
+  await expect(page).toHaveURL('/?q=zephyr+cyc');
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'Show me another' })).toBeVisible();
+  await expect(page.getByRole('searchbox')).toHaveValue('');
+});
+
+test('filters add up in the address, so a search can be shared', async ({ visit }) => {
+  const page = await visit('/?q=zephyr');
+  await expect(titles(page)).toHaveCount(4);
+  await page.getByRole('button', { name: 'Condition' }).click();
+  await page.locator('.choice', { hasText: 'Worn' }).click();
+  await expect(titles(page)).toHaveCount(2);
+  await page.getByRole('button', { name: 'Price' }).click();
+  await page.getByLabel('Lowest price').fill('1000');
+  await page.getByRole('button', { name: 'Set' }).click();
+  await expect(titles(page)).toHaveText(['Zephyr cycle, no gears']);
+
+  const friend = await visit(page.url());
+  await expect(titles(friend)).toHaveText(['Zephyr cycle, no gears']);
+  await friend.getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect(titles(friend)).toHaveCount(4);
+
+  await page.goBack();
+  await expect(titles(page)).toHaveCount(2);
+});
+
+test('pickup spots are picked by their painted names', async ({ visit }) => {
+  const page = await visit('/?q=zephyr');
+  await page.getByRole('button', { name: 'Pickup' }).click();
+  await page.locator('.spot', { hasText: 'SVBH' }).click();
+  await page.locator('.spot', { hasText: 'Library' }).click();
+  await expect(titles(page)).toHaveText(['Zephyr notes, all of them', 'Zephyr kettle']);
+  await expect(page).toHaveURL('/?q=zephyr&at=svbh%2Clibrary');
+});
+
+test('sorting and categories work together, free things included', async ({ visit }) => {
+  const page = await visit('/?q=zephyr');
+  await page.getByRole('button', { name: 'Newest' }).click();
+  await page.locator('.choice', { hasText: 'Dearest' }).click();
+  await expect(page.locator('.tile-price')).toHaveText(['₹2,811', '₹1,311', '₹411', 'Free']);
+  await page.locator('.tab', { hasText: 'Cycles' }).click();
+  await expect(page.locator('.tile-price')).toHaveText(['₹2,811', '₹1,311']);
+  await page.locator('.tab', { hasText: 'Free' }).click();
+  await expect(titles(page)).toHaveText(['Zephyr notes, all of them']);
+});
+
+test('Back from a listing returns to the same place in the list', async ({ visit }) => {
+  const page = await visit('/?q=zephyr', null, { viewport: { width: 390, height: 600 } });
+  const last = page.locator('.tile-link').last();
+  await last.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => window.scrollY);
+  expect(before).toBeGreaterThan(100);
+  await last.click();
+  await expect(page.locator('.listing-title')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await page.goBack();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(before);
+});
+
+test('on a phone the filters open in a sheet', async ({ visit }) => {
+  const page = await visit('/?q=zephyr', null, { viewport: { width: 390, height: 844 } });
+  await page.getByRole('button', { name: 'Sort and filter' }).click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByLabel('Cheapest').check();
+  await sheet.getByLabel('Worn').check();
+  await sheet.getByRole('button', { name: 'Show 2 things' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(titles(page)).toHaveText(['Zephyr notes, all of them', 'Zephyr cycle, no gears']);
+  await expect(page.getByRole('button', { name: 'Filters, 2 on' })).toBeVisible();
+});
+
+test('a typed price counts without pressing Set', async ({ visit }) => {
+  const page = await visit('/?q=zephyr', null, { viewport: { width: 390, height: 844 } });
+  await page.getByRole('button', { name: 'Sort and filter' }).click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByLabel('Lowest price').fill('400');
+  await sheet.getByLabel('Highest price').fill('1500');
+  await sheet.getByRole('button', { name: /^Show \d+ things?$/ }).click();
+  await expect(sheet).toBeHidden();
+  await expect(titles(page)).toHaveText(['Zephyr kettle', 'Zephyr cycle, no gears']);
+});
+
+test('on a phone the bar leads back to the message from an open offer', async ({ site, visit }) => {
+  const page = await visit('/?q=zephyr+kettle', await site.person(), {
+    viewport: { width: 390, height: 700 },
+  });
+  await page.locator('.tile-link').click();
+  await page.getByRole('button', { name: 'Make an offer' }).click();
+  await expect(page.getByLabel('Your offer')).toBeFocused();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.locator('.listing-bar').getByRole('button', { name: 'Message Rohan' }).click();
+  await expect(page.getByRole('textbox', { name: 'Message Rohan' })).toBeFocused();
+});
+
+test('the headline only changes when asked', async ({ visit }) => {
+  const page = await visit('/');
+  const link = page.locator('h1 a');
+  const before = await link.getAttribute('href');
+  await page.waitForTimeout(1500);
+  await expect(link).toHaveAttribute('href', before);
+  await page.getByRole('button', { name: 'Show me another' }).click();
+  await expect(link).not.toHaveAttribute('href', before);
+});
+
+test('on a phone the headline photo keeps the shape it was taken in', async ({ site, visit }) => {
+  const seller = await site.person();
+  for (const [title, width, height] of [
+    ['Upright picture', 900, 1200],
+    ['Wide picture', 1200, 900],
+  ]) {
+    const form = listingForm({ title }, [await photo(width, height)]);
+    await seller.post('/api/listings', form);
+    const found = await seller.get(`/api/listings?q=${encodeURIComponent(title)}`);
+    // The headline is a random pick, so this makes it the only one there is.
+    const before = (tab) =>
+      tab.route(`${site.url}/`, async (route) => {
+        const response = await route.fetch();
+        const body = (await response.text()).replace(
+          /(id="first">)(.*?)(<\/script>)/s,
+          (all, start, json, end) =>
+            start + JSON.stringify({ ...JSON.parse(json), picks: found.body }) + end,
+        );
+        return route.fulfill({ response, body });
+      });
+    const page = await visit('/', null, { viewport: { width: 390, height: 844 }, before });
+    await expect(page.locator('h1')).toContainText(title);
+    const box = await page.locator('.headline-photo img').boundingBox();
+    expect(box.height > box.width, title).toBe(height > width);
+  }
+});
+
+test('a search with no results says what to try, with nothing to sort', async ({ visit }) => {
+  const page = await visit('/?q=zephyr+spaceship');
+  await expect(page.getByRole('heading', { name: 'Nothing like that right now' })).toBeVisible();
+  await expect(page.getByText('0 things')).toHaveCount(0);
+  await expect(page.locator('.tab')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Newest' })).toHaveCount(0);
+
+  // Filters that hide everything stay, so they can be taken off again.
+  await page.goto('/?q=zephyr&at=raman');
+  await page.getByRole('button', { name: 'Raman' }).click();
+  await page.locator('.spot', { hasText: 'Raman' }).click();
+  await expect(titles(page)).toHaveCount(4);
+});
+
+test('on a phone the chosen category slides into view', async ({ visit }) => {
+  const phone = { viewport: { width: 390, height: 844 } };
+  const page = await visit('/?q=zephyr&category=free', null, phone);
+  const chosen = page.locator('.tab[aria-current]');
+  await expect(chosen).toContainText('Free');
+  await expect(chosen).toBeInViewport({ ratio: 1 });
+});
+
+test('on a phone the message bar makes way for the message box', async ({ visit }) => {
+  const page = await visit('/?q=zephyr+kettle', null, { viewport: { width: 390, height: 700 } });
+  await page.locator('.tile-link').click();
+  const bar = page.locator('.listing-bar');
+  await bar.getByRole('button', { name: 'Message Rohan' }).click();
+  await expect(page.getByRole('textbox', { name: 'Message Rohan' })).toBeFocused();
+  await expect(bar).toBeHidden();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(bar).toBeVisible();
+});

@@ -1,0 +1,19 @@
+.boards {
+  display: flex;
+  gap: 24px;
+  margin-bottom: 14px;
+}
+
+.boards a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 1.2rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.boards a:hover,
+.boards .active {
+  box-shadow: inset 0 -3px 0 currentColor;
+}

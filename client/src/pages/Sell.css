@@ -1,0 +1,107 @@
+.sell {
+  display: grid;
+  gap: 48px clamp(40px, 8vw, 120px);
+  padding-top: clamp(24px, 4vw, 48px);
+}
+
+@media (min-width: 1000px) {
+  .sell {
+    grid-template-columns: minmax(0, 42rem) minmax(240px, 300px);
+    justify-content: space-between;
+    align-items: start;
+  }
+}
+
+.sell-wait {
+  min-height: 80vh;
+}
+
+.sell-form {
+  display: grid;
+  gap: 32px;
+}
+
+.sell-draft {
+  margin-top: 8px;
+}
+
+.sell-note {
+  margin-top: 10px;
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+.sell-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.sell-end {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 20px;
+}
+
+.sell-end > .trouble {
+  grid-area: 1 / 1 / auto / -1;
+}
+
+.sell-send {
+  grid-row: 2;
+  min-width: 200px;
+}
+
+.sell-slow {
+  grid-area: 2 / 2;
+  font-size: 0.94rem;
+  font-weight: 550;
+}
+
+.sell-preview {
+  position: sticky;
+  top: 32px;
+}
+
+.sell-preview > p {
+  margin-bottom: 14px;
+}
+
+.sell-no-photo {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 5;
+  background: var(--surface);
+}
+
+.sell-no-photo,
+.no-title .tile-title,
+.no-price .tile-price {
+  color: var(--muted);
+}
+
+@media (max-width: 999px) {
+  .sell-preview {
+    display: none;
+  }
+}
+
+@media (max-width: 759px) {
+  .sell-end {
+    display: block;
+  }
+
+  .sell-send {
+    width: 100%;
+  }
+
+  /* Above the button, because the bar at the bottom could cover it below. There's always room for
+     one line, and it's small enough to fit on one. */
+  .sell-slow {
+    min-height: 1.6em;
+    margin-block: -16px 10px;
+    font-size: min(0.94rem, 4.7vw);
+  }
+}

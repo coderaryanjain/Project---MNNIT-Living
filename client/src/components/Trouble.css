@@ -1,0 +1,12 @@
+.trouble {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-block: 16px;
+  font-weight: 550;
+}
+
+.trouble svg {
+  flex: none;
+}

@@ -1,0 +1,94 @@
+.headline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 24px clamp(24px, 5vw, 72px);
+}
+
+.headline-words {
+  padding-block: 24px 22px;
+}
+
+.headline h1 {
+  margin-bottom: 14px;
+  font-size: clamp(2.75rem, 7.2vw, 7rem);
+  font-weight: 750;
+  font-stretch: 88%;
+  line-height: 0.9;
+  letter-spacing: -0.024em;
+}
+
+.headline .headline-long {
+  font-size: clamp(2.4rem, 5.6vw, 5.4rem);
+}
+
+.headline h1 a {
+  text-decoration: none;
+}
+
+/* It always ends the sentence, so it hangs a little low to stay clear of the line above. */
+.headline .tag {
+  font-size: 0.7em;
+  vertical-align: -0.1em;
+}
+
+.headline .tag > span {
+  padding: 0.2em 0.44em 0.12em;
+}
+
+/* The photo stands on the bottom edge of the paint. */
+.headline-photo img {
+  width: clamp(200px, 25vw, 380px);
+  height: auto;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.headline-empty {
+  min-height: clamp(260px, 30vw, 420px);
+}
+
+@media (max-width: 759px) {
+  .headline {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .headline-words {
+    padding-block: 10px 6px;
+  }
+
+  .headline h1 {
+    margin-bottom: 6px;
+  }
+
+  .headline-photo img {
+    width: 100%;
+    aspect-ratio: 16 / 10;
+  }
+
+  /* Cut to a wide strip, a lamp would lose its head. So an upright photo stands to the right,
+     with the button in the space beside it. */
+  .headline-upright {
+    position: relative;
+  }
+
+  .headline-upright .headline-photo {
+    justify-self: end;
+    width: 60%;
+  }
+
+  .headline-upright .headline-photo img {
+    aspect-ratio: 4 / 5;
+  }
+
+  .headline-upright .headline-next {
+    position: absolute;
+    bottom: 12px;
+    left: var(--gutter);
+    max-width: calc(40% - 1.5 * var(--gutter));
+    line-height: 1.2;
+    text-align: left;
+  }
+}

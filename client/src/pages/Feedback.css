@@ -1,0 +1,11 @@
+.feedback {
+  display: grid;
+  justify-items: start;
+  gap: 20px;
+  padding-top: clamp(24px, 4vw, 48px);
+}
+
+.feedback .form {
+  width: 100%;
+  max-width: 36rem;
+}

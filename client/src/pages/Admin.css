@@ -1,0 +1,60 @@
+.reports {
+  padding-top: clamp(24px, 4vw, 48px);
+}
+
+.reports .title {
+  margin-bottom: 24px;
+}
+
+.report {
+  max-width: 46rem;
+  padding-block: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.reports section {
+  margin-top: 40px;
+}
+
+.reports .subtitle {
+  margin-bottom: 12px;
+}
+
+.off {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 24px;
+  max-width: 46rem;
+  padding-block: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.off p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 759px) {
+  .off p {
+    flex-basis: 100%;
+  }
+}
+
+.report-title {
+  font-size: 1.2rem;
+  overflow-wrap: anywhere;
+}
+
+.report-details {
+  margin-top: 8px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}

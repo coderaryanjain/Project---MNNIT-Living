@@ -1,0 +1,93 @@
+.frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  padding-bottom: var(--bar);
+}
+
+.frame > main {
+  flex: 1;
+}
+
+.frame-full {
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.frame-full > main {
+  min-height: 0;
+}
+
+@media (max-width: 759px) {
+  .frame-chat {
+    --bar: 0px;
+  }
+
+  .frame-chat > .top,
+  .frame-chat > .phone-bar {
+    display: none;
+  }
+}
+
+.skip {
+  position: absolute;
+  z-index: 40;
+  top: 8px;
+  left: 8px;
+  transform: translateY(-80px);
+}
+
+.skip:focus {
+  transform: none;
+}
+
+/* Only the photo travels between pages, with the tag and stamp that are on it. Everything else
+   just changes. */
+::view-transition-old(root) {
+  display: none;
+}
+
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-group(.grow),
+::view-transition-group(.ride) {
+  animation-duration: 0.36s;
+  animation-timing-function: cubic-bezier(0.3, 0.1, 0.1, 1);
+}
+
+::view-transition-group(.grow) {
+  overflow: clip;
+}
+
+::view-transition-old(.grow),
+::view-transition-new(.grow) {
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The full photo covers the cut one early on, so there are never two of a thing on the way. */
+::view-transition-old(.grow) {
+  animation: none;
+}
+
+::view-transition-new(.grow) {
+  animation: appear 0.1s both;
+  mix-blend-mode: normal;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

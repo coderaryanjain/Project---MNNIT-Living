@@ -1,0 +1,29 @@
+.form {
+  display: grid;
+  gap: 22px;
+}
+
+.form .trouble {
+  margin: 0;
+}
+
+.password {
+  position: relative;
+}
+
+.password .input {
+  padding-right: 76px;
+}
+
+.password .plain {
+  position: absolute;
+  top: 2px;
+  right: 14px;
+  justify-content: flex-end;
+}
+
+@media (max-width: 759px) {
+  .form-send {
+    width: 100%;
+  }
+}

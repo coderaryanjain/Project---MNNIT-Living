@@ -1,0 +1,58 @@
+.market {
+  padding-block: 14px 24px;
+}
+
+.results {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 32px;
+  padding-block: 24px 28px;
+}
+
+.results .boards {
+  flex-basis: 100%;
+}
+
+.nothing-next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.results .title {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.market-stale {
+  opacity: 0.55;
+}
+
+.market-more {
+  margin-top: 48px;
+  text-align: center;
+}
+
+.nothing {
+  max-width: 34rem;
+  padding-block: 32px;
+}
+
+.nothing p {
+  margin-block: 8px 20px;
+}
+
+.waiting {
+  aspect-ratio: 4 / 6.2;
+  border-radius: var(--radius);
+  background: linear-gradient(var(--line) 80%, transparent 80%);
+  opacity: 0.5;
+}
+
+@media (max-width: 759px) {
+  .results {
+    padding-block: 6px 20px;
+  }
+}

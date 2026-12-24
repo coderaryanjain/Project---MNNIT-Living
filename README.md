@@ -1,6 +1,81 @@
-# Project - MNNIT Living
- 
-To run this locally
-1) open in terminal
-2) type npm run dev
-3) go to localhost:3000
+# MNNIT Living
+
+A site for buying and selling used things on the MNNIT Allahabad campus. Every year people leave
+with cycles, coolers and books they can't take home, and new people arrive needing exactly those.
+
+It's live at https://mnnit-living.onrender.com. The free server sleeps when it's quiet, so the first
+visit can take a minute.
+
+![The home page, with a cycle for sale in the headline](docs/home.jpg)
+
+Every listing carries a painted tag for the place you pick it up, the way people paint their hostel
+on trunks and buckets. You message the seller, agree on a price, meet and pay in person. The site
+takes no money.
+
+- Search, and filter by price, condition and pickup spot
+- Live chat, with offers. Accepting one reserves the thing for that person
+- A wanted board for things nobody has put up yet. You get an email when one turns up
+- A "Verified student" badge for a confirmed @mnnit.ac.in address
+- After a sale, both people can say how it went, and it shows on their profiles
+- An A4 notice for the wall, with a QR code on every tear-off strip
+- Dark mode, and an icon for your home screen
+
+![A chat where the buyer has made an offer](docs/chat.jpg)
+
+## Run it
+
+You need [Node](https://nodejs.org) 24 or newer.
+
+```
+npm install
+npm run dev
+```
+
+Then open http://localhost:3000. There is nothing to set up. It starts its own MongoDB (the first
+run downloads it), keeps everything in `.data`, and prints emails in the terminal, so that's where
+your sign-up code will be.
+
+An empty market is a bit sad, so with the site running you can add some samples, and take them out
+again. That removes only the samples.
+
+```
+npm run samples:add
+npm run samples:remove
+```
+
+## Settings
+
+All of them are in [.env.example](.env.example), with a line on what each one does. A real site
+needs `APP_URL`, `MONGODB_URI`, `CLOUDINARY_URL`, `BREVO_API_KEY` and `MAIL_FROM`. Without
+`FEEDBACK_EMAIL` and `ADMIN_EMAILS` nobody hears about reports or can act on them.
+
+On [Render](https://render.com), use these:
+
+|               |                                         |
+| ------------- | --------------------------------------- |
+| Build command | `npm ci --include=dev && npm run build` |
+| Start command | `npm start`                             |
+| Health check  | `/healthz`                              |
+
+## Tests
+
+```
+npm test
+npm run lint
+```
+
+The tests run against a real MongoDB, and in Google Chrome for everything you can click.
+
+## Finding your way around
+
+- `client` is the site itself: React and plain CSS
+- `server` is the API, the live chat and the emails: Express, MongoDB and Socket.IO
+- `shared` has what both need. To change a hostel's name or colour, edit `shared/spots.js`
+
+## Who made it
+
+[Aryan Jain](https://linkedin.com/in/aryansanjeevjain/) and Devansh. This is not an official MNNIT
+site.
+
+The sample photos are free to use, and [this list](server/samples/photos/SOURCES.md) says where each
+one came from. The fonts are Anek Latin and Stick No Bills, both under the Open Font License.

@@ -1,0 +1,35 @@
+.reviews {
+  display: grid;
+  gap: 22px 48px;
+}
+
+@media (min-width: 760px) {
+  .reviews {
+    grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+  }
+}
+
+.review-text {
+  font-size: 1.2rem;
+  font-weight: 550;
+  line-height: 1.35;
+}
+
+.review-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.review-from a {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.review-from .plain {
+  margin-left: 16px;
+}

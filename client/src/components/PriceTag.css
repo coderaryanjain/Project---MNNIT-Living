@@ -1,0 +1,23 @@
+/* The stencil has no rupee sign, so that one comes from Anek. */
+.price-tag {
+  font-family: 'Stick No Bills Variable', 'Anek Latin Variable', sans-serif;
+  font-size: 2.1rem;
+  font-stretch: 80%;
+}
+
+.price-tag > span {
+  background: #0e1f1b;
+  color: #ffffff;
+}
+
+.price-tag-over > span {
+  background: var(--muted);
+  color: var(--ground);
+  text-decoration: line-through;
+  text-decoration-thickness: 3px;
+}
+
+[data-theme='dark'] .price-tag-over > span {
+  background: var(--line);
+  color: var(--muted);
+}

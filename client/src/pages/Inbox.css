@@ -1,0 +1,130 @@
+.inbox {
+  display: grid;
+  grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
+  height: 100%;
+}
+
+.inbox-list {
+  overflow-y: auto;
+  /* Room for the highlighted row, which reaches past the page edge. */
+  margin-left: -10px;
+  padding: 24px 20px 24px 10px;
+  border-right: 1px solid var(--line);
+}
+
+.inbox-list .subtitle {
+  margin-bottom: 12px;
+}
+
+.inbox-none {
+  padding-top: clamp(24px, 4vw, 48px);
+}
+
+.inbox-none p {
+  margin-block: 14px 20px;
+}
+
+.inbox-chat {
+  min-height: 0;
+  padding-left: 28px;
+}
+
+.inbox-pick {
+  padding-top: 28px;
+}
+
+.row {
+  display: flex;
+  gap: 14px;
+  margin-left: -10px;
+  padding: 10px;
+  border-radius: var(--radius);
+  text-decoration: none;
+}
+
+.row:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+.row.active {
+  background: var(--surface);
+}
+
+.row:focus-visible {
+  outline-offset: -2px;
+}
+
+.row-photo {
+  flex: none;
+  width: 56px;
+  height: 70px;
+  object-fit: cover;
+  border-radius: var(--radius);
+  background: var(--line);
+}
+
+.row-words {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.row-top,
+.row-last {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.row-name,
+.row-title,
+.row-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-name {
+  font-weight: 650;
+}
+
+.row-time,
+.row-title,
+.row-text {
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+
+.row-time {
+  flex: none;
+}
+
+.row-new .row-text {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+/* One thing at a time on phones. */
+@media (max-width: 759px) {
+  .inbox {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .inbox-list {
+    padding: 16px 0 16px 10px;
+    border-right: 0;
+  }
+
+  .inbox-chat {
+    padding-left: 0;
+  }
+
+  .inbox-open .inbox-list,
+  .inbox:not(.inbox-open) .inbox-chat {
+    display: none;
+  }
+}

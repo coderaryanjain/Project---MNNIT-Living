@@ -1,0 +1,9 @@
+/* Where there can be many of these, a row of flags would shout. The word is enough. */
+.report-quiet {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.report-quiet svg {
+  display: none;
+}

@@ -1,0 +1,71 @@
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.field > label,
+.field-name {
+  font-weight: 650;
+}
+
+/* A legend ignores the gap of its fieldset. */
+.field > legend {
+  margin-bottom: 6px;
+}
+
+.field-hint {
+  color: var(--muted);
+  font-size: 0.94rem;
+  line-height: 1.4;
+}
+
+.field-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.field-error svg {
+  flex: none;
+}
+
+.input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--muted);
+  border-radius: var(--radius);
+  background: var(--surface);
+  line-height: 1.4;
+}
+
+.input:focus-visible {
+  outline-offset: 1px;
+}
+
+.input[aria-invalid] {
+  border-color: var(--ink);
+  border-width: 2px;
+}
+
+textarea.input {
+  display: block;
+  resize: vertical;
+}
+
+.select {
+  position: relative;
+}
+
+.select .input {
+  padding-right: 44px;
+  appearance: none;
+}
+
+.select svg {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  pointer-events: none;
+}

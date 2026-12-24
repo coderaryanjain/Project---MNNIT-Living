@@ -1,0 +1,306 @@
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useNavigate } from 'react-router';
+import { dayInIndia } from '../../../shared/format.js';
+import { LIMITS } from '../../../shared/limits.js';
+import { Dialog } from '../components/Dialog.jsx';
+import { Field, FieldGroup } from '../components/Field.jsx';
+import { EmailField, Form, PasswordField, TextField } from '../components/Form.jsx';
+import { Icon } from '../components/Icon.jsx';
+import { Badge } from '../components/Person.jsx';
+import { SpotPicker } from '../components/SpotPicker.jsx';
+import { leave, signOut, updateUser } from '../lib/account.js';
+import { api, del, patch, post } from '../lib/api.js';
+import { cache, refreshLists } from '../lib/cache.js';
+import { useForm } from '../lib/form.js';
+import { useMe } from '../lib/queries.js';
+import { useTitle } from '../lib/title.js';
+import { say } from '../lib/toast.js';
+import './Settings.css';
+
+export default function Settings() {
+  useTitle('Settings');
+  const { user } = useMe();
+  return (
+    <div className="settings">
+      <h1 className="title">Settings</h1>
+      <Part name="About you">
+        <Details user={user} />
+      </Part>
+      <Part name="Leaving campus">
+        <LeavingDate user={user} />
+      </Part>
+      <Part name="Verified student">
+        <College user={user} />
+      </Part>
+      <Part name="Emails">
+        <Alerts user={user} />
+      </Part>
+      <Part name="Sign-in email">
+        <ChangeEmail user={user} />
+      </Part>
+      <Part name="Password">
+        <ChangePassword />
+      </Part>
+      <Blocked />
+      <Part name="Your account">
+        <Leave />
+      </Part>
+    </div>
+  );
+}
+
+const Part = ({ name, children }) => (
+  <section className="part" aria-label={name}>
+    <h2 className="subtitle">{name}</h2>
+    <div>{children}</div>
+  </section>
+);
+
+const thisYear = new Date().getFullYear();
+const years = Array.from({ length: 17 }, (_, i) => thisYear + 6 - i);
+
+function Details({ user }) {
+  const { name, course, year, spot } = user;
+  const form = useForm(
+    { name, course, year, spot },
+    {
+      send: (values) => patch('/me', values),
+      done: (answer) => {
+        updateUser(answer.user);
+        refreshLists();
+        say('Saved.');
+      },
+    },
+  );
+  return (
+    <Form form={form} button="Save">
+      <TextField form={form} name="name" label="Name" autoComplete="name" maxLength={LIMITS.name} />
+      <TextField
+        form={form}
+        name="course"
+        label="Course (optional)"
+        autoComplete="off"
+        maxLength={LIMITS.course}
+      />
+      <Field label="Passing out in (optional)" error={form.fields.year}>
+        {(props) => (
+          <div className="select">
+            <select
+              {...props}
+              value={form.values.year ?? ''}
+              onChange={(event) => form.change({ year: Number(event.target.value) || null })}
+            >
+              <option value="">Not saying</option>
+              {years.map((value) => (
+                <option key={value}>{value}</option>
+              ))}
+            </select>
+            <Icon name="down" size={20} />
+          </div>
+        )}
+      </Field>
+      <FieldGroup
+        label="Usual pickup spot (optional)"
+        hint="Filled in for you when you sell something. Nobody else sees it here."
+        error={form.fields.spot}
+      >
+        <SpotPicker value={form.values.spot} onChange={(value) => form.change({ spot: value })} />
+        {form.values.spot && (
+          <button type="button" className="plain" onClick={() => form.change({ spot: '' })}>
+            Clear it
+          </button>
+        )}
+      </FieldGroup>
+    </Form>
+  );
+}
+
+function LeavingDate({ user }) {
+  const today = new Date();
+  const form = useForm(
+    { leavingOn: user.leavingOn ?? '' },
+    {
+      send: ({ leavingOn }) => patch('/me', { leavingOn: leavingOn || null }),
+      done: (answer) => {
+        updateUser(answer.user);
+        refreshLists();
+        cache.invalidateQueries({ queryKey: ['listing'] });
+        const { leavingOn } = answer.user;
+        say(leavingOn ? 'Saved. Your page and your listings say so now.' : 'Saved.');
+      },
+    },
+  );
+  const { leavingOn } = form.values;
+  return (
+    <Form form={form} button="Save">
+      <TextField
+        form={form}
+        type="date"
+        name="leavingOn"
+        label="The day you leave"
+        hint="Until then your page opens with it, and your listings say they must go by then. It switches itself off afterwards."
+        min={dayInIndia(today)}
+        max={dayInIndia(new Date(today.getFullYear() + 2, today.getMonth(), today.getDate() - 1))}
+      />
+      {leavingOn && (
+        <div>
+          <button type="button" className="plain" onClick={() => form.change({ leavingOn: '' })}>
+            Clear it
+          </button>
+        </div>
+      )}
+    </Form>
+  );
+}
+
+function useSendCode(path, start) {
+  const navigate = useNavigate();
+  return useForm(start, {
+    send: (values) => post(path, values),
+    done: (answer) => cache.setQueryData(['pending'], answer),
+    go: () => navigate('/code'),
+  });
+}
+
+function College({ user }) {
+  const form = useSendCode('/me/college-email', { email: '' });
+  if (user.verified) {
+    return (
+      <>
+        <Badge />
+        <p className="muted">Confirmed with {user.collegeEmail}. Only you can see the address.</p>
+      </>
+    );
+  }
+  return (
+    <Form form={form} button="Send a code">
+      <EmailField
+        form={form}
+        name="email"
+        label="College email"
+        hint="Confirm your @mnnit.ac.in address and your name gets the badge. Nobody sees the address."
+      />
+    </Form>
+  );
+}
+
+function Alerts({ user }) {
+  const [on, setOn] = useState(user.emailAlerts);
+  const save = useMutation({
+    mutationFn: (emailAlerts) => patch('/me', { emailAlerts }),
+    onSuccess: (answer) => {
+      updateUser(answer.user);
+      say('Saved.');
+    },
+    onError: (error) => {
+      setOn(user.emailAlerts);
+      say(error.message);
+    },
+  });
+  return (
+    <label className="choice settings-choice">
+      <input
+        type="checkbox"
+        checked={on}
+        onChange={(event) => {
+          setOn(event.target.checked);
+          save.mutate(event.target.checked);
+        }}
+      />
+      Email me when someone writes while I’m away, or puts up something I need
+    </label>
+  );
+}
+
+function ChangeEmail({ user }) {
+  const form = useSendCode('/me/email', { email: '', password: '' });
+  return (
+    <>
+      <p className="settings-lead">
+        You sign in with <strong>{user.email}</strong>. College addresses stop working after you
+        graduate, so change it before then.
+      </p>
+      <Form form={form} button="Send a code">
+        <EmailField form={form} name="email" label="New email" />
+        <PasswordField form={form} label="Your password" />
+      </Form>
+    </>
+  );
+}
+
+function ChangePassword() {
+  const form = useForm(
+    { current: '', password: '' },
+    {
+      send: (values) => post('/me/password', values),
+      done: () => {
+        form.reset();
+        say('Password changed. Your other devices have been signed out.');
+      },
+    },
+  );
+  return (
+    <Form form={form} button="Change password">
+      <PasswordField form={form} name="current" label="Current password" />
+      <PasswordField
+        form={form}
+        isNew
+        label="New password"
+        hint={`At least ${LIMITS.password} characters.`}
+      />
+    </Form>
+  );
+}
+
+function Blocked() {
+  const { data } = useQuery({ queryKey: ['blocked'], queryFn: () => api('/me/blocked') });
+  const unblock = useMutation({
+    mutationFn: (id) => del(`/me/blocked/${id}`),
+    onSuccess: () => {
+      for (const key of ['blocked', 'chat', 'chats']) cache.invalidateQueries({ queryKey: [key] });
+    },
+    onError: (error) => say(error.message),
+  });
+  if (!data?.people.length) return null;
+  return (
+    <Part name="Blocked people">
+      <ul>
+        {data.people.map((person) => (
+          <li key={person.id} className="settings-blocked">
+            {person.name}
+            <button type="button" className="plain" onClick={() => unblock.mutate(person.id)}>
+              Unblock<span className="unseen"> {person.name}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Part>
+  );
+}
+
+function Leave() {
+  const [asking, setAsking] = useState(false);
+  const form = useForm({ password: '' }, { send: (values) => leave(() => del('/me', values)) });
+  return (
+    <>
+      <div className="settings-leave">
+        <button type="button" className="button line" onClick={signOut}>
+          Sign out
+        </button>
+        <button type="button" className="plain" onClick={() => setAsking(true)}>
+          Delete your account
+        </button>
+      </div>
+      <Dialog open={asking} onClose={() => setAsking(false)} title="Delete your account?">
+        <p className="settings-lead">
+          Your listings, photos and saved things go for good. People you’ve talked to keep the chat,
+          without your name.
+        </p>
+        <Form form={form} button="Delete it all">
+          <PasswordField form={form} label="Your password" />
+        </Form>
+      </Dialog>
+    </>
+  );
+}

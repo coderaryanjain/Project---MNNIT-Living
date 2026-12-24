@@ -1,0 +1,16 @@
+.wall {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  gap: clamp(10px, 1.3vw, 20px) clamp(12px, 1.6vw, 26px);
+  padding: 48px clamp(28px, 4vw, 64px);
+  overflow: hidden;
+}
+
+.wall .tag {
+  font-size: clamp(2rem, 3.9vw, 4.4rem);
+}
+
+[data-theme='dark'] .wall {
+  background: var(--surface);
+}

@@ -1,0 +1,102 @@
+.tag {
+  display: inline-block;
+  max-width: 100%;
+  font: 800 1em/1 var(--stencil);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  vertical-align: baseline;
+}
+
+/* The name is painted on a block whose edge wobbles the way a brush does. */
+.tag > span {
+  display: block;
+  padding: 0.3em 0.55em 0.22em;
+  background: var(--paint);
+  color: var(--lettering);
+}
+
+.tag-1 > span {
+  clip-path: polygon(
+    0 6%,
+    14% 2%,
+    31% 5%,
+    52% 0,
+    74% 4%,
+    91% 1%,
+    100% 5%,
+    99.2% 34%,
+    100% 61%,
+    98.9% 97%,
+    83% 100%,
+    61% 96%,
+    43% 99%,
+    22% 95%,
+    7% 99%,
+    0.6% 95%,
+    1.2% 66%,
+    0 38%
+  );
+}
+
+.tag-2 > span {
+  clip-path: polygon(
+    0.8% 3%,
+    19% 0,
+    38% 4%,
+    57% 1%,
+    79% 5%,
+    99% 0,
+    100% 28%,
+    98.8% 55%,
+    100% 93%,
+    88% 98%,
+    69% 95%,
+    47% 100%,
+    26% 96%,
+    11% 100%,
+    0 96%,
+    1% 58%,
+    0.2% 24%
+  );
+}
+
+.tag-3 > span {
+  clip-path: polygon(
+    0 0,
+    23% 4%,
+    44% 1%,
+    66% 5%,
+    86% 2%,
+    99.4% 6%,
+    98.8% 41%,
+    100% 70%,
+    99.4% 100%,
+    77% 96%,
+    55% 99%,
+    34% 95%,
+    16% 99%,
+    1% 97%,
+    0 63%,
+    1.1% 31%
+  );
+}
+
+/* Ink paint would vanish on the dark ground, so there it gets a thin edge. */
+[data-theme='dark'] .tag-ink {
+  filter: drop-shadow(1px 0 0 #9db0aa) drop-shadow(-1px 0 0 #9db0aa) drop-shadow(0 1px 0 #9db0aa)
+    drop-shadow(0 -1px 0 #9db0aa);
+}
+
+.tag-wet {
+  animation: paint-on 0.5s cubic-bezier(0.3, 0.7, 0.2, 1) both;
+}
+
+@keyframes paint-on {
+  from {
+    clip-path: inset(-10% 100% -10% 0);
+  }
+  to {
+    clip-path: inset(-10% -2% -10% 0);
+  }
+}

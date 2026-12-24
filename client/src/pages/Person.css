@@ -1,0 +1,48 @@
+.profile {
+  display: grid;
+  gap: 48px;
+  padding-top: clamp(24px, 4vw, 48px);
+}
+
+.leaving {
+  padding-block: clamp(16px, 3vw, 40px) clamp(24px, 4vw, 48px);
+}
+
+.leaving h1 {
+  max-width: 15ch;
+  font-size: clamp(2.75rem, 7.2vw, 7rem);
+  font-weight: 750;
+  font-stretch: 88%;
+  line-height: 0.9;
+  letter-spacing: -0.024em;
+}
+
+.profile header .subtitle {
+  margin-bottom: 0;
+}
+
+.profile-wait {
+  min-height: 70vh;
+}
+
+.profile .title {
+  overflow-wrap: anywhere;
+}
+
+.profile-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 12px;
+}
+
+.profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  margin-top: 8px;
+}
+
+.profile .subtitle {
+  margin-bottom: 18px;
+}

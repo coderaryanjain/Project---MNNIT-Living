@@ -1,0 +1,150 @@
+.filters {
+  margin-block: 2px 22px;
+}
+
+.filters-wide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 24px;
+}
+
+.filters-wide .plain {
+  text-decoration: none;
+}
+
+.filters-wide .plain:hover .filter-name {
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+}
+
+.filter-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-weight: 550;
+}
+
+.filter-on {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.filters-wide .filters-clear {
+  text-decoration: underline;
+}
+
+.filters-pickup .menu-panel {
+  width: 440px;
+  padding: 14px;
+}
+
+/* On a small tablet it would stick out on the right, so it hangs from the whole row instead. */
+@media (max-width: 999px) {
+  .filters-wide {
+    position: relative;
+  }
+
+  .filters-pickup {
+    position: static;
+  }
+
+  .filters-pickup .menu-panel {
+    right: 0;
+    left: auto;
+  }
+}
+
+.filters-phone {
+  display: none;
+}
+
+@media (max-width: 759px) {
+  .filters {
+    margin-block: 4px 14px;
+  }
+
+  .filters-wide {
+    display: none;
+  }
+
+  .filters-phone {
+    display: block;
+  }
+}
+
+.filter-group {
+  padding-block: 10px 14px;
+}
+
+.filter-group legend {
+  padding: 0 0 4px;
+  font-weight: 700;
+}
+
+.price-filter {
+  display: grid;
+  gap: 10px;
+}
+
+.menu .price-filter {
+  width: 300px;
+  padding: 6px;
+}
+
+.price-ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.price-range {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1.5px var(--muted);
+  font-weight: 550;
+}
+
+.price-range[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--ground);
+  box-shadow: none;
+}
+
+.price-exact {
+  display: flex;
+  gap: 8px;
+}
+
+.price-exact label {
+  flex: 1;
+}
+
+.price-exact input {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 1.5px solid var(--muted);
+  border-radius: var(--radius);
+  background: var(--surface);
+  appearance: textfield;
+}
+
+.price-exact .button {
+  min-height: 44px;
+  padding: 0 16px;
+}
+
+@media (forced-colors: active) {
+  .price-range {
+    border: 1px solid;
+  }
+
+  .price-range[aria-pressed='true'] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}
