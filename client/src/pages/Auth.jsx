@@ -2,7 +2,14 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { LIMITS } from '../../../shared/limits.js';
 import { AuthPage, useNext } from '../components/AuthPage.jsx';
-import { CodeField, EmailField, Form, PasswordField, TextField } from '../components/Form.jsx';
+import {
+  CodeField,
+  EmailField,
+  Form,
+  PasswordField,
+  TextField,
+  Tick,
+} from '../components/Form.jsx';
 import { GoogleButton } from '../components/GoogleButton.jsx';
 import { Resend } from '../components/Resend.jsx';
 import { Trouble } from '../components/Trouble.jsx';
@@ -26,28 +33,56 @@ const fromGoogle = new Map([
   ['busy', 'That’s a lot of sign-ins from one network. Wait five minutes, or use your email.'],
 ]);
 
+const opensNow = 'From now on Google opens your account too.';
+const opensNot =
+  'You’re signed in, but Google can’t open this account yet. That address isn’t on it, or it took too long.';
+
 export function SignIn() {
   const { user } = useMe();
   const { next, link } = useNext();
   const navigate = useNavigate();
   const form = useForm(
-    { email: '', password: '' },
+    { email: '', password: '', google: false },
     {
       send: (values) => post('/auth/signin', values),
-      done: (answer) => enter(answer.user),
+      done: async ({ user: person, linked }) => {
+        await enter(person);
+        if (linked !== undefined) say(linked ? opensNow : opensNot);
+      },
       go: () => navigate(next, { replace: true }),
     },
   );
   const [params] = useSearchParams();
-  const news = fromGoogle.get(params.get('google'));
+  const why = params.get('google');
+  const news = fromGoogle.get(why);
+  // They picked their college account, and it's on an account that has it only for the badge.
+  const onlyBadge = why === 'badge';
+  const { data } = useQuery({
+    queryKey: ['pending', 'google'],
+    queryFn: () => api('/auth/google/new'),
+    enabled: onlyBadge,
+    gcTime: 0,
+  });
+  const college = onlyBadge && data?.badge?.email;
   if (user && !form.busy) return <Navigate to={next} replace />;
   return (
     <AuthPage title="Sign in">
       {news && <p className="auth-lead">{news}</p>}
+      {onlyBadge && (
+        <p className="auth-lead">
+          {college ? <strong>{college}</strong> : 'That address'} is on an account here, but only
+          for its badge. Sign in to that account the way you usually do.
+        </p>
+      )}
       <GoogleButton />
       <Form form={form} button="Sign in">
         <EmailField form={form} name="email" label="Email" />
         <PasswordField form={form} />
+        {college && (
+          <Tick form={form} name="google">
+            Let Google open it from now on
+          </Tick>
+        )}
       </Form>
       <p className="auth-links">
         <Link to={link('/forgot')}>Forgotten your password?</Link>

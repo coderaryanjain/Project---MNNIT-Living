@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { dayInIndia } from '../../../shared/format.js';
 import { COLLEGE_DOMAIN, isCollegeEmail, LIMITS } from '../../../shared/limits.js';
+import { ALREADY } from '../lib/accounts.js';
 import { unreadFor } from '../lib/chats.js';
 import { removePerson } from '../lib/cleanup.js';
 import { findCode, spendCode, startCode } from '../lib/codes.js';
@@ -78,6 +79,8 @@ export function meRoutes(site) {
     const form = read(z.object({ current: secret, password }), req.body);
     await checkPassword(req.user, form.current, 'current');
     req.user.passwordHash = await bcrypt.hash(form.password, config.hashRounds);
+    // Whoever else had a way in has none now.
+    req.user.googleEmail = undefined;
     await req.user.save();
     await closeSessions(site, req.user._id, req.session._id);
     res.json({ user: meView(req.user, config) });
@@ -85,6 +88,7 @@ export function meRoutes(site) {
 
   router.post('/college-email', limits.codes, async (req, res) => {
     const form = read(z.object({ email }), req.body);
+    if (req.user.collegeEmail) throw new Problem(409, ALREADY);
     if (!isCollegeEmail(form.email)) refuseEmail(`Use your @${COLLEGE_DOMAIN} address.`);
     const taken = await User.exists({ collegeEmail: form.email, _id: { $ne: req.user._id } });
     if (taken) refuseEmail('That college address is on another account.');

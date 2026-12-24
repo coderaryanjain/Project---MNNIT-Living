@@ -10,6 +10,8 @@ export const meView = (user, config) => ({
   collegeEmail: user.collegeEmail ?? '',
   verified: Boolean(user.collegeEmail),
   hasPassword: Boolean(user.passwordHash),
+  // Google opens it with the college address too.
+  collegeOpens: Boolean(user.googleEmail),
   course: user.course,
   year: user.year,
   spot: user.spot,

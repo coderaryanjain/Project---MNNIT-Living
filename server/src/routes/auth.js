@@ -2,7 +2,7 @@ import bcrypt from 'bcrypt';
 import { Router } from 'express';
 import { z } from 'zod';
 import { COLLEGE_DOMAIN, isCollegeEmail } from '../../../shared/limits.js';
-import { addAccount, badge } from '../lib/accounts.js';
+import { addAccount, ALREADY, badge, letGoogleIn } from '../lib/accounts.js';
 import { findCode, pendingCode, resendCode, spendCode, startCode } from '../lib/codes.js';
 import { Problem } from '../lib/errors.js';
 import { code, email, name, password, read } from '../lib/inputs.js';
@@ -15,6 +15,8 @@ const joinForm = z.object({ name, email, password });
 const signInForm = z.object({
   email,
   password: z.string('Type your password.').min(1, 'Type your password.').max(200),
+  // They've just been at Google with their college address, and want that to be enough next time.
+  google: z.boolean().optional().catch(false),
 });
 
 export function authRoutes(site) {
@@ -55,8 +57,9 @@ export function authRoutes(site) {
     if (user.suspended) {
       throw new Problem(403, 'This account is suspended. Use the feedback page to ask about it.');
     }
+    const linked = form.google && { linked: await letGoogleIn(req, user) };
     await openSession(site, res, user);
-    res.json({ user: meView(user, config) });
+    res.json({ user: meView(user, config), ...linked });
   });
 
   router.post('/forgot', limits.codes, async (req, res) => {
@@ -100,7 +103,7 @@ const finish = {
     const passwordHash = await bcrypt.hash(password, site.config.hashRounds);
     const user = await User.findOneAndUpdate(
       { email },
-      { passwordHash },
+      { passwordHash, $unset: { googleEmail: 1 } },
       { returnDocument: 'after' },
     );
     if (!user || user.suspended) throw new Problem(403, 'That account can’t be used right now.');
@@ -109,10 +112,15 @@ const finish = {
     return user;
   },
 
-  college: (site, { user, email }) =>
-    refuseTaken('That college address is on another account.', () =>
-      User.findByIdAndUpdate(user, badge(email), { returnDocument: 'after' }),
-    ),
+  async college(site, { user, email }) {
+    const verified = await refuseTaken('That college address is on another account.', () =>
+      User.findOneAndUpdate({ _id: user, collegeEmail: null }, badge(email), {
+        returnDocument: 'after',
+      }),
+    );
+    if (!verified) throw new Problem(409, ALREADY);
+    return verified;
+  },
 
   async email(site, { user, email }) {
     const before = await User.findById(user);

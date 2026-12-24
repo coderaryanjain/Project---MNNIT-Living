@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { isCollegeEmail } from '../../../shared/limits.js';
 import { safeNext } from '../../../shared/next.js';
-import { addAccount, ownerOf } from '../lib/accounts.js';
+import { addAccount, opensWith, ownerOf, tripsOf } from '../lib/accounts.js';
 import { clearCookie, readCookie, setCookie } from '../lib/cookies.js';
 import { Problem } from '../lib/errors.js';
 import { name, read } from '../lib/inputs.js';
@@ -16,8 +16,6 @@ const LIFE = 15 * 60 * 1000;
 export function googleRoutes(site) {
   const { config, google, limits } = site;
   const router = Router();
-  const inTime = () => ({ expiresAt: { $gt: new Date() } });
-  const browserOf = (req) => hash(readCookie(req.headers.cookie, 'trip'));
 
   // These are pages people land on, so whatever goes wrong they get one of ours and not an error.
   const leadOn = (find) => async (req, res) => {
@@ -63,11 +61,7 @@ export function googleRoutes(site) {
     leadOn(async (req, res, trip) => {
       const { state, code, error } = req.query;
       if (typeof state !== 'string') return 'failed';
-      const found = await Trip.findOneAndDelete({
-        state: hash(state),
-        browser: browserOf(req),
-        ...inTime(),
-      });
+      const found = await Trip.findOneAndDelete({ ...tripsOf(req), state: hash(state) });
       if (!found) return 'failed';
       const { browser, nonce, next } = Object.assign(trip, found.toObject());
       if (error) return error === 'access_denied' ? 'cancelled' : 'failed';
@@ -75,6 +69,10 @@ export function googleRoutes(site) {
       const { email, checked, ...person } = await google.whoIs(code, nonce);
       if (!checked) return 'unverified';
       const user = await ownerOf(email);
+      if (user && !opensWith(user, email)) {
+        await Trip.create({ browser, email, account: user._id, expiresAt: Date.now() + LIFE });
+        return 'badge';
+      }
       if (user?.suspended) return 'suspended';
       if (user) await openSession(site, res, user);
       else if (config.studentsOnly && !isCollegeEmail(email)) return 'students';
@@ -83,17 +81,21 @@ export function googleRoutes(site) {
     }),
   );
 
-  // The last person this browser came back from Google with who has no account yet.
-  const newcomer = (req) =>
-    Trip.findOne({ browser: browserOf(req), email: { $ne: null }, ...inTime() }).sort({ _id: -1 });
+  // The last one this browser came back from Google with, who has no account yet or has the address
+  // only for the badge.
+  const last = (req, account) =>
+    Trip.findOne({ ...tripsOf(req), email: { $ne: null }, account }).sort({ _id: -1 });
 
   router.get('/new', async (req, res) => {
-    const trip = await newcomer(req);
-    res.json({ pending: trip && { name: trip.name, email: trip.email } });
+    const [trip, known] = await Promise.all([last(req, null), last(req, { $ne: null })]);
+    res.json({
+      pending: trip && { name: trip.name, email: trip.email },
+      ...(known && { badge: { email: known.email } }),
+    });
   });
 
   router.post('/new', async (req, res) => {
-    const trip = await newcomer(req);
+    const trip = await last(req, null);
     if (!trip) throw new Problem(410, 'That took too long. Start again with the Google button.');
     const user = await join({ ...read(z.object({ name }), req.body), email: trip.email });
     if (user.suspended) throw new Problem(403, 'That account can’t be used right now.');
@@ -108,12 +110,13 @@ export function googleRoutes(site) {
 
 // They may have joined some other way since, or pressed the button twice.
 async function join(details) {
-  const before = await ownerOf(details.email);
-  if (before) return before;
-  try {
-    return await addAccount(details);
-  } catch (error) {
-    if (error.code !== 11000) throw error;
-    return ownerOf(details.email);
-  }
+  const { email } = details;
+  const user = (await ownerOf(email)) ?? (await addAccount(details).catch(ownerAfterAll(email)));
+  if (user && opensWith(user, email)) return user;
+  throw new Problem(409, 'That address has been added to another account in the meantime.');
 }
+
+const ownerAfterAll = (email) => (error) => {
+  if (error.code !== 11000) throw error;
+  return ownerOf(email);
+};

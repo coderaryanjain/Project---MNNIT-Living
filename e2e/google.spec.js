@@ -77,6 +77,34 @@ test('a half-filled listing, its photo and a tapped heart survive the way throug
   await expect(form.locator('.listing-title')).toHaveText('Through Google');
 });
 
+test('a college address opens the account it is on once its owner has said so', async ({
+  site,
+  visit,
+}) => {
+  const [email, college] = ['only.badge@example.com', 'made.up.only.badge@mnnit.ac.in'];
+  const person = await member(site, email);
+  await person.post('/api/me/college-email', { email: college });
+  await person.post('/api/auth/confirm', { code: site.codeFor(college) });
+
+  const page = await visit('/signin?next=%2Fwanted');
+  await goThrough(page, site, { email: college });
+  await expect(page.locator('.auth-lead')).toContainText(`${college} is on an account here`);
+  expect(await problems(page)).toEqual([]);
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByLabel('Let Google open it from now on').check();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page).toHaveURL('/wanted');
+  await expect(page.getByText('From now on Google opens your account too.')).toBeVisible();
+  await page.goto('/me/settings');
+  await expect(page.getByText('Google opens your account with it too')).toBeVisible();
+
+  await page.context().clearCookies();
+  await page.goto('/signin?next=%2Fwanted');
+  await goThrough(page, site, { email: college });
+  await expect(page).toHaveURL('/wanted');
+});
+
 test('changing your mind at Google is fine, and email still works', async ({ site, visit }) => {
   const email = 'changed.mind@example.com';
   await member(site, email);

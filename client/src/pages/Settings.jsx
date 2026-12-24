@@ -170,7 +170,11 @@ function College({ user }) {
     return (
       <>
         <Badge />
-        <p className="muted">Confirmed with {user.collegeEmail}. Only you can see the address.</p>
+        <p className="muted">
+          Confirmed with {user.collegeEmail}. Only you can see the address.
+          {user.collegeOpens &&
+            ' Google opens your account with it too, until you change your password.'}
+        </p>
       </>
     );
   }

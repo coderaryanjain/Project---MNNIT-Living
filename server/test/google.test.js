@@ -121,20 +121,138 @@ test('a college address gets the badge, and its number is left out of the name',
   assert.equal((await me(browser)).collegeEmail, 'made.up.rahul@mnnit.ac.in');
 });
 
-test('it leads into the account that has the address, whichever of the two it is', async () => {
-  const priya = await joinByEmail('both@example.com');
-  await priya.post('/api/me/college-email', { email: 'made.up.both@mnnit.ac.in' });
-  await priya.post('/api/auth/confirm', { code: site.codeFor('made.up.both@mnnit.ac.in') });
+// Puts a college address on the account that's open in this browser.
+async function addCollege(browser, email) {
+  await browser.post('/api/me/college-email', { email });
+  return browser.post('/api/auth/confirm', { code: site.codeFor(email) });
+}
+const signIn = (browser, email, more) =>
+  browser.post('/api/auth/signin', { email, password, ...more });
+
+test('the sign-in address leads into the account that has it', async () => {
+  const priya = await joinByEmail('has.it@example.com');
   const people = await User.countDocuments();
-  for (const email of ['Both@example.com', 'made.up.both@mnnit.ac.in']) {
-    const { browser, place } = await comeAs({ email, name: 'Someone' }, { next: '/inbox' });
-    assert.equal(where(place), '/welcome?next=%2Finbox');
-    const user = await me(browser);
-    assert.equal(user.id, priya.id);
-    assert.equal(user.name, 'Priya Verma');
-    assert.equal(user.hasPassword, true);
-  }
+  const { browser, place } = await comeAs(
+    { email: 'Has.It@example.com', name: 'Someone' },
+    { next: '/inbox' },
+  );
+  assert.equal(where(place), '/welcome?next=%2Finbox');
+  const user = await me(browser);
+  assert.deepEqual([user.id, user.name, user.hasPassword], [priya.id, 'Priya Verma', true]);
   assert.equal(await User.countDocuments(), people);
+});
+
+test('a college address does too, once its owner has said so with the password', async () => {
+  const [email, college] = ['both@example.com', 'made.up.both@mnnit.ac.in'];
+  const priya = await joinByEmail(email);
+  await addCollege(priya, college);
+  const people = await User.countDocuments();
+  const asked = '/signin?google=badge&next=%2Finbox';
+
+  const { browser, place } = await comeAs({ email: college }, { next: '/inbox' });
+  assert.equal(where(place), asked);
+  assert.equal(await me(browser), null);
+  assert.deepEqual((await browser.get('/api/auth/google/new')).body, {
+    pending: null,
+    badge: { email: college },
+  });
+  // It's no new person either.
+  assert.equal((await browser.post('/api/auth/google/new', { name: 'Someone' })).status, 410);
+
+  // Signing in alone isn't saying so, and saying so counts only where Google has just been.
+  assert.equal((await signIn(browser, email)).body.linked, undefined);
+  assert.equal((await signIn(site.visitor(), email, { google: true })).body.linked, false);
+  assert.equal(where((await comeAs({ email: college }, { next: '/inbox', browser })).place), asked);
+
+  const { status, body } = await signIn(browser, email, { google: true });
+  assert.deepEqual([status, body.linked, body.user.id], [200, true, priya.id]);
+  const later = await comeAs({ email: college }, { next: '/inbox' });
+  assert.equal(where(later.place), '/welcome?next=%2Finbox');
+  assert.equal((await me(later.browser)).id, priya.id);
+  assert.equal(await User.countDocuments(), people);
+});
+
+test('whoever puts their address on someone else’s account doesn’t get into it', async () => {
+  const kabirs = 'made.up.kabir@mnnit.ac.in';
+  const priya = await joinByEmail('left.open@example.com');
+  await joinByEmail('kabir@example.com', 'Kabir');
+  // A minute at her open session is enough for this.
+  assert.equal((await addCollege(priya, kabirs)).status, 200);
+
+  const { browser, place } = await comeAs({ email: kabirs });
+  assert.equal(where(place), '/signin?google=badge');
+  assert.equal(await me(browser), null);
+  // His own password says nothing about her account.
+  const { body } = await signIn(browser, 'kabir@example.com', { google: true });
+  assert.deepEqual([body.linked, body.user.name], [false, 'Kabir']);
+  assert.equal(where((await comeAs({ email: kabirs })).place), '/signin?google=badge');
+
+  // Nor can he be on the way in while it's added.
+  const newcomer = await comeAs({ email: 'made.up.quick@mnnit.ac.in', name: 'Quick' });
+  const other = await joinByEmail('other.open@example.com');
+  await addCollege(other, 'made.up.quick@mnnit.ac.in');
+  const joined = await newcomer.browser.post('/api/auth/google/new', { name: 'Quick' });
+  assert.equal(joined.status, 409);
+  assert.equal(await me(newcomer.browser), null);
+});
+
+test('a new password shuts that way in again, and so does waiting too long', async () => {
+  const [email, college] = ['shut@example.com', 'made.up.shut@mnnit.ac.in'];
+  const priya = await joinByEmail(email);
+  await addCollege(priya, college);
+  const opens = async () => where((await comeAs({ email: college })).place).startsWith('/welcome');
+  const say = async () => {
+    const { browser } = await comeAs({ email: college });
+    return (await signIn(browser, email, { google: true })).body.linked;
+  };
+  assert.equal(await say(), true);
+  assert.equal(await opens(), true);
+  const change = { current: password, password };
+  assert.equal((await priya.post('/api/me/password', change)).status, 200);
+  assert.equal(await opens(), false);
+
+  assert.equal(await say(), true);
+  const browser = site.visitor();
+  await browser.post('/api/auth/forgot', { email });
+  const code = await until(() => site.codeFor(email), 'the code');
+  assert.equal((await browser.post('/api/auth/confirm', { code, password })).status, 200);
+  assert.equal(await opens(), false);
+
+  const late = await comeAs({ email: college });
+  await Trip.updateMany({}, { expiresAt: new Date(Date.now() - 1000) });
+  const { body } = await signIn(late.browser, email, { google: true });
+  assert.equal(body.linked, false);
+  assert.equal(await opens(), false);
+});
+
+test('a college address from before works the same way, and is there to stay', async () => {
+  const user = await joinByEmail('older@example.com');
+  const college = 'made.up.older@mnnit.ac.in';
+  await User.collection.updateOne(
+    { email: 'older@example.com' },
+    { $set: { collegeEmail: college } },
+  );
+  const { browser, place } = await comeAs({ email: college });
+  assert.equal(where(place), '/signin?google=badge');
+  assert.equal((await signIn(browser, 'older@example.com', { google: true })).body.linked, true);
+  assert.equal((await me((await comeAs({ email: college })).browser)).id, user.id);
+  // Nobody at her open page can swap it for theirs.
+  const other = { email: 'made.up.swap@mnnit.ac.in' };
+  assert.equal((await user.post('/api/me/college-email', other)).status, 409);
+});
+
+test('of two college addresses on their way at once, the first one stays', async () => {
+  const first = await joinByEmail('two.codes@example.com');
+  const second = site.visitor();
+  await signIn(second, 'two.codes@example.com');
+  const emails = ['made.up.first@mnnit.ac.in', 'made.up.second@mnnit.ac.in'];
+  await first.post('/api/me/college-email', { email: emails[0] });
+  await second.post('/api/me/college-email', { email: emails[1] });
+  const confirm = (browser, email) =>
+    browser.post('/api/auth/confirm', { code: site.codeFor(email) });
+  assert.equal((await confirm(first, emails[0])).status, 200);
+  assert.equal((await confirm(second, emails[1])).status, 409);
+  assert.equal((await me(first)).collegeEmail, emails[0]);
 });
 
 test('the sign-in address comes first when two accounts share one', async () => {

@@ -9,6 +9,8 @@ const schema = new Schema(
     collegeEmail: String,
     // When they got the badge. Accounts from before this was kept don't have it.
     verifiedAt: Date,
+    // The college address again, once they've said that Google may open the account with it.
+    googleEmail: String,
     course: { type: String, default: '' },
     year: { type: Number, default: null },
     spot: { type: String, default: '' },
