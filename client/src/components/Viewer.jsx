@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { useCloseUp } from '../lib/closeUp.js';
 import { Icon } from './Icon.jsx';
 import './Viewer.css';
@@ -6,19 +6,10 @@ import './Viewer.css';
 // Photos on the whole screen, in the largest size there is. `open` is the id of the one to start
 // with, and nothing is open without it.
 export function Viewer({ photos, open, onClose, title }) {
-  const element = useRef(null);
   const first = photos.findIndex(({ id }) => id === open);
-  const isOpen = first >= 0;
-
-  useEffect(() => {
-    const dialog = element.current;
-    if (isOpen && !dialog.open) dialog.showModal();
-    if (!isOpen && dialog.open) dialog.close();
-  }, [isOpen]);
-
   return (
-    <dialog ref={element} className="viewer" aria-label={title} onClose={onClose}>
-      {isOpen && <Stage photos={photos} first={first} onClose={onClose} />}
+    <dialog className="viewer" aria-label={title} onClose={onClose}>
+      {first >= 0 && <Stage photos={photos} first={first} onClose={onClose} />}
     </dialog>
   );
 }
@@ -47,13 +38,28 @@ function Stage({ photos, first, onClose }) {
     strip.current.scrollTo({ left: i * strip.current.clientWidth, behavior: 'instant' });
   };
 
-  // Once it's on the screen, and again when a phone is turned.
-  const settle = useEffectEvent(() => show(at));
-  useEffect(() => {
+  const showAgain = useEffectEvent(() => show(at));
+  // Opens in the same moment as it's drawn, or a key could still go to the page behind it.
+  useLayoutEffect(() => {
+    const element = strip.current;
+    const dialog = element.closest('dialog');
+    dialog.showModal();
     opened.current = performance.now();
-    const watcher = new ResizeObserver(() => settle());
-    watcher.observe(strip.current);
-    return () => watcher.disconnect();
+
+    let width = 0;
+    const align = () => {
+      if (element.clientWidth === width) return;
+      width = element.clientWidth;
+      showAgain();
+    };
+    align();
+    // A phone was turned.
+    const watcher = new ResizeObserver(align);
+    watcher.observe(element);
+    return () => {
+      watcher.disconnect();
+      dialog.close();
+    };
   }, [strip]);
 
   const onKeyDown = (event) => {
