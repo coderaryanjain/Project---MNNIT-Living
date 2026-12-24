@@ -78,7 +78,7 @@ export async function spendCode(site, res, { record, token }, code) {
   if (!sameHash(counted.codeHash, hash(`${token}:${code}`))) {
     const left = TRIES - counted.tries;
     const next = left ? `${left} ${left === 1 ? 'try' : 'tries'} left.` : 'Send a new one.';
-    throw new Problem(400, 'Check the code.', { code: `That's not the code. ${next}` });
+    throw new Problem(400, 'Check the code.', { code: `That’s not the code. ${next}` });
   }
 
   const spent = await Code.updateOne({ _id: record._id, usedAt: null }, { usedAt: new Date() });
@@ -110,7 +110,7 @@ async function deliver(site, record, token) {
       : site.mail.alreadyJoined(email, owner.email));
   } catch (error) {
     console.error(error);
-    throw new Problem(502, "We couldn't send the email. Try again in a minute.");
+    throw new Problem(502, 'We couldn’t send the email. Try again in a minute.');
   }
 }
 
@@ -120,7 +120,7 @@ async function checkDay({ email, purpose }) {
     { $group: { _id: null, sends: { $sum: '$sends' } } },
   ]);
   if (day?.sends >= PER_DAY) {
-    throw new Problem(429, "That's a lot of codes for one day. Try again tomorrow.");
+    throw new Problem(429, 'That’s a lot of codes for one day. Try again tomorrow.');
   }
 }
 

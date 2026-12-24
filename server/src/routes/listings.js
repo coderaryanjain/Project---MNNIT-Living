@@ -194,7 +194,7 @@ export function listingRoutes(site) {
   };
   const refuseSold = async (listing, buyer) => {
     const known = await Conversation.exists({ listing: listing._id, buyer: buyer._id });
-    if (listing.status === 'sold' && !known) throw new Problem(409, "It's been sold.");
+    if (listing.status === 'sold' && !known) throw new Problem(409, 'It’s been sold.');
   };
   router.post('/:id/messages', limits.messages, firstWords(messageForm, refuseSold, sendMessage));
   router.post('/:id/offers', limits.messages, firstWords(offerForm, refuseOffers, makeOffer));

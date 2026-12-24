@@ -56,7 +56,7 @@ test('a half-filled form survives a refresh, then goes up once', async ({ site, 
     return route.abort('connectionfailed');
   });
   await page.getByRole('button', { name: 'Put it up' }).click();
-  await expect(page.getByText("Can't reach the site.")).toBeVisible();
+  await expect(page.getByText('Can’t reach the site.')).toBeVisible();
   await page.getByRole('button', { name: 'Put it up' }).dblclick();
   await expect(page.locator('.listing-title')).toHaveText('Yonex racket');
   await expect(page.locator('.gallery-strip img')).toHaveCount(2);

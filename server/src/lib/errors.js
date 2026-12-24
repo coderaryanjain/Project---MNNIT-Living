@@ -8,11 +8,11 @@ export class Problem extends Error {
   }
 }
 
-export const notFound = (what = 'page') => new Problem(404, `We couldn't find that ${what}.`);
+export const notFound = (what = 'page') => new Problem(404, `We couldn’t find that ${what}.`);
 
 const known = {
-  'entity.parse.failed': [400, "That request didn't make sense."],
-  'entity.too.large': [413, "That's too big to send."],
+  'entity.parse.failed': [400, 'That request didn’t make sense.'],
+  'entity.too.large': [413, 'That’s too big to send.'],
 };
 
 // Express recognises error handlers by their four arguments.

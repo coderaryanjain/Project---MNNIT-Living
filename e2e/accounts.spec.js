@@ -63,7 +63,7 @@ test('a wrong code counts down, and the page survives a reload', async ({ visit 
   await expect(page.getByText('slow@example.com')).toBeVisible();
   await page.getByLabel('Code').fill('12');
   await page.getByRole('button', { name: 'Confirm' }).click();
-  await expect(page.getByText("It's the 6 digits in the email.")).toBeVisible();
+  await expect(page.getByText('It’s the 6 digits in the email.')).toBeVisible();
 });
 
 test('an unknown email and a wrong password get the same answer', async ({ site, visit }) => {
@@ -71,7 +71,7 @@ test('an unknown email and a wrong password get the same answer', async ({ site,
   const page = await visit('/signin');
   for (const email of ['nobody@example.com', 'known@example.com']) {
     await signIn(page, email, 'not the password');
-    await expect(page.getByText("That email and password don't match.")).toBeVisible();
+    await expect(page.getByText('That email and password don’t match.')).toBeVisible();
   }
   await signIn(page, 'known@example.com');
   await expect(page.getByRole('button', { name: 'Priya' })).toBeVisible();

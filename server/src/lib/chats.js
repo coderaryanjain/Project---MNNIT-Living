@@ -19,8 +19,8 @@ const started = { 'last.at': { $ne: null } };
 const reasons = {
   deleted: 'This account was deleted, so nobody will read this.',
   suspended: 'This account is suspended, so messages are off.',
-  'you-blocked': "You've blocked this person. Unblock them to write again.",
-  blocked: "You can't send messages in this chat.",
+  'you-blocked': 'You’ve blocked this person. Unblock them to write again.',
+  blocked: 'You can’t send messages in this chat.',
 };
 
 export function closedFor(reader, person) {

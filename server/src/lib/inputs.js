@@ -36,7 +36,7 @@ export const text = (max, empty) => {
   );
 };
 
-const badEmail = "That doesn't look like an email address.";
+const badEmail = 'That doesn’t look like an email address.';
 export const email = z
   .string(badEmail)
   .trim()
@@ -51,9 +51,9 @@ export const password = z
   .refine((value) => Buffer.byteLength(value) <= 72, 'Use 72 characters or fewer.');
 
 export const code = z
-  .string("It's the 6 digits in the email.")
+  .string('It’s the 6 digits in the email.')
   .trim()
-  .regex(/^\d{6}$/, "It's the 6 digits in the email.");
+  .regex(/^\d{6}$/, 'It’s the 6 digits in the email.');
 
 export const spot = z.string().refine((key) => findSpot(key), 'Pick a spot from the list.');
 
@@ -69,7 +69,7 @@ export const wholeRupees = (message) =>
     .number(message)
     .int(message)
     .min(1, message)
-    .max(LIMITS.price, "That's more than anything here can cost.");
+    .max(LIMITS.price, 'That’s more than anything here can cost.');
 
 export const offerForm = z.object({
   amount: wholeRupees('Offer a whole number of rupees.'),

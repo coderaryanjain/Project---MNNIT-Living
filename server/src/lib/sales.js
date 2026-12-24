@@ -70,14 +70,14 @@ async function chatWith(listing, buyer) {
 }
 
 export async function addReview(site, chat, reader, { good, text }) {
-  if (!chat.soldAt) throw new Problem(409, "There's no sale to talk about here.");
+  if (!chat.soldAt) throw new Problem(409, 'There’s no sale to talk about here.');
   const about = chat[other[roleOf(chat, reader)]];
   if (!(await User.exists({ _id: about }))) throw new Problem(409, 'That account was deleted.');
   const { listing, _id: conversation } = chat;
   try {
     await Review.create({ listing, conversation, from: reader._id, about, good, text });
   } catch (error) {
-    if (error.code === 11000) throw new Problem(409, "You've already said how it went.");
+    if (error.code === 11000) throw new Problem(409, 'You’ve already said how it went.');
     throw error;
   }
   site.live.tell(reader._id, 'changed', { id: String(conversation) });

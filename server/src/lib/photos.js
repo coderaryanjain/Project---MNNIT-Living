@@ -30,7 +30,7 @@ export function takePhotos(req, res, next) {
     if (!error) return next();
     if (error.code === 'LIMIT_FILE_SIZE') return next(refuse('Each photo has to be under 12 MB.'));
     if (error.code === 'LIMIT_FILE_COUNT') return next(refuse('Five photos is the most.'));
-    return next(new Problem(400, "That form didn't arrive properly. Try sending it again."));
+    return next(new Problem(400, 'That form didn’t arrive properly. Try sending it again.'));
   });
 }
 
@@ -115,7 +115,7 @@ async function prepare(buffer) {
       },
     };
   } catch {
-    throw refuse("One of those isn't a photo we can read. Use JPG, PNG or WebP.");
+    throw refuse('One of those isn’t a photo we can read. Use JPG, PNG or WebP.');
   }
 }
 

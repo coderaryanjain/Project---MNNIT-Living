@@ -40,7 +40,7 @@ export function authRoutes(site) {
     const user = await User.findOne({ email: form.email });
     const matches = await bcrypt.compare(form.password, user?.passwordHash ?? (await nobody));
     if (!user?.passwordHash || !matches) {
-      throw new Problem(401, "That email and password don't match.");
+      throw new Problem(401, 'That email and password don’t match.');
     }
     if (user.suspended) {
       throw new Problem(403, 'This account is suspended. Use the feedback page to ask about it.');
@@ -101,7 +101,7 @@ const finish = {
       { passwordHash },
       { returnDocument: 'after' },
     );
-    if (!user || user.suspended) throw new Problem(403, "That account can't be used right now.");
+    if (!user || user.suspended) throw new Problem(403, 'That account can’t be used right now.');
     await closeSessions(site, user._id);
     return user;
   },

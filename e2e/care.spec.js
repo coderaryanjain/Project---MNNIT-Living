@@ -90,7 +90,7 @@ test('deleting an account needs the password and leaves the other person’s cha
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Your password').fill('not this one');
   await dialog.getByRole('button', { name: 'Delete it all' }).click();
-  await expect(dialog.getByText("That's not your password.")).toBeVisible();
+  await expect(dialog.getByText('That’s not your password.')).toBeVisible();
   await dialog.getByLabel('Your password').fill('kettle and books');
   await dialog.getByRole('button', { name: 'Delete it all' }).click();
   await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();

@@ -26,6 +26,7 @@ test('a first message shows up in the other inbox without a reload', async ({ si
   const listing = await post(seller, { title: 'Atlas roadster' });
   const his = await visit('/inbox', seller);
   await expect(his.getByText('No chats yet.')).toBeVisible();
+  await expect(his.getByRole('region', { name: 'Open chat' })).toHaveCount(0);
 
   const hers = await visit(`/item/${listing.id}`, await site.person({ name: 'Priya Verma' }));
   await hers.getByRole('button', { name: 'Is this still available?' }).click();
@@ -119,7 +120,7 @@ test('blocking closes the chat both ways until it is lifted', async ({ site, vis
   await expect(his.getByText('You’ve blocked this person.')).toBeVisible();
 
   await write(hers, 'Are you there?');
-  await expect(line(hers, 'Are you there?')).toContainText("You can't send messages");
+  await expect(line(hers, 'Are you there?')).toContainText('You can’t send messages');
   await his.getByRole('button', { name: 'Unblock' }).click();
   await expect(his.locator('.composer textarea')).toBeVisible();
   await expect(line(his, 'Are you there?')).toHaveCount(0);

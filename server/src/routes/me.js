@@ -145,7 +145,7 @@ export function meRoutes(site) {
 
   router.put('/blocked/:id', async (req, res) => {
     const { id } = req.params;
-    if (req.user._id.equals(id)) throw new Problem(400, "You can't block yourself.");
+    if (req.user._id.equals(id)) throw new Problem(400, 'You can’t block yourself.');
     if (!(await User.exists({ _id: id }))) throw notFound('person');
     await User.updateOne({ _id: req.user._id }, { $addToSet: { blocked: id } });
     site.live.tell(req.user._id, 'changed', {});
@@ -163,7 +163,7 @@ export function meRoutes(site) {
 
 async function checkPassword(user, given, field) {
   if (!(await bcrypt.compare(given, user.passwordHash ?? ''))) {
-    throw new Problem(400, 'Check your password.', { [field]: "That's not your password." });
+    throw new Problem(400, 'Check your password.', { [field]: 'That’s not your password.' });
   }
 }
 

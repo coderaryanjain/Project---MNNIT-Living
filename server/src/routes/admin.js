@@ -67,7 +67,7 @@ export function adminRoutes(site) {
   const setSuspended = (suspended) => async (req, res) => {
     const person = await User.findById(req.params.id);
     if (!person) throw notFound('person');
-    if (isAdmin(site.config, person)) throw new Problem(400, "Admins can't be suspended here.");
+    if (isAdmin(site.config, person)) throw new Problem(400, 'Admins can’t be suspended here.');
     person.suspended = suspended;
     await person.save();
     await Listing.updateMany({ seller: person._id }, { paused: suspended });

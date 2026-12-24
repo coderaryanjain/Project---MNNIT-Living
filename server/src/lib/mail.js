@@ -13,7 +13,7 @@ export function createMail(config, send = pickSender(config)) {
       write(to, `${code} is your MNNIT Living code`, [
         reasons[purpose],
         { code },
-        "It works for 10 minutes. If you didn't ask for it, you can ignore this email.",
+        'It works for 10 minutes. If you didn’t ask for it, you can ignore this email.',
       ]),
 
     alreadyJoined: (to, signInWith) =>
@@ -22,7 +22,7 @@ export function createMail(config, send = pickSender(config)) {
         'You already have an MNNIT Living account',
         [
           `Someone just tried to join with this address, but you already have an account. Sign in with ${signInWith}.`,
-          "If you've forgotten the password, you can reset it from the sign-in page. If this wasn't you, nothing has changed.",
+          'If you’ve forgotten the password, you can reset it from the sign-in page. If this wasn’t you, nothing has changed.',
         ],
         page('/signin', 'Sign in'),
       ),
@@ -38,7 +38,7 @@ export function createMail(config, send = pickSender(config)) {
                 `${from} wrote to you about ${title}:`,
                 `“${text.length > 300 ? `${text.slice(0, 300)}…` : text}”`,
               ]),
-          "You won't get another email about this chat until you've read it. You can turn these off in Settings.",
+          'You won’t get another email about this chat until you’ve read it. You can turn these off in Settings.',
         ],
         page(`/inbox/${chat}`, 'Reply'),
       ),
@@ -46,9 +46,9 @@ export function createMail(config, send = pickSender(config)) {
     wantedMatch: (to, { post, listing }) =>
       write(
         to,
-        `Someone is selling what you're looking for`,
+        `Someone is selling what you’re looking for`,
         [
-          `You're looking for “${post.title}”, and this just went up: ${listing.title}, ${price(listing.price)}, at ${spotName(listing.spot)}.`,
+          `You’re looking for “${post.title}”, and this just went up: ${listing.title}, ${price(listing.price)}, at ${spotName(listing.spot)}.`,
           'You get one of these a day at most. You can turn them off in Settings.',
         ],
         page(`/item/${listing._id}`, 'Have a look'),
@@ -72,7 +72,7 @@ export function createMail(config, send = pickSender(config)) {
     emailChanged: (to, email) =>
       write(to, 'Your sign-in address was changed', [
         `Your MNNIT Living account now signs in with ${email}.`,
-        "If this wasn't you, write to us from the feedback page straight away.",
+        'If this wasn’t you, write to us from the feedback page straight away.',
       ]),
   };
 }

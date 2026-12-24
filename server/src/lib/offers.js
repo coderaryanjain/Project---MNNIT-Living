@@ -40,7 +40,7 @@ export async function answerOffer(site, chat, reader, id, status) {
   const newest = await Conversation.exists({ _id: chat._id, openOffer: id });
   const claim =
     newest && (await Message.updateOne({ _id: id, 'offer.status': 'open' }, setStatus(status)));
-  if (!claim?.modifiedCount) throw new Problem(409, "That offer isn't open any more.");
+  if (!claim?.modifiedCount) throw new Problem(409, 'That offer isn’t open any more.');
 
   const { amount } = offer.offer;
   if (status === 'accepted') {
@@ -51,7 +51,7 @@ export async function answerOffer(site, chat, reader, id, status) {
     if (!reserved.modifiedCount) {
       // Promised to someone else meanwhile. The offer stands in case it comes back up.
       await Message.updateOne({ _id: id }, setStatus('open'));
-      throw new Problem(409, "It isn't available any more.");
+      throw new Problem(409, 'It isn’t available any more.');
     }
   }
   await leaveNote(site, chat, reader, {

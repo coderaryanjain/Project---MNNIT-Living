@@ -116,7 +116,7 @@ export async function answerPost(site, postId, seller, listing) {
   const post = await findPost(postId, seller);
   if (post.person._id.equals(seller._id)) throw new Problem(400, 'This is your own post.');
   if (!listing.seller._id.equals(seller._id)) {
-    throw new Problem(403, "Pick something you're selling yourself.");
+    throw new Problem(403, 'Pick something you’re selling yourself.');
   }
   if (listing.status !== 'available' || listing.hidden) {
     throw new Problem(409, 'Pick something that is still for sale.');

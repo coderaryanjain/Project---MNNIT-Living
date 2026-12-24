@@ -17,7 +17,7 @@ export async function api(path, { method = 'GET', body } = {}) {
       body: body && !isForm ? JSON.stringify(body) : body,
     });
   } catch {
-    throw new ApiError(0, { error: "Can't reach the site. Check your connection and try again." });
+    throw new ApiError(0, { error: 'Can’t reach the site. Check your connection and try again.' });
   }
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new ApiError(response.status, data);
