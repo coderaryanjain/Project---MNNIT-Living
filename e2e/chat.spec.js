@@ -301,10 +301,10 @@ test('a chat that opens late leaves the cursor where someone is typing', async (
     return route.continue();
   });
   await his.goto(path);
-  await his.getByRole('searchbox').click();
+  await his.getByRole('combobox').click();
   await his.keyboard.type('kettle');
   await expect(his.locator('.composer textarea')).toBeVisible();
-  await expect(his.getByRole('searchbox')).toBeFocused();
+  await expect(his.getByRole('combobox')).toBeFocused();
 });
 
 test('after a first message the cursor goes to the chat once, not again and again', async ({
@@ -317,10 +317,10 @@ test('after a first message the cursor goes to the chat once, not again and agai
   await page.getByLabel('Message Rohan').fill('Hi');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Open the chat' })).toBeFocused();
-  await page.getByRole('searchbox').click();
+  await page.getByRole('combobox').click();
   await seller.post(`/api/listings/${listing.id}/status`, { status: 'reserved' });
   await expect(page.locator('.gallery .stamp')).toHaveText('Reserved');
-  await expect(page.getByRole('searchbox')).toBeFocused();
+  await expect(page.getByRole('combobox')).toBeFocused();
 });
 
 test('blocking closes the chat both ways until it is lifted', async ({ site, visit }) => {

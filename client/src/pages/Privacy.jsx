@@ -62,6 +62,10 @@ export default function Privacy() {
             until you send it or sign out. There are no ads, and nothing here follows you to other
             sites.
           </p>
+          <p>
+            Your last searches and the things you looked at are remembered by your browser and not
+            by us. Signing out clears them, and so does the “Clear” button beside them.
+          </p>
         </section>
 
         <section>

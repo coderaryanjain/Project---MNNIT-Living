@@ -5,6 +5,7 @@ import { BoardSwitch } from '../components/BoardSwitch.jsx';
 import { CategoryTabs } from '../components/CategoryTabs.jsx';
 import { FilterRow } from '../components/FilterRow.jsx';
 import { Headline } from '../components/Headline.jsx';
+import { Looked } from '../components/Looked.jsx';
 import { Grid } from '../components/Tile.jsx';
 import { Trouble } from '../components/Trouble.jsx';
 import { countFilters, readFilters, writeFilters } from '../lib/filters.js';
@@ -74,6 +75,7 @@ export default function Browse() {
           </p>
         )}
       </div>
+      {!narrowed && <Looked />}
     </>
   );
 }

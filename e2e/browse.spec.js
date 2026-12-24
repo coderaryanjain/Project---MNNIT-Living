@@ -24,12 +24,12 @@ const titles = (page) => page.locator('.tile-title');
 test('typing finds things by part of a word, and Back undoes it', async ({ visit }) => {
   const page = await visit('/');
   await expect(page.getByRole('button', { name: 'Show me another' })).toBeVisible();
-  await page.getByRole('searchbox').pressSequentially('zephyr cyc');
+  await page.getByRole('combobox').pressSequentially('zephyr cyc');
   await expect(titles(page)).toHaveText(['Zephyr cycle, no gears', 'Zephyr cycle, 21 gears']);
   await expect(page).toHaveURL('/?q=zephyr+cyc');
   await page.goBack();
   await expect(page.getByRole('button', { name: 'Show me another' })).toBeVisible();
-  await expect(page.getByRole('searchbox')).toHaveValue('');
+  await expect(page.getByRole('combobox')).toHaveValue('');
 });
 
 test('filters add up in the address, so a search can be shared', async ({ visit }) => {

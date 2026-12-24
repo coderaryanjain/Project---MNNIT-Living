@@ -9,7 +9,7 @@ import { freshUntil } from '../lib/dates.js';
 import { notFound, Problem } from '../lib/errors.js';
 import { checkId } from '../lib/ids.js';
 import { line, messageForm, offerForm, read, spot, text } from '../lib/inputs.js';
-import { browse, moreLike, picks } from '../lib/market.js';
+import { again, browse, moreLike, picks } from '../lib/market.js';
 import { makeOffer, refuseOffers } from '../lib/offers.js';
 import { fileReport } from '../lib/reports.js';
 import { buyersOf, changeStatus } from '../lib/sales.js';
@@ -101,6 +101,7 @@ export function listingRoutes(site) {
 
   router.get('/', async (req, res) => res.json(await browse(site, req.query, req.user)));
   router.get('/picks', async (req, res) => res.json(await picks(site, req.user)));
+  router.get('/again', async (req, res) => res.json(await again(site, req.query, req.user)));
   router.get('/:id', (req, res) => show(req, res, req.params.id));
   router.get('/:id/more', async (req, res) => {
     res.json(await moreLike(site, await findListing(site, req.params.id, req.user), req.user));

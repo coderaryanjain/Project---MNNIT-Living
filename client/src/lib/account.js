@@ -4,11 +4,13 @@ import { claimDrafts, forgetDrafts } from './draft.js';
 import { claimForms, forgetForms } from './formDrafts.js';
 import { finishLater } from './gate.js';
 import { expectToLeave } from './queries.js';
+import { claimRecent, forgetRecent } from './recent.js';
 import { say } from './toast.js';
 
 // Someone just signed in. Everything fetched before that was meant for nobody in particular.
 export async function enter(user) {
   claimDrafts(user.id);
+  claimRecent(user.id);
   await claimForms(user.id);
   cache.removeQueries({ predicate: ({ queryKey }) => !['me', 'pending'].includes(queryKey[0]) });
   cache.setQueryData(['me'], (me) => ({ ...me, user, unread: 0 }));
@@ -29,6 +31,7 @@ export async function leave(request) {
     throw error;
   }
   forgetDrafts();
+  forgetRecent();
   await forgetForms();
   window.location.assign('/');
 }

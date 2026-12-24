@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import { Schema, model } from 'mongoose';
 import { freshUntil } from '../lib/dates.js';
 import { searchText } from '../lib/search.js';
@@ -46,5 +47,20 @@ schema.index(
 schema.pre('save', function () {
   this.search = searchText(this);
 });
+
+// For whoever keeps something about them in memory. It says so whichever way one was changed.
+const changes = new EventEmitter();
+export const whenListingsChange = (listener) => changes.on('change', listener);
+for (const how of [
+  'save',
+  'insertMany',
+  'updateOne',
+  'updateMany',
+  'findOneAndUpdate',
+  'deleteOne',
+  'deleteMany',
+]) {
+  schema.post(how, () => changes.emit('change'));
+}
 
 export const Listing = model('Listing', schema);

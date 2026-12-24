@@ -12,6 +12,7 @@ import { createMail } from './lib/mail.js';
 import { refuseOtherSites } from './lib/origin.js';
 import { createPhotos, createUploads } from './lib/photos.js';
 import { whoIsThis } from './lib/sessions.js';
+import { createTitles } from './lib/titles.js';
 import { createLive } from './live.js';
 import { inlineScripts, readTemplate, sendBrokenPage, sendPage } from './page.js';
 import { adminRoutes } from './routes/admin.js';
@@ -39,6 +40,7 @@ export function createSite(config, { mail = createMail(config) } = {}) {
     limits: createLimits(config),
     photos: createPhotos(config),
     uploads: createUploads(config.uploadDir),
+    titles: createTitles(),
     afterwards: createAfterwards(),
   };
   site.live = createLive(server, site);
@@ -55,11 +57,15 @@ export function createSite(config, { mail = createMail(config) } = {}) {
   }
 
   const api = express.Router();
-  api.use(refuseOtherSites, express.json({ limit: '50kb' }), whoIsThis(site));
   api.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
   });
+  // Comes with every few letters someone types, so it doesn't even look up who that is.
+  api.get('/listings/suggest', async (req, res) => {
+    res.json({ items: await site.titles.starting(String(req.query.q ?? '').slice(0, 80)) });
+  });
+  api.use(refuseOtherSites, express.json({ limit: '50kb' }), whoIsThis(site));
   api.use('/auth', authRoutes(site));
   api.use('/me', meRoutes(site));
   api.use('/listings', listingRoutes(site));

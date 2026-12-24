@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { noFilters, readFilters, writeFilters } from '../lib/filters.js';
+import { forgetRecent, keepSearch } from '../lib/recent.js';
+import { useSuggestions } from '../lib/suggestions.js';
 import { Icon } from './Icon.jsx';
+import { Suggestions } from './Suggestions.jsx';
 import './SearchBox.css';
 
 export function SearchBox() {
@@ -12,27 +15,102 @@ export function SearchBox() {
   const current = home ? (params.get('q') ?? '') : '';
   const [text, setText] = useState(current);
   const [seen, setSeen] = useState(current);
-  const timer = useRef(0);
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState(null);
+  const field = useRef(null);
+  const timers = useRef([]);
+  // The search in the address, if it was only on the way to a longer one.
+  const partial = useRef('');
+  const id = useId();
+
+  const options = useSuggestions(text, open);
+  const shown = open && options.length > 0;
+  // Kept by what it is and not by its place, because the list can change under the arrow keys.
+  const at = shown ? options.findIndex(({ key }) => key === picked) : -1;
 
   // The address changed some other way, for example with Back.
   if (seen !== current) {
     setSeen(current);
     if (text.trim() !== current) setText(current);
   }
-  useEffect(() => () => clearTimeout(timer.current), []);
 
-  function go(q, replace) {
-    clearTimeout(timer.current);
-    if (home && q === current) return;
-    const filters = home ? readFilters(params) : noFilters;
-    navigate({ pathname: '/', search: writeFilters({ ...filters, q }).toString() }, { replace });
+  const stop = () => timers.current.forEach(clearTimeout);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  function go(filters) {
+    // One search is one step in the history.
+    const replace = current !== '' && partial.current === current;
+    navigate({ pathname: '/', search: writeFilters(filters).toString() }, { replace });
   }
+  const goTo = (q) => {
+    if (!home || q !== current) go({ ...(home ? readFilters(params) : noFilters), q });
+  };
 
   function type(value) {
     setText(value);
-    clearTimeout(timer.current);
-    // On the market itself, results follow the typing. One search is one step in the history.
-    if (home) timer.current = setTimeout(() => go(value.trim(), current !== ''), 250);
+    setOpen(true);
+    setPicked(null);
+    stop();
+    if (!home) return;
+    const q = value.trim();
+    timers.current = [
+      // On the market itself, results follow the typing.
+      setTimeout(() => {
+        if (q === current) return;
+        goTo(q);
+        partial.current = q;
+      }, 250),
+      setTimeout(() => finish(q), 3000),
+    ];
+  }
+
+  // They pressed Enter, picked one, or left it like that for a while. So this is what they meant.
+  function finish(q) {
+    partial.current = '';
+    if (q.length > 1) keepSearch(q);
+  }
+
+  function close() {
+    setOpen(false);
+    setPicked(null);
+  }
+  function leaveBox() {
+    stop();
+    close();
+    field.current.blur();
+  }
+
+  function search(q) {
+    leaveBox();
+    setText(q);
+    goTo(q);
+    finish(q);
+  }
+
+  function pick({ category, title, search: q }) {
+    if (category) {
+      leaveBox();
+      setText('');
+      go({ ...noFilters, category });
+    } else {
+      search(title ?? q);
+    }
+  }
+
+  function onKeyDown(event) {
+    // Some languages are typed with a list of their own, and these keys belong to that.
+    if (event.nativeEvent.isComposing) return;
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (step) {
+      event.preventDefault();
+      setOpen(true);
+      // The box itself comes after the last one and before the first.
+      const places = options.length + 1;
+      setPicked(options[((at + 1 + step + places) % places) - 1]?.key ?? null);
+    } else if (event.key === 'Escape' && shown) {
+      event.preventDefault();
+      close();
+    }
   }
 
   return (
@@ -41,20 +119,32 @@ export function SearchBox() {
       className="search"
       onSubmit={(event) => {
         event.preventDefault();
-        go(text.trim(), false);
-        event.currentTarget.querySelector('input').blur();
+        if (at < 0) search(text.trim());
+        else pick(options[at]);
+      }}
+      onBlur={({ currentTarget, relatedTarget }) => {
+        if (!currentTarget.contains(relatedTarget)) close();
       }}
     >
       <Icon name="search" size={22} />
       <input
-        type="search"
+        ref={field}
+        type="text"
+        role="combobox"
         aria-label="Search everything for sale"
+        aria-autocomplete="list"
+        aria-expanded={shown}
+        aria-controls={id}
+        aria-activedescendant={at < 0 ? undefined : `${id}-${at}`}
         placeholder="Search cycles, books, kettles"
         value={text}
         maxLength={80}
+        inputMode="search"
         enterKeyHint="search"
         autoComplete="off"
         onChange={(event) => type(event.target.value)}
+        onClick={() => setOpen(true)}
+        onKeyDown={onKeyDown}
       />
       {text && (
         <button
@@ -62,12 +152,16 @@ export function SearchBox() {
           className="square"
           aria-label="Clear search"
           onClick={() => {
+            leaveBox();
             setText('');
-            if (home) go('', false);
+            if (home) goTo('');
           }}
         >
           <Icon name="close" size={20} />
         </button>
+      )}
+      {shown && (
+        <Suggestions id={id} options={options} at={at} onPick={pick} onClear={forgetRecent} />
       )}
     </form>
   );
