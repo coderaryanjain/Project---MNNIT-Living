@@ -3,6 +3,9 @@
 A site for buying and selling used things on the MNNIT Allahabad campus. Every year people leave
 with cycles, coolers and books they can't take home, and new people arrive needing exactly those.
 
+It's live at https://mnnit-living.onrender.com. The free server sleeps when it's quiet, so the first
+visit can take a minute.
+
 ![The home page, with a cycle for sale in the headline](docs/home.jpg)
 
 Every listing carries a painted tag for the place you pick it up, the way people paint their hostel
