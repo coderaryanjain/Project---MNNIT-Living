@@ -26,6 +26,15 @@ sharp.concurrency(1);
 let queue = Promise.resolve();
 const inTurn = (job) => (queue = queue.then(job, job));
 
+// Nearly as small as they can get, for half the work. The free server has little to work with.
+const webp = { effort: 2 };
+const jpeg = {
+  quantisationTable: 3,
+  trellisQuantisation: true,
+  overshootDeringing: true,
+  progressive: true,
+};
+
 const refuse = (message) => new Problem(400, 'Check the photos.', { photos: message });
 
 // Uploads wait their turn on disk. A few big ones at once would fill the memory.
@@ -34,7 +43,8 @@ export function photoTaker(folder) {
   rmSync(folder, { recursive: true, force: true });
   const upload = multer({
     dest: folder,
-    limits: { files: LIMITS.photos, fileSize: 12 * MB, fields: 20 },
+    // The text is kept in memory while the photos wait, so there's only room for what a form sends.
+    limits: { files: LIMITS.photos, fileSize: 12 * MB, fields: 12, fieldSize: 64 * 1024 },
   }).array('photos');
 
   return (req, res, next) => {
@@ -126,13 +136,13 @@ async function prepare(path) {
       sharp(path, { failOn: 'error' }).rotate().flatten({ background: '#ffffff' });
     const { data: large, info } = await upright()
       .resize({ width: LARGE, height: LARGE, fit: 'inside', withoutEnlargement: true })
-      .webp({ quality: 78 })
+      .webp({ ...webp, quality: 78 })
       .toBuffer({ resolveWithObject: true });
     const { width, height } = info;
     const medium = await light(upright().resize({ width: Math.min(width, MEDIUM) }));
     const small = await upright()
       .resize({ ...SMALL, fit: 'cover' })
-      .webp({ quality: 70 })
+      .webp({ ...webp, quality: 70 })
       .toBuffer();
     const { dominant } = await sharp(small).stats();
     const hex = [dominant.r, dominant.g, dominant.b].map((c) => c.toString(16).padStart(2, '0'));
@@ -151,7 +161,10 @@ const peek = (path) => sharp(path, { limitInputPixels: false }).metadata();
 async function light(image) {
   let bytes;
   for (const quality of [74, 62, 50]) {
-    bytes = await image.clone().jpeg({ quality, mozjpeg: true }).toBuffer();
+    bytes = await image
+      .clone()
+      .jpeg({ ...jpeg, quality })
+      .toBuffer();
     if (bytes.length <= 110 * 1024) break;
   }
   return bytes;

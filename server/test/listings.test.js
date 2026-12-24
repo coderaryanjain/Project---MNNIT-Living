@@ -214,6 +214,20 @@ test('an upload leaves nothing behind when the connection drops at its very end'
   await until(async () => !(await readdir(site.uploadDir)).length, 'the uploads to go');
 });
 
+test('text that no form would send is not held on to', async () => {
+  const answer = await seller.post(
+    '/api/listings',
+    listingForm({ padding: 'x'.repeat(100_000) }, [await photo()]),
+  );
+  assert.equal(answer.status, 400);
+  // A long description still hears what is wrong with it.
+  const long = await seller.post(
+    '/api/listings',
+    listingForm({ description: 'क'.repeat(5000) }, [await photo()]),
+  );
+  assert.match(long.body.fields.description, /under 2000/);
+});
+
 test('uploads are cleared away once they have been dealt with', async () => {
   await post({}, [await photo(), await photo()]);
   await seller.post('/api/listings', listingForm({ title: '' }, [await photo()]));
