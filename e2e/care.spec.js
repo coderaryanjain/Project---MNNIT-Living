@@ -13,6 +13,34 @@ test('hearts fill the saved page and empty it again', async ({ site, visit }) =>
   await expect(page.getByText('Nothing saved yet.')).toBeVisible();
 });
 
+test('a heart that could not be saved is taken back', async ({ site, visit }) => {
+  await post(await site.person(), { title: 'Lost heart' });
+  const page = await visit('/?q=lost+heart', await site.person());
+  await page.route('**/save', (route) => route.abort('connectionfailed'));
+  const heart = page.getByRole('button', { name: 'Save Lost heart' });
+  await heart.click();
+  await expect(page.getByText('Can’t reach the site.')).toBeVisible();
+  await expect(heart).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('two quick taps on a heart end where they look like they end', async ({ site, visit }) => {
+  await post(await site.person(), { title: 'Fickle heart' });
+  const reader = await site.person();
+  const page = await visit('/?q=fickle+heart', reader);
+  // The first request takes longer than the second.
+  await page.route('**/save', async (route) => {
+    if (route.request().method() === 'PUT') await new Promise((r) => setTimeout(r, 400));
+    return route.continue();
+  });
+  const heart = page.getByRole('button', { name: 'Save Fickle heart' });
+  await heart.click();
+  await expect(heart).toHaveAttribute('aria-pressed', 'true');
+  await heart.click();
+  await expect(heart).toHaveAttribute('aria-pressed', 'false');
+  await page.waitForTimeout(700);
+  expect((await reader.get('/api/me/saved')).body.items).toEqual([]);
+});
+
 test('a report reaches the admin, who can hide, suspend, undo both and close it', async ({
   site,
   visit,

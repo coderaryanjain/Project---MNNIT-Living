@@ -7,6 +7,7 @@ import { Form, TextField } from '../components/Form.jsx';
 import { NotHere } from '../components/NotHere.jsx';
 import { RupeeInput } from '../components/RupeeInput.jsx';
 import { SpotPicker } from '../components/SpotPicker.jsx';
+import { Trouble } from '../components/Trouble.jsx';
 import { patch, post } from '../lib/api.js';
 import { cache } from '../lib/cache.js';
 import { keepDraft, readDraft } from '../lib/draft.js';
@@ -29,6 +30,8 @@ export function NewPost() {
   // Signing in halfway comes back to this same address, with everything still filled in.
   const search = params.toString();
   const start = readLater(search) ?? {
+    // Stays the same however often it's sent, so a lost connection doesn't make two of it.
+    postKey: crypto.randomUUID(),
     title: params.get('what')?.slice(0, LIMITS.title) ?? '',
     max: '',
     category: isCategory(params.get('category')) ? params.get('category') : '',
@@ -61,9 +64,13 @@ function readLater(search) {
 
 export function EditPost() {
   const { id } = useParams();
-  const { data, error } = usePost(id);
-  if (error) return <NotHere title="This post isn’t here any more" />;
-  if (!data) return <div className="wrap wanted-form" />;
+  const { data, error, refetch } = usePost(id);
+  if (error?.status === 404) return <NotHere title="This post isn’t here any more" />;
+  if (!data) {
+    return (
+      <div className="wrap wanted-form">{error && <Trouble error={error} retry={refetch} />}</div>
+    );
+  }
   if (!data.post.mine) return <NotHere title="Only the person who posted this can edit it" />;
   const { title, max, category, spot, note } = data.post;
   return (
@@ -86,9 +93,9 @@ function PostForm({ title, button, start, check, send, done }) {
     done: () => {
       keepDraft('wanted', '');
       cache.invalidateQueries({ queryKey: ['wanted'] });
-      navigate('/wanted');
       say(done);
     },
+    go: () => navigate('/wanted'),
   });
   const { values, fields, change } = form;
   const submit = (event) => {

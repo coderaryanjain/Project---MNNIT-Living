@@ -23,4 +23,4 @@ export async function finishLater() {
 }
 
 // Only ever go back to a page of this site.
-export const safeNext = (next) => (/^\/(?![/\\])/.test(next ?? '') ? next : '/');
+export const safeNext = (next) => (/^\/(?![/\\])[^\s\\]*$/.test(next ?? '') ? next : '/');

@@ -113,12 +113,14 @@ export function listingRoutes(site) {
     const { answering, ...details } = read(newListing, { ...req.body, photos: req.files.length });
     const { postKey } = details;
     const seller = req.user._id;
-    const reply = async (listing) => {
+    // `already` tells the form that an earlier try had arrived after all.
+    const reply = async (listing, already = false) => {
       const conversation = answering && (await tryAnswer(site, answering, req.user, listing));
-      res.status(201).json({ ...(await showListing(site, listing._id, req.user)), conversation });
+      const shown = await showListing(site, listing._id, req.user);
+      res.status(201).json({ ...shown, conversation, already });
     };
-    const already = postKey && (await Listing.findOne({ seller, postKey }));
-    if (already) return reply(already);
+    const before = postKey && (await Listing.findOne({ seller, postKey }));
+    if (before) return reply(before, true);
 
     details.photos = await photos.add(req.files);
     let listing;
@@ -127,7 +129,7 @@ export function listingRoutes(site) {
     } catch (error) {
       await photos.drop(details.photos);
       if (error.code !== 11000) throw error;
-      return reply(await Listing.findOne({ seller, postKey }));
+      return reply(await Listing.findOne({ seller, postKey }), true);
     }
     await refuseIfGone(req.user, () => removeListing(site, listing));
     await reply(listing);

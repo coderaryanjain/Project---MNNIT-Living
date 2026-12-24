@@ -5,6 +5,7 @@ import { findSpot } from '../../../shared/spots.js';
 import { NotHere } from '../components/NotHere.jsx';
 import { Qr } from '../components/Qr.jsx';
 import { Tag } from '../components/Tag.jsx';
+import { Trouble } from '../components/Trouble.jsx';
 import { firstName } from '../lib/names.js';
 import { useListing, useMe, usePerson } from '../lib/queries.js';
 import { useTitle } from '../lib/title.js';
@@ -14,11 +15,15 @@ const STRIPS = 8;
 const MOST = 12;
 const { origin, host } = window.location;
 
+const Waiting = ({ error, retry }) => (
+  <div className="wrap poster">{error && <Trouble error={error} retry={retry} />}</div>
+);
+
 export function ListingPoster() {
   const { id } = useParams();
-  const { data, error, isPlaceholderData } = useListing(id);
-  if (error) return <NotHere title="This isn’t here any more" />;
-  if (!data || isPlaceholderData) return <div className="wrap poster" />;
+  const { data, error, refetch, isPlaceholderData } = useListing(id);
+  if (error?.status === 404) return <NotHere title="This isn’t here any more" />;
+  if (!data || isPlaceholderData) return <Waiting error={error} retry={refetch} />;
   const { listing } = data;
   if (!listing.mine) return <NotHere title="Only the seller can print this" />;
 
@@ -73,10 +78,10 @@ export function ListingPoster() {
 export function PersonPoster() {
   const { id } = useParams();
   const { user } = useMe();
-  const { data, error } = usePerson(id);
-  if (error) return <NotHere title="This person isn’t here" />;
-  if (!data || user === undefined) return <div className="wrap poster" />;
-  if (user?.id !== id) return <NotHere title="You can only print a notice for your own things" />;
+  const { data, error, refetch } = usePerson(id);
+  if (error?.status === 404) return <NotHere title="This person isn’t here" />;
+  if (!data) return <Waiting error={error} retry={refetch} />;
+  if (user.id !== id) return <NotHere title="You can only print a notice for your own things" />;
 
   const { person, selling } = data;
   const ready = selling.filter((item) => item.status === 'available');

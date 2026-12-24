@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { api, post } from './api.js';
 import { cache } from './cache.js';
+import { keepDraft, readDraft } from './draft.js';
 import { createStore, useStore } from './store.js';
 
 export const useChats = () =>
@@ -75,10 +76,24 @@ export async function markRead(id) {
   const { unread } = await post(`/conversations/${id}/read`);
   clearUnread(id);
   setUnread(unread);
+  // A list that was already on its way may have been put together before this.
+  cache.invalidateQueries({ queryKey: ['chats'] });
 }
 
-// Messages on their way, kept outside the page so switching chats doesn't lose one.
+// Messages on their way, kept outside the page so switching chats doesn't lose one, and in the
+// tab so a reload doesn't either.
 const outbox = createStore([]);
+outbox.follow(() => {
+  const items = outbox.get();
+  keepDraft('outbox', items.length ? JSON.stringify(items) : '');
+});
+export function restoreOutbox() {
+  const kept = readDraft('outbox');
+  if (!kept || outbox.get().length) return;
+  outbox.set(
+    JSON.parse(kept).map((item) => ({ ...item, problem: item.problem || 'This wasn’t sent.' })),
+  );
+}
 export const useOutbox = (chat) => useStore(outbox).filter((item) => item.chat === chat);
 
 const note = (clientId, change) =>

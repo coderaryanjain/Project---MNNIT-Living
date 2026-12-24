@@ -48,7 +48,7 @@ test('a college address joins with the badge', async ({ site, visit }) => {
   await expect(badge(page)).toBeVisible();
 });
 
-test('a wrong code counts down, and the page survives a reload', async ({ visit }) => {
+test('a wrong code counts down, and the page survives a reload', async ({ site, visit }) => {
   const page = await visit('/join');
   await page.getByRole('button', { name: 'Join', exact: true }).click();
   await expect(page.getByLabel('Name', { exact: true })).toBeFocused();
@@ -64,14 +64,22 @@ test('a wrong code counts down, and the page survives a reload', async ({ visit 
   await page.getByLabel('Code').fill('12');
   await page.getByRole('button', { name: 'Confirm' }).click();
   await expect(page.getByText('It’s the 6 digits in the email.')).toBeVisible();
+  const right = site.codeFor('slow@example.com');
+  await page.getByLabel('Code').fill(right === '123456' ? '654321' : '123456');
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByText('That’s not the code. 4 tries left.')).toBeVisible();
+  await page.getByLabel('Code').fill(right);
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByText('You’re in.')).toBeVisible();
 });
 
 test('an unknown email and a wrong password get the same answer', async ({ site, visit }) => {
   await member(site, 'known@example.com');
   const page = await visit('/signin');
   for (const email of ['nobody@example.com', 'known@example.com']) {
+    await page.reload();
     await signIn(page, email, 'not the password');
-    await expect(page.getByText('That email and password don’t match.')).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveText('That email and password don’t match.');
   }
   await signIn(page, 'known@example.com');
   await expect(page.getByRole('button', { name: 'Priya' })).toBeVisible();
@@ -116,9 +124,28 @@ test('a new password signs out the other device while it is open', async ({ site
   await expect(phone).toHaveURL('/signin?next=%2Fme%2Flistings');
 });
 
+test('signing in from the header goes home, not back to a page about signing in', async ({
+  site,
+  visit,
+}) => {
+  await member(site, 'header@example.com');
+  for (const path of ['/forgot', '/code', '/join?next=%2Fabout']) {
+    const page = await visit(path);
+    await page.locator('.top-nav').getByRole('link', { name: 'Sign in' }).click();
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    await signIn(page, 'header@example.com');
+    await expect(page).toHaveURL(path.includes('about') ? '/about' : '/');
+  }
+});
+
 test('a sign-in link never leads to another site', async ({ site, visit }) => {
   await member(site, 'careful@example.com');
-  for (const next of ['https://evil.example', '//evil.example', '/\\evil.example']) {
+  for (const next of [
+    'https://evil.example',
+    '//evil.example',
+    '/\\evil.example',
+    '/\t/evil.example',
+  ]) {
     const page = await visit(`/signin?next=${encodeURIComponent(next)}`);
     await signIn(page, 'careful@example.com');
     await expect(page.getByRole('button', { name: 'Priya' })).toBeVisible();

@@ -25,15 +25,16 @@ export function HaveOne({ id, onClose }) {
 
 function Pick({ wanted }) {
   const navigate = useNavigate();
-  const { data } = useItems('mine', '/me/listings');
+  const { data, error, refetch } = useItems('mine', '/me/listings');
   const answer = useMutation({
     mutationFn: (listing) => post(`/wanted/${wanted.id}/answer`, { listing }),
-    onSuccess: ({ conversation }) => {
-      cache.invalidateQueries({ queryKey: ['chats'] });
-      navigate(`/inbox/${conversation}`);
-    },
+    onSuccess: () => cache.invalidateQueries({ queryKey: ['chats'] }),
   });
-  if (!data) return null;
+  const pick = (listing) =>
+    answer.mutate(listing, {
+      onSuccess: ({ conversation }) => navigate(`/inbox/${conversation}`),
+    });
+  if (!data) return error ? <Trouble error={error} retry={refetch} /> : null;
 
   const ready = likeliest(
     data.items.filter((item) => item.status === 'available' && !item.hidden),
@@ -64,7 +65,7 @@ function Pick({ wanted }) {
               type="button"
               className="have"
               disabled={answer.isPending}
-              onClick={() => answer.mutate(item.id)}
+              onClick={() => pick(item.id)}
             >
               <img src={item.photo.small} alt="" />
               <span className="have-title">{item.title}</span>

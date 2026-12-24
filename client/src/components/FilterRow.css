@@ -40,6 +40,22 @@
   padding: 14px;
 }
 
+/* On a small tablet it would stick out on the right, so it hangs from the whole row instead. */
+@media (max-width: 999px) {
+  .filters-wide {
+    position: relative;
+  }
+
+  .filters-pickup {
+    position: static;
+  }
+
+  .filters-pickup .menu-panel {
+    right: 0;
+    left: auto;
+  }
+}
+
 .filters-phone {
   display: none;
 }
@@ -119,4 +135,16 @@
 .price-exact .button {
   min-height: 44px;
   padding: 0 16px;
+}
+
+@media (forced-colors: active) {
+  .price-range {
+    border: 1px solid;
+  }
+
+  .price-range[aria-pressed='true'] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
 }

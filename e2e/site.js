@@ -22,11 +22,11 @@ export const test = base.extend({
   ],
 
   // Opens a page in a browser of its own, signed in as `person`, or as nobody. Anything the
-  // page logs as an error fails the test.
+  // page logs as an error fails the test. `before` gets the page while it's still empty.
   visit: async ({ browser, site }, use) => {
     const contexts = [];
     const problems = [];
-    await use(async (path, person, options = {}) => {
+    await use(async (path, person, { before, ...options } = {}) => {
       const context = await browser.newContext({
         baseURL: site.url,
         viewport: { width: 1280, height: 800 },
@@ -45,6 +45,7 @@ export const test = base.extend({
         const meant = /^Failed to load resource|ERR_INTERNET_DISCONNECTED/.test(line.text());
         if (line.type() === 'error' && !meant) problems.push(line.text());
       });
+      await before?.(page);
       await page.goto(path);
       return page;
     });

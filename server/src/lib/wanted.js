@@ -52,9 +52,10 @@ export async function addPost(person, details) {
   try {
     post = await Wanted.create({ ...details, person: person._id });
   } catch (error) {
-    // The same form again, after a double tap or a lost connection.
+    // The same form again, after a double tap or a lost connection. What it says now counts.
     if (error.code !== 11000) throw error;
-    return Wanted.findOne({ person: person._id, postKey: details.postKey });
+    const same = { person: person._id, postKey: details.postKey };
+    return Wanted.findOneAndUpdate(same, details, { returnDocument: 'after' });
   }
   await refuseIfGone(person, () => post.deleteOne());
   // Counted afterwards, so several at the same moment can't slip past the limit.

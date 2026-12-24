@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LIMITS } from '../../../shared/limits.js';
 import { shrink } from '../lib/shrink.js';
 import { FieldGroup } from './Field.jsx';
@@ -12,18 +12,29 @@ const move = (list, from, to) => {
 };
 
 // `photos` is a list of { key, url, blob } for new ones and { key, photo } for ones already stored.
-export function PhotoPicker({ photos, onChange, error }) {
-  const [adding, setAdding] = useState(false);
+export function PhotoPicker({ photos, onChange, adding, onAdding, error }) {
   const [problem, setProblem] = useState('');
   const [news, setNews] = useState('');
   const dragged = useRef('');
+  const list = useRef(null);
+  const place = useRef(null);
   const room = LIMITS.photos - photos.length;
+
+  // The button that was pressed can go along with its photo. Then the cursor goes to whatever has
+  // taken its place.
+  useEffect(() => {
+    if (place.current === null) return;
+    const { children } = list.current;
+    const next = children[Math.min(place.current, children.length - 1)];
+    next.querySelector('.photo-remove, input').focus();
+    place.current = null;
+  }, [photos]);
 
   async function add(files) {
     const chosen = [...files];
     if (!chosen.length) return;
     setProblem(chosen.length > room ? 'Five photos is the most, so the rest were left out.' : '');
-    setAdding(true);
+    onAdding(true);
     for (const file of chosen.slice(0, room)) {
       try {
         const blob = await shrink(file);
@@ -33,16 +44,19 @@ export function PhotoPicker({ photos, onChange, error }) {
         setProblem(reason.message);
       }
     }
-    setAdding(false);
+    onAdding(false);
   }
 
-  function remove(item) {
+  function remove(item, i) {
     if (item.url) URL.revokeObjectURL(item.url);
+    place.current = i;
     onChange((now) => now.filter((other) => other.key !== item.key));
     setProblem('');
   }
 
   function earlier(i) {
+    // The cover has no arrow.
+    if (i === 1) place.current = 0;
     onChange((now) => move(now, i, i - 1));
     setNews(`Photo moved to place ${i} of ${photos.length}.`);
   }
@@ -62,6 +76,7 @@ export function PhotoPicker({ photos, onChange, error }) {
       error={problem || error}
     >
       <ul
+        ref={list}
         className="photos"
         onDragOver={(event) => event.dataTransfer.types.includes('Files') && event.preventDefault()}
         onDrop={(event) => {
@@ -100,7 +115,7 @@ export function PhotoPicker({ photos, onChange, error }) {
               type="button"
               className="photo-tool photo-remove"
               aria-label={`Remove photo ${i + 1}`}
-              onClick={() => remove(item)}
+              onClick={() => remove(item, i)}
             >
               <Icon name="close" size={20} />
             </button>

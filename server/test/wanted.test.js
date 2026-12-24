@@ -95,7 +95,10 @@ test('the same form sent twice makes one post', async () => {
   const form = { title: 'Drafter', postKey: 'double-tap-0002' };
   const answers = await Promise.all([1, 2, 3].map(() => asker.post('/api/wanted', form)));
   assert.equal(new Set(answers.map(({ body }) => body.post.id)).size, 1);
-  assert.equal((await asker.post('/api/wanted', form)).body.post.id, answers[0].body.post.id);
+  // Sent again after a change, it says what it says now.
+  const again = await asker.post('/api/wanted', { ...form, max: 250 });
+  assert.equal(again.body.post.id, answers[0].body.post.id);
+  assert.equal(again.body.post.max, 250);
   assert.equal(await Wanted.countDocuments({ person: asker.id }), 1);
 });
 

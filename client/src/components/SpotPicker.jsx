@@ -4,7 +4,7 @@ import { Tag } from './Tag.jsx';
 import './SpotPicker.css';
 
 // All the painted names. One can be picked, or several with `several`.
-export function SpotPicker({ name = 'spot', value, onChange, several = false, describedBy }) {
+export function SpotPicker({ name = 'spot', value, onChange, several = false }) {
   const picked = several ? value : [value];
   const pick = (key, on) => {
     if (!several) onChange(key);
@@ -19,7 +19,6 @@ export function SpotPicker({ name = 'spot', value, onChange, several = false, de
             name={name}
             className="unseen"
             checked={picked.includes(spot.key)}
-            aria-describedby={describedBy}
             onChange={(event) => pick(spot.key, event.target.checked)}
           />
           <Tag spot={spot.key} />

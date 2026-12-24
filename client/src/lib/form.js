@@ -4,7 +4,8 @@ import { useState } from 'react';
 const none = {};
 
 // A small form: its values, what the server said about each field, and a way to send it.
-export function useForm(start, { send, done }) {
+// `done` runs whenever it worked, `go` only if the person is still on the page.
+export function useForm(start, { send, done, go }) {
   const [values, setValues] = useState(start);
   const sending = useMutation({ mutationFn: send, onSuccess: done });
   const fields = sending.error?.fields ?? none;
@@ -18,7 +19,7 @@ export function useForm(start, { send, done }) {
     reset: () => setValues(start),
     submit: (event) => {
       event?.preventDefault();
-      if (!sending.isPending) sending.mutate(values);
+      if (!sending.isPending) sending.mutate(values, { onSuccess: (answer) => go?.(answer) });
     },
   };
 }

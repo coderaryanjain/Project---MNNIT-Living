@@ -5,7 +5,11 @@ const serverIsFine = (error) => error.status >= 400 && error.status < 500;
 
 export const cache = new QueryClient({
   defaultOptions: {
+    // Without a connection, try and say so. The library would rather wait without a word.
+    mutations: { networkMode: 'always' },
     queries: {
+      networkMode: 'always',
+      refetchOnReconnect: true,
       staleTime: 30_000,
       // Long enough that Back finds the list, and the place in it, as it was left.
       gcTime: 30 * 60_000,

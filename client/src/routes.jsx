@@ -25,13 +25,9 @@ export const router = createBrowserRouter([
         children: [
           { path: '/', element: <Browse /> },
           { path: '/item/:id', element: <Listing /> },
-          { path: '/item/:id/edit', ...page(sell, 'Edit') },
-          { path: '/item/:id/notice', ...page(poster, 'ListingPoster') },
-          { path: '/people/:id/notice', ...page(poster, 'PersonPoster') },
           { path: '/sell', ...page(sell, 'Sell') },
           { path: '/wanted', ...page(() => import('./pages/Wanted.jsx')) },
           { path: '/wanted/new', ...page(post, 'NewPost') },
-          { path: '/wanted/:id/edit', ...page(post, 'EditPost') },
           { path: '/people/:id', ...page(() => import('./pages/Person.jsx')) },
           { path: '/signin', ...page(auth, 'SignIn') },
           { path: '/join', ...page(auth, 'Join') },
@@ -43,6 +39,10 @@ export const router = createBrowserRouter([
           {
             element: <Private />,
             children: [
+              { path: '/item/:id/edit', ...page(sell, 'Edit') },
+              { path: '/item/:id/notice', ...page(poster, 'ListingPoster') },
+              { path: '/people/:id/notice', ...page(poster, 'PersonPoster') },
+              { path: '/wanted/:id/edit', ...page(post, 'EditPost') },
               { path: '/inbox/:id?', ...page(() => import('./pages/Inbox.jsx')) },
               { path: '/me', element: <Navigate to="/me/listings" replace /> },
               {

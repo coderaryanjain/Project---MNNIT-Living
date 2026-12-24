@@ -4,6 +4,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { LIMITS } from '../../../shared/limits.js';
 import { EmailField, Form, PasswordField, TextField } from '../components/Form.jsx';
 import { TagWall } from '../components/TagWall.jsx';
+import { Trouble } from '../components/Trouble.jsx';
 import { enter } from '../lib/account.js';
 import { api, post } from '../lib/api.js';
 import { cache } from '../lib/cache.js';
@@ -43,10 +44,8 @@ export function SignIn() {
     { email: '', password: '' },
     {
       send: (values) => post('/auth/signin', values),
-      done: async (answer) => {
-        await enter(answer.user);
-        navigate(next, { replace: true });
-      },
+      done: (answer) => enter(answer.user),
+      go: () => navigate(next, { replace: true }),
     },
   );
   if (user && !form.busy) return <Navigate to={next} replace />;
@@ -120,10 +119,8 @@ function useCodeRequest(path, start) {
   const navigate = useNavigate();
   return useForm(start, {
     send: (values) => post(path, values),
-    done: (answer) => {
-      cache.setQueryData(['pending'], answer);
-      navigate(link('/code'));
-    },
+    done: (answer) => cache.setQueryData(['pending'], answer),
+    go: () => navigate(link('/code')),
   });
 }
 
@@ -150,7 +147,7 @@ const purposes = {
 };
 
 export function EnterCode() {
-  const { data, dataUpdatedAt, isPending } = useQuery({
+  const { data, error, refetch, dataUpdatedAt, isPending } = useQuery({
     queryKey: ['pending'],
     queryFn: () => api('/auth/pending'),
     staleTime: 10_000,
@@ -158,7 +155,14 @@ export function EnterCode() {
   });
   const { link } = useNext();
   if (isPending) return <Page title="Check your email" />;
-  if (!data?.pending) {
+  if (!data) {
+    return (
+      <Page title="Check your email">
+        <Trouble error={error} retry={refetch} />
+      </Page>
+    );
+  }
+  if (!data.pending) {
     return (
       <Page title="No code to enter">
         <p className="auth-lead">Codes last a short while, and only in the browser that asked.</p>
@@ -186,9 +190,9 @@ function CodeForm({ pending, resendAt }) {
       send: ({ code, password }) => post('/auth/confirm', { code, ...(isReset && { password }) }),
       done: async (answer) => {
         await enter(answer.user);
-        navigate(to || next, { replace: true });
         say(said(answer.user));
       },
+      go: () => navigate(to || next, { replace: true }),
     },
   );
   return (

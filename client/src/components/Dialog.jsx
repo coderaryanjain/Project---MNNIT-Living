@@ -6,6 +6,7 @@ import './Dialog.css';
 // On phones it comes up from the bottom edge.
 export function Dialog({ open, onClose, title, children }) {
   const element = useRef(null);
+  const pressed = useRef(null);
   const heading = useId();
 
   useEffect(() => {
@@ -20,7 +21,14 @@ export function Dialog({ open, onClose, title, children }) {
       className="dialog"
       aria-labelledby={heading}
       onClose={onClose}
-      onClick={(event) => event.target === element.current && onClose()}
+      onPointerDown={(event) => {
+        pressed.current = event.target;
+      }}
+      // Dragging a selection out of a text box ends on the backdrop too, but doesn't start there.
+      onClick={(event) => {
+        const outside = [event.target, pressed.current].every((at) => at === element.current);
+        if (outside) onClose();
+      }}
     >
       {open && (
         <div className="dialog-inside">

@@ -9,6 +9,8 @@ import './SaveButton.css';
 export function useSave({ id, saved }) {
   const gate = useGate();
   const { mutate } = useMutation({
+    // One after the other, so two quick taps can't overtake each other.
+    scope: { id: `save ${id}` },
     mutationFn: (next) => (next ? put : del)(`/listings/${id}/save`),
     onMutate: (next) => patchListing(id, { saved: next }),
     onSuccess: () => cache.invalidateQueries({ queryKey: ['items', 'saved'] }),

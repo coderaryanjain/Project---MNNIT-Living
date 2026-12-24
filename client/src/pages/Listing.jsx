@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useParams } from 'react-router';
 import { firstName } from '../lib/names.js';
 import { conditionLine } from '../../../shared/categories.js';
@@ -50,6 +51,7 @@ export default function Listing() {
 function Details({ listing }) {
   const { id, title, description, photos, seller, mine, status, spot, conversation } = listing;
   const [justSold, setJustSold] = useState(false);
+  const [offering, setOffering] = useState(false);
   const field = useRef(null);
   const [box, boxInView] = useInView();
   const place = findSpot(spot);
@@ -57,6 +59,8 @@ function Details({ listing }) {
   const theirs = Boolean(seller) && !mine;
 
   const write = () => {
+    // The text box isn't there while an offer is being written.
+    flushSync(() => setOffering(false));
     field.current.scrollIntoView({ block: 'center' });
     field.current.focus({ preventScroll: true });
   };
@@ -85,7 +89,12 @@ function Details({ listing }) {
         {theirs && <PersonLine person={seller} />}
         {theirs && (
           <div ref={box}>
-            <MessageBox listing={listing} field={field} />
+            <MessageBox
+              listing={listing}
+              field={field}
+              offering={offering}
+              setOffering={setOffering}
+            />
           </div>
         )}
         {seller && (

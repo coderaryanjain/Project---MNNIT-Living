@@ -107,10 +107,15 @@ test('photos can be moved with the arrow, dragged and removed', async ({ site, v
   const [a, b, c] = await sources(page);
   await page.getByRole('button', { name: 'Move photo 2 earlier' }).click();
   await expect.poll(() => sources(page)).toEqual([b, a, c]);
+  // The arrow is gone from the cover, so the cursor goes to what's left on that photo.
+  await expect(page.getByRole('button', { name: 'Remove photo 1' })).toBeFocused();
   await page.locator('.photos li').nth(2).dragTo(page.locator('.photos li').nth(0));
   await expect.poll(() => sources(page)).toEqual([c, b, a]);
   await page.getByRole('button', { name: 'Remove photo 1' }).click();
   await expect.poll(() => sources(page)).toEqual([b, a]);
+  await expect(page.getByRole('button', { name: 'Remove photo 1' })).toBeFocused();
+  for (let i = 0; i < 2; i += 1) await page.getByRole('button', { name: 'Remove photo 1' }).click();
+  await expect(picker(page)).toBeFocused();
 });
 
 test('the seller can edit, reserve, sell, put back and delete', async ({ site, visit }) => {
@@ -150,9 +155,9 @@ test('nobody else gets the seller’s controls', async ({ site, visit }) => {
     await expect(page.locator('.message-box')).toBeVisible();
     await expect(page.locator('.owner')).toHaveCount(0);
     await page.goto(`/item/${listing.id}/edit`);
-    await expect(
-      page.getByRole('heading', { name: 'Only the seller can edit this' }),
-    ).toBeVisible();
+    // Signed out, it might be theirs.
+    const refusal = person ? 'Only the seller can edit this' : 'Sign in';
+    await expect(page.getByRole('heading', { name: refusal })).toBeVisible();
   }
 });
 

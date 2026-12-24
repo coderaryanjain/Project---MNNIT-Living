@@ -96,6 +96,29 @@ test('on a phone the filters open in a sheet', async ({ visit }) => {
   await expect(page.getByRole('button', { name: 'Filters, 2 on' })).toBeVisible();
 });
 
+test('a typed price counts without pressing Set', async ({ visit }) => {
+  const page = await visit('/?q=zephyr', null, { viewport: { width: 390, height: 844 } });
+  await page.getByRole('button', { name: 'Sort and filter' }).click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByLabel('Lowest price').fill('400');
+  await sheet.getByLabel('Highest price').fill('1500');
+  await sheet.getByRole('button', { name: /^Show \d+ things?$/ }).click();
+  await expect(sheet).toBeHidden();
+  await expect(titles(page)).toHaveText(['Zephyr kettle', 'Zephyr cycle, no gears']);
+});
+
+test('on a phone the bar leads back to the message from an open offer', async ({ site, visit }) => {
+  const page = await visit('/?q=zephyr+kettle', await site.person(), {
+    viewport: { width: 390, height: 700 },
+  });
+  await page.locator('.tile-link').click();
+  await page.getByRole('button', { name: 'Make an offer' }).click();
+  await expect(page.getByLabel('Your offer')).toBeFocused();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.locator('.listing-bar').getByRole('button', { name: 'Message Rohan' }).click();
+  await expect(page.getByRole('textbox', { name: 'Message Rohan' })).toBeFocused();
+});
+
 test('the headline only changes when asked', async ({ visit }) => {
   const page = await visit('/');
   const link = page.locator('h1 a');

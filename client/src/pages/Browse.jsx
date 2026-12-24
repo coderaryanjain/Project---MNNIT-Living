@@ -49,7 +49,9 @@ export default function Browse() {
             <FilterRow filters={filters} change={change} total={first?.total} />
           </>
         )}
-        {market.isError && <Trouble error={market.error} retry={market.refetch} />}
+        {market.isError && !market.isFetchNextPageError && (
+          <Trouble error={market.error} retry={market.refetch} />
+        )}
         {market.isPending && <Waiting />}
         {first && items.length === 0 && <Nothing filters={filters} change={change} />}
         {items.length > 0 && (
@@ -58,6 +60,7 @@ export default function Browse() {
             <Grid items={items} eager={narrowed ? 6 : 0} rank={narrowed ? undefined : 'low'} />
           </div>
         )}
+        {market.isFetchNextPageError && <Trouble error={market.error} />}
         {market.hasNextPage && (
           <p className="market-more">
             <button
@@ -93,13 +96,15 @@ function Results({ filters, name, total }) {
 function Nothing({ filters, change }) {
   const narrowed = countFilters(filters) > 0;
   if (!filters.q && !filters.category && !narrowed) return null;
+  const advice = narrowed
+    ? 'Try fewer filters, or say'
+    : filters.q
+      ? 'Try a shorter word, or say'
+      : 'Say';
   return (
     <div className="nothing">
       <h2 className="subtitle">Nothing like that right now</h2>
-      <p>
-        {narrowed ? 'Try fewer filters' : 'Try a shorter word'}, or post it as wanted and get an
-        email when someone puts one up.
-      </p>
+      <p>{advice} what you need, so that whoever has one can find you.</p>
       <div className="nothing-next">
         <Link
           to={`/wanted/new?${new URLSearchParams({ what: filters.q, category: filters.category })}`}

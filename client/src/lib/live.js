@@ -1,5 +1,5 @@
 import { cache } from './cache.js';
-import { addMessage, changeConversation, clearUnread, setUnread } from './chats.js';
+import { addMessage, changeConversation, clearUnread, restoreOutbox, setUnread } from './chats.js';
 import { createStore, useStore } from './store.js';
 
 const connected = createStore(true);
@@ -8,7 +8,9 @@ let socket = null;
 
 export const useConnected = () => useStore(connected);
 export const useTyping = (chat) => Boolean(useStore(typing)[chat]);
-export const connectNow = () => socket?.connect();
+
+let begin = () => {};
+export const connectNow = () => begin();
 
 let told = 0;
 
@@ -33,6 +35,8 @@ function setTyping(chat, timer) {
 export function goLive(me) {
   let wanted = true;
   let slow;
+  let retry;
+  restoreOutbox();
 
   // Short drops are normal on phones and not worth mentioning. Counted from the first sign of
   // trouble, or every failed try to reconnect would put the notice off again.
@@ -47,7 +51,7 @@ export function goLive(me) {
 
   async function start() {
     const { io } = await import('socket.io-client');
-    if (!wanted) return;
+    if (!wanted || socket) return;
     socket = io();
 
     socket.on('connect', () => {
@@ -77,6 +81,7 @@ export function goLive(me) {
     socket.on('cleared', ({ id, unread }) => {
       clearUnread(id);
       setUnread(unread);
+      refresh('chats');
     });
     socket.on('typing', ({ id }) => {
       setTyping(
@@ -87,10 +92,21 @@ export function goLive(me) {
     socket.on('changed', () => refresh('chats', 'chat', 'listing'));
   }
 
-  start().catch(lost);
+  // The script that does all this may not have loaded either. Then it starts from there.
+  begin = () => {
+    clearTimeout(retry);
+    if (socket) return socket.connect();
+    return start().catch(() => {
+      lost();
+      retry = setTimeout(begin, 5000);
+    });
+  };
+  begin();
   return () => {
     wanted = false;
+    begin = () => {};
     clearTimeout(slow);
+    clearTimeout(retry);
     socket?.disconnect();
     socket = null;
   };

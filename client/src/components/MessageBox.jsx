@@ -18,13 +18,12 @@ const openers = (free) => [
 ];
 
 // The first message is written on the listing itself, so nobody has to open a chat to start one.
-export function MessageBox({ listing, field }) {
+export function MessageBox({ listing, field, offering, setOffering }) {
   const { id, seller, conversation, status, sample } = listing;
   const first = firstName(seller);
   const key = `message-${id}`;
   const [text, setText] = useState(() => readDraft(key));
   const [sent, setSent] = useState(false);
-  const [offering, setOffering] = useState(false);
   const attempt = useRef({});
   const gate = useGate();
   const started = (answer) => {
@@ -46,7 +45,12 @@ export function MessageBox({ listing, field }) {
             ? `Sent. The answer will be in your inbox.`
             : `You’re already talking to ${first} about this.`}
         </p>
-        <Link to={`/inbox/${conversation}`} className="button">
+        <Link
+          // The form it was sent from has gone, and the cursor with it.
+          ref={sent ? (link) => link?.focus({ preventScroll: true }) : undefined}
+          to={`/inbox/${conversation}`}
+          className="button"
+        >
           Open the chat
         </Link>
       </div>

@@ -90,8 +90,7 @@ function ChatTop({ chat }) {
   const block = useMutation({
     mutationFn: (on) => (on ? put : del)(`/me/blocked/${other.id}`),
     onSuccess: () => {
-      cache.invalidateQueries({ queryKey: ['chat'] });
-      cache.invalidateQueries({ queryKey: ['chats'] });
+      for (const key of ['chat', 'chats', 'blocked']) cache.invalidateQueries({ queryKey: [key] });
     },
     onError: (error) => say(error.message),
   });
@@ -102,8 +101,9 @@ function ChatTop({ chat }) {
       </Link>
       <div className="chat-who">
         <h2>{other.gone ? other.name : <Link to={`/people/${other.id}`}>{other.name}</Link>}</h2>
-        <p className="muted small" aria-live="polite">
-          {typing ? 'Typing…' : other.verified ? 'Verified student' : ' '}
+        <p className="muted small">
+          <span aria-live="polite">{typing && 'Typing…'}</span>
+          {!typing && (other.verified ? 'Verified student' : ' ')}
         </p>
       </div>
       {!other.gone && (

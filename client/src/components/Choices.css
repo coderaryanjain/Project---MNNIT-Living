@@ -48,12 +48,6 @@
   clip-path: circle(32%);
 }
 
-@media (forced-colors: active) {
-  .choice input {
-    appearance: auto;
-  }
-}
-
 .blocks {
   display: flex;
   flex-wrap: wrap;
@@ -84,4 +78,21 @@
 .block:has(:focus-visible) {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+
+/* High contrast mode drops backgrounds and shadows, and with them what's picked. */
+@media (forced-colors: active) {
+  .choice input {
+    appearance: auto;
+  }
+
+  .block {
+    border: 1px solid;
+  }
+
+  .block:has(:checked) {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
 }

@@ -64,7 +64,10 @@ function Line({ chat, message, mine, ends, seen, newest }) {
       {message.kind === 'offer' ? (
         <Offer chat={chat} message={message} mine={mine} newest={newest} />
       ) : (
-        <p className="message-text">{message.text}</p>
+        <>
+          <span className="unseen">{mine ? 'You' : firstName(chat.other)}: </span>
+          <p className="message-text">{message.text}</p>
+        </>
       )}
       {message.problem ? (
         <p className="message-note message-failed">

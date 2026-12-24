@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LIMITS } from '../../../shared/limits.js';
 import { addMessage, sendMessage } from '../lib/chats.js';
 import { keepDraft, readDraft } from '../lib/draft.js';
@@ -19,6 +19,11 @@ export function Composer({ chat, waiting, onSend }) {
   const [text, setText] = useState(() => readDraft(key));
   const [offering, setOffering] = useState(false);
   const field = useRef(null);
+
+  // On a phone this would bring the keyboard up over the messages.
+  useEffect(() => {
+    if (!offering && !byTouch.matches) field.current?.focus({ preventScroll: true });
+  }, [offering]);
 
   const change = (value) => {
     setText(value);

@@ -1,11 +1,26 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { api } from './api.js';
-import { findCard, marketKey } from './cache.js';
+import { cache, findCard, marketKey } from './cache.js';
 import { writeFilters } from './filters.js';
+
+let leaving = false;
+export const expectToLeave = (on) => {
+  leaving = on;
+};
+
+async function askWho() {
+  const before = cache.getQueryData(['me'])?.user?.id;
+  const answer = await api('/me');
+  if (!before || before === answer.user?.id) return answer;
+  // The session ended in another tab or on another device. A full page load leaves nothing of
+  // theirs on the screen, unless this tab is about to do one anyway.
+  if (!leaving) window.location.reload();
+  return new Promise(() => {});
+}
 
 // `user` is undefined until we know, and null when nobody is signed in.
 export function useMe() {
-  const { data } = useQuery({ queryKey: ['me'], queryFn: () => api('/me'), staleTime: Infinity });
+  const { data } = useQuery({ queryKey: ['me'], queryFn: askWho, staleTime: Infinity });
   return { user: data?.user, unread: data?.unread ?? 0 };
 }
 

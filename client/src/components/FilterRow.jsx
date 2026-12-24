@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { CONDITIONS, conditionName } from '../../../shared/categories.js';
 import { price } from '../../../shared/format.js';
 import { spotName } from '../../../shared/spots.js';
@@ -18,6 +18,7 @@ const RANGES = [
 
 export function FilterRow({ filters, change, total }) {
   const [sheet, setSheet] = useState(false);
+  const typedPrice = useRef(null);
   const active = countFilters(filters);
   const clear = () => change({ condition: [], at: [], min: null, max: null, sort: 'new' });
   const parts = {
@@ -71,7 +72,9 @@ export function FilterRow({ filters, change, total }) {
       </div>
       <Dialog open={sheet} onClose={() => setSheet(false)} title="Sort and filter">
         <Group name="Sort">{parts.sort}</Group>
-        <Group name="Price">{parts.price}</Group>
+        <Group name="Price">
+          <Price filters={filters} change={change} form={typedPrice} />
+        </Group>
         <Group name="Condition">{parts.condition}</Group>
         <Group name="Pickup">{parts.pickup}</Group>
         <div className="dialog-end">
@@ -80,7 +83,15 @@ export function FilterRow({ filters, change, total }) {
               Clear
             </button>
           )}
-          <button type="button" className="button" onClick={() => setSheet(false)}>
+          <button
+            type="button"
+            className="button"
+            onClick={() => {
+              // Counts a price that was typed without pressing Set.
+              typedPrice.current.requestSubmit();
+              setSheet(false);
+            }}
+          >
             {total === 1 ? 'Show 1 thing' : `Show ${total ?? 0} things`}
           </button>
         </div>
@@ -132,8 +143,16 @@ const Pickup = ({ filters, change }) => (
   <SpotPicker name="at" value={filters.at} onChange={(at) => change({ at })} several />
 );
 
-function Price({ filters, change }) {
+function Price({ filters, change, form }) {
   const chosen = RANGES.find(({ min, max }) => min === filters.min && max === filters.max);
+  const apply = (element) => {
+    const typed = new FormData(element);
+    const read = (name) => (typed.get(name) === '' ? null : Number(typed.get(name)));
+    const [low, high] = [read('min'), read('max')];
+    const swapped = low !== null && high !== null && low > high;
+    const next = swapped ? { min: high, max: low } : { min: low, max: high };
+    if (next.min !== filters.min || next.max !== filters.max) change(next);
+  };
   return (
     <div className="price-filter">
       <div className="price-ranges">
@@ -151,15 +170,12 @@ function Price({ filters, change }) {
       </div>
       {/* The key puts new numbers in the boxes when they change from outside. */}
       <form
+        ref={form}
         key={`${filters.min}-${filters.max}`}
         className="price-exact"
         onSubmit={(event) => {
           event.preventDefault();
-          const typed = new FormData(event.currentTarget);
-          const read = (name) => (typed.get(name) === '' ? null : Number(typed.get(name)));
-          const [low, high] = [read('min'), read('max')];
-          const swapped = low !== null && high !== null && low > high;
-          change(swapped ? { min: high, max: low } : { min: low, max: high });
+          apply(event.currentTarget);
         }}
       >
         <label>

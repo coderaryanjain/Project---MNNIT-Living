@@ -9,7 +9,7 @@ import { EmailField, Form, PasswordField, TextField } from '../components/Form.j
 import { Icon } from '../components/Icon.jsx';
 import { Badge } from '../components/Person.jsx';
 import { SpotPicker } from '../components/SpotPicker.jsx';
-import { signOut, updateUser } from '../lib/account.js';
+import { leave, signOut, updateUser } from '../lib/account.js';
 import { api, del, patch, post } from '../lib/api.js';
 import { cache, refreshLists } from '../lib/cache.js';
 import { useForm } from '../lib/form.js';
@@ -158,10 +158,8 @@ function useSendCode(path, start) {
   const navigate = useNavigate();
   return useForm(start, {
     send: (values) => post(path, values),
-    done: (answer) => {
-      cache.setQueryData(['pending'], answer);
-      navigate('/code');
-    },
+    done: (answer) => cache.setQueryData(['pending'], answer),
+    go: () => navigate('/code'),
   });
 }
 
@@ -210,7 +208,7 @@ function Alerts({ user }) {
           save.mutate(event.target.checked);
         }}
       />
-      Email me when someone writes and I’m not on the site
+      Email me when someone writes while I’m away, or puts up something I need
     </label>
   );
 }
@@ -283,10 +281,7 @@ function Blocked() {
 
 function Leave() {
   const [asking, setAsking] = useState(false);
-  const form = useForm(
-    { password: '' },
-    { send: (values) => del('/me', values), done: () => window.location.assign('/') },
-  );
+  const form = useForm({ password: '' }, { send: (values) => leave(() => del('/me', values)) });
   return (
     <>
       <div className="settings-leave">

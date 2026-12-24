@@ -62,9 +62,18 @@ export function Sell() {
       name={name}
       start={{ fields, photos: [], ...draft.found }}
       clear={isStarted(draft.found) && clear}
-      send={(form) => {
+      send={async (form, tried) => {
         if (wanted) form.set('answering', wanted.id);
-        return api('/listings', { method: 'POST', body: form });
+        const answer = await api('/listings', { method: 'POST', body: form });
+        if (!answer.already) return answer;
+        if (!tried) {
+          // Another tab started from the same draft and has used its key. This is something else.
+          form.set('postKey', crypto.randomUUID());
+          return api('/listings', { method: 'POST', body: form });
+        }
+        // An earlier try did arrive, only its answer got lost. What it says now goes in as an edit.
+        const { id } = answer.listing;
+        return { ...answer, ...(await api(`/listings/${id}`, { method: 'PATCH', body: form })) };
       }}
       done={wanted ? `It’s up, and ${firstName(wanted.person)} can see it.` : 'It’s up.'}
     />
@@ -74,11 +83,15 @@ export function Sell() {
 export function Edit() {
   useTitle('Edit your listing');
   const { id } = useParams();
-  const { data, error, isPlaceholderData } = useListing(id);
+  const { data, error, refetch, isPlaceholderData } = useListing(id);
   // Long enough to survive a reload, short enough that last week's changes don't come back.
   const [draft, clear] = useDraft(`edit-${id}`, HOUR);
-  if (error) return <NotHere title="This isn’t here any more" />;
-  if (!data || isPlaceholderData || !draft) return <div className="wrap sell-wait" />;
+  if (error?.status === 404) return <NotHere title="This isn’t here any more" />;
+  if (!data || isPlaceholderData || !draft) {
+    return (
+      <div className="wrap sell-wait">{error && <Trouble error={error} retry={refetch} />}</div>
+    );
+  }
 
   const { listing } = data;
   if (!listing.mine) return <NotHere title="Only the seller can edit this" />;
@@ -135,57 +148,99 @@ function findGaps({ title, price, free, category, condition, spot }, photos) {
   return Object.fromEntries(Object.entries(gaps).filter(([, message]) => message));
 }
 
-function toForm({ free, price, ...fields }, photos) {
+function toForm(fields, photos) {
   const form = new FormData();
-  for (const [name, value] of Object.entries(fields)) form.set(name, value);
-  form.set('price', free ? '0' : digits(price));
+  for (const name of ['postKey', 'title', 'category', 'condition', 'description', 'spot']) {
+    form.set(name, fields[name]);
+  }
+  form.set('price', fields.free ? '0' : digits(fields.price));
   form.set('order', JSON.stringify(photos.map((item) => (item.blob ? 'new' : item.key))));
   for (const { blob } of photos) if (blob) form.append('photos', blob, 'photo.jpg');
   return form;
+}
+
+// Lets go of the pictures when the form closes, and tells whether it still is on the page.
+function useLeaving(photos) {
+  const here = useRef(true);
+  const shown = useRef(photos);
+  useEffect(() => {
+    shown.current = photos;
+  }, [photos]);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+      for (const { url } of shown.current) if (url) URL.revokeObjectURL(url);
+    };
+  }, []);
+  return here;
 }
 
 function ListingForm({ title, note, button, name, start, clear, send, done }) {
   // The post key stays with the draft, so sending again after a lost connection posts it once.
   const [fields, setFields] = useState(() => ({ postKey: crypto.randomUUID(), ...start.fields }));
   const [photos, setPhotos] = useState(start.photos);
+  const [adding, setAdding] = useState(false);
+  const [touched, setTouched] = useState(false);
+  // `wrong` shrinks as things get fixed. `failed` stays as it was when the last try failed.
   const [wrong, setWrong] = useState({});
+  const [failed, setFailed] = useState(wrong);
   const form = useRef(null);
   const navigate = useNavigate();
   const gate = useGate();
+  const here = useLeaving(photos);
+  const fail = (gaps) => {
+    setWrong(gaps);
+    setFailed(gaps);
+  };
 
-  useEffect(() => void keepFields(name, fields), [name, fields]);
-  useEffect(() => void keepPhotos(name, photos), [name, photos]);
-  useFocusOnError(form, wrong);
+  // Only looking at a form leaves no draft behind.
+  useEffect(() => void (touched && keepFields(name, fields)), [name, fields, touched]);
+  useEffect(() => void (touched && keepPhotos(name, photos)), [name, photos, touched]);
+  useFocusOnError(form, failed);
 
   const fixed = (names) =>
     setWrong((now) =>
       Object.fromEntries(Object.entries(now).filter(([key]) => !names.includes(key))),
     );
   const change = (part) => {
+    setTouched(true);
     setFields((now) => ({ ...now, ...part }));
     if (Object.keys(wrong).length) fixed([...Object.keys(part), 'free' in part && 'price']);
   };
   const type = (field) => (event) => change({ [field]: event.target.value });
 
   const post = useMutation({
-    mutationFn: () => send(toForm(fields, photos)),
-    onSuccess: async (answer) => {
-      const { listing, conversation } = answer;
+    mutationFn: (tried) => send(toForm(fields, photos), tried),
+    onSuccess: async ({ listing }) => {
       cache.setQueryData(['listing', listing.id], { listing });
       await dropDraft(name);
-      navigate(conversation ? `/inbox/${conversation}` : `/item/${listing.id}`, { replace: true });
       say(done);
       refreshLists();
     },
-    onError: (error) => setWrong(error.fields ?? {}),
+    onError: (error) => {
+      fail(error.fields ?? {});
+      if (!here.current) say(`“${fields.title}” didn’t go through. ${error.message}`);
+    },
   });
+  const put = () => {
+    // Kept with the draft, because an answer can get lost along with the whole page.
+    change({ tried: true });
+    post.mutate(fields.tried, {
+      // Someone who has gone elsewhere by now stays there.
+      onSuccess: ({ listing, conversation }) =>
+        navigate(conversation ? `/inbox/${conversation}` : `/item/${listing.id}`, {
+          replace: true,
+        }),
+    });
+  };
 
   const submit = (event) => {
     event.preventDefault();
-    if (post.isPending) return;
+    if (post.isPending || adding) return;
     const gaps = findGaps(fields, photos);
-    setWrong(gaps);
-    if (!Object.keys(gaps).length) gate(() => post.mutate());
+    fail(gaps);
+    if (!Object.keys(gaps).length) gate(put);
   };
 
   const [cover] = photos;
@@ -211,7 +266,10 @@ function ListingForm({ title, note, button, name, start, clear, send, done }) {
         <PhotoPicker
           photos={photos}
           error={wrong.photos}
+          adding={adding}
+          onAdding={setAdding}
           onChange={(update) => {
+            setTouched(true);
             setPhotos(update);
             fixed(['photos']);
           }}
@@ -298,8 +356,8 @@ function ListingForm({ title, note, button, name, start, clear, send, done }) {
 
         <div>
           {post.isError && !Object.keys(wrong).length && <Trouble error={post.error} />}
-          <button className="button sell-send" disabled={post.isPending}>
-            {post.isPending ? 'Sending…' : button}
+          <button className="button sell-send" disabled={post.isPending || adding}>
+            {adding ? 'Adding photos…' : post.isPending ? 'Sending…' : button}
           </button>
         </div>
       </form>

@@ -6,7 +6,6 @@ const paths = {
   flag: 'M5 21V4h14l-3 4.5 3 4.5H5',
   down: 'm6 9 6 6 6-6',
   left: 'M20 12H4M11 5l-7 7 7 7',
-  right: 'M4 12h16M13 5l7 7-7 7',
   close: 'M5 5l14 14M19 5 5 19',
   plus: 'M12 4v16M4 12h16',
   check: 'm4 12.5 5.5 5.5L20 6.5',
@@ -22,7 +21,6 @@ const paths = {
   alert: 'M12 3 22 21H2ZM12 10v5M12 17v2',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6',
   pencil: 'M4 20v-4L16 4l4 4L8 20Z',
-  grip: 'M8 5v2M8 11v2M8 17v2M16 5v2M16 11v2M16 17v2',
   print: 'M7 8V3h10v5M7 17H3V8h18v9h-4M7 13h10v8H7Z',
   again: 'M20 5v6h-6M4 19v-6h6M19 11A7.5 7.5 0 0 0 6 7M5 13a7.5 7.5 0 0 0 13 4',
 };

@@ -111,6 +111,84 @@ test('a dropped connection says so, keeps the message and sends it once', async 
   await expect(hers.getByRole('button', { name: 'Send again' })).toHaveCount(0);
 });
 
+test('an answer lost on the way back does not send the message twice', async ({ site, visit }) => {
+  const { seller, buyer, path } = await meet(site);
+  const his = await visit(path, seller);
+  const hers = await visit(path, buyer);
+  await hers.route('**/messages', async (route) => {
+    await route.fetch();
+    return route.abort('connectionfailed');
+  });
+  // Without the live connection only the answer could tell her that it arrived.
+  await hers.route('**/socket.io/**', (route) => route.abort('connectionfailed'));
+  await hers.reload();
+  await write(hers, 'Did this arrive?');
+  await expect(line(hers, 'Did this arrive?')).toContainText('reach the site');
+  await expect(line(his, 'Did this arrive?')).toBeVisible();
+  await hers.unroute('**/messages');
+  await hers.getByRole('button', { name: 'Send again' }).click();
+  await expect(hers.getByRole('button', { name: 'Send again' })).toHaveCount(0);
+  await write(hers, 'And this?');
+  await expect(line(his, 'And this?')).toBeVisible();
+  await expect(line(his, 'Did this arrive?')).toHaveCount(1);
+  await expect(line(hers, 'Did this arrive?')).toHaveCount(1);
+});
+
+test('a message that failed is still there after a reload', async ({ site, visit }) => {
+  const { seller, buyer, path } = await meet(site);
+  const his = await visit(path, seller);
+  const hers = await visit(path, buyer);
+  await hers.route('**/messages', (route) => route.abort('connectionfailed'));
+  await write(hers, 'Kept for later');
+  await expect(line(hers, 'Kept for later')).toContainText('reach the site');
+  await hers.unroute('**/messages');
+  await hers.reload();
+  await hers.getByRole('button', { name: 'Send again' }).click();
+  await expect(line(his, 'Kept for later')).toHaveCount(1);
+  await expect(line(hers, 'Kept for later')).toHaveCount(1);
+});
+
+test('a chat someone is looking at stays read', async ({ site, visit }) => {
+  const { seller, buyer, path } = await meet(site);
+  const his = await visit(path, seller);
+  const hers = await visit(path, buyer);
+  // The list of chats is slow, so each one was worked out before the message was read.
+  await his.route('**/api/conversations', async (route) => {
+    const response = await route.fetch();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await route.fulfill({ response });
+  });
+  for (const word of ['One', 'Two']) {
+    await write(hers, word);
+    await expect(line(his, word)).toBeVisible();
+    await expect(line(hers, word)).toContainText('seen');
+  }
+  await his.waitForTimeout(900);
+  await expect(his.locator('.row')).toContainText('Two');
+  await expect(his.locator('.count')).toHaveCount(0);
+});
+
+test('every message says who wrote it, for people who cannot see the sides', async ({
+  site,
+  visit,
+}) => {
+  const { seller, buyer, path } = await meet(site);
+  const his = await visit(path, seller);
+  await write(his, 'Yes it is.');
+  await expect(line(his, 'Is this still available?')).toContainText('Priya: Is this');
+  await expect(line(his, 'Yes it is.')).toContainText('You: Yes it is.');
+  const hers = await visit(path, buyer);
+  await expect(line(hers, 'Yes it is.')).toContainText('Rohan: Yes it is.');
+});
+
+test('opening a chat puts the cursor in its text box', async ({ site, visit }) => {
+  const { seller } = await meet(site);
+  const his = await visit('/inbox', seller);
+  await his.locator('.row').focus();
+  await his.keyboard.press('Enter');
+  await expect(his.locator('.composer textarea')).toBeFocused();
+});
+
 test('blocking closes the chat both ways until it is lifted', async ({ site, visit }) => {
   const { seller, buyer, path } = await meet(site);
   const his = await visit(path, seller);

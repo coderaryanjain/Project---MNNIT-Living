@@ -35,7 +35,6 @@ export function OwnerTools({ listing, onSold }) {
   const remove = useMutation({
     mutationFn: () => del(`/listings/${id}`),
     onSuccess: () => {
-      navigate('/me/listings', { replace: true });
       say('Deleted.');
       cache.invalidateQueries({ queryKey: ['listing', id], refetchType: 'none' });
       refreshLists();
@@ -107,7 +106,11 @@ export function OwnerTools({ listing, onSold }) {
             type="button"
             className="button"
             disabled={remove.isPending}
-            onClick={() => remove.mutate()}
+            onClick={() =>
+              remove.mutate(undefined, {
+                onSuccess: () => navigate('/me/listings', { replace: true }),
+              })
+            }
           >
             Delete it
           </button>

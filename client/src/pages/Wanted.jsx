@@ -52,7 +52,7 @@ export default function Wanted() {
               Yours
             </h2>
             {own.map((post) => (
-              <OwnNotice key={post.id} post={post} />
+              <OwnNotice key={post.id} post={post} user={user} />
             ))}
           </section>
         )}
@@ -65,7 +65,7 @@ export default function Wanted() {
             <p className="wanted-none">
               {own.length
                 ? 'Nobody else needs anything right now.'
-                : 'Nobody needs anything right now. If you do, post it and hear when it turns up.'}
+                : 'Nobody needs anything right now. If you do, post it here.'}
             </p>
           )}
           {others.map((post) => (
@@ -97,7 +97,7 @@ export default function Wanted() {
   );
 }
 
-function OwnNotice({ post }) {
+function OwnNotice({ post, user }) {
   const { id, matches, hidden } = post;
   const remove = useMutation({
     mutationFn: () => del(`/wanted/${id}`),
@@ -133,7 +133,12 @@ function OwnNotice({ post }) {
           <Grid items={matches} />
         </>
       ) : (
-        <p className="muted">Nothing fits yet. You’ll get an email when something does.</p>
+        <p className="muted">
+          Nothing fits yet.{' '}
+          {user.emailAlerts
+            ? 'You’ll get an email when something does.'
+            : 'When something does, it shows up here.'}
+        </p>
       )}
     </div>
   );

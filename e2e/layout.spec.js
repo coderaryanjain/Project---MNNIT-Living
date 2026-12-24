@@ -127,6 +127,28 @@ test('menus and dialogs open, close and give the focus back by keyboard', async 
   await expect(report).toBeFocused();
 });
 
+test('the tag wipes in when the headline changes, unless motion is off', async ({
+  site,
+  visit,
+}) => {
+  const seller = await site.person();
+  for (const title of ['Moving one', 'Moving two']) await post(seller, { title });
+  for (const [reducedMotion, runs] of [
+    ['no-preference', true],
+    ['reduce', false],
+  ]) {
+    const page = await visit('/', null, { reducedMotion });
+    // Slowed down, so it's still going when we look.
+    const devtools = await page.context().newCDPSession(page);
+    await devtools.send('Animation.enable');
+    await devtools.send('Animation.setPlaybackRate', { playbackRate: 0.05 });
+    await page.getByRole('button', { name: 'Show me another' }).click();
+    const moving = () => page.evaluate(() => document.getAnimations().map((a) => a.animationName));
+    if (runs) await expect.poll(moving).toContain('paint-on');
+    else expect(await moving()).toEqual([]);
+  }
+});
+
 test('the theme follows the system until someone chooses', async ({ visit }) => {
   const page = await visit('/', null, { colorScheme: 'dark' });
   const theme = () => page.evaluate(() => document.documentElement.dataset.theme);

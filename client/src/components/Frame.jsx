@@ -19,6 +19,8 @@ export function Frame() {
   useEffect(() => {
     if (before.current === pathname) return;
     before.current = pathname;
+    // Unless something on the new page has asked for the cursor.
+    if (main.current.querySelector('input:focus, textarea:focus')) return;
     main.current.focus({ preventScroll: true });
   }, [pathname]);
 
