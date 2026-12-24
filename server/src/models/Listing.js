@@ -1,4 +1,5 @@
 import { Schema, model } from 'mongoose';
+import { freshUntil } from '../lib/dates.js';
 import { searchText } from '../lib/search.js';
 
 // Who it's reserved for, and at what price. Only those two people ever see this.
@@ -19,6 +20,12 @@ const schema = new Schema(
     photos: [{ _id: false, key: String, width: Number, height: Number, color: String }],
     status: { type: String, enum: ['available', 'reserved', 'sold'], default: 'available' },
     deal,
+    freshUntil: {
+      type: Date,
+      default() {
+        return freshUntil(this);
+      },
+    },
     hidden: { type: Boolean, default: false },
     // Set while the seller is suspended.
     paused: { type: Boolean, default: false },

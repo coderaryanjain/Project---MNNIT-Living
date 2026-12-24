@@ -1,11 +1,13 @@
 import bcrypt from 'bcrypt';
 import { Router } from 'express';
 import { z } from 'zod';
+import { dayInIndia } from '../../../shared/format.js';
 import { COLLEGE_DOMAIN, isCollegeEmail, LIMITS } from '../../../shared/limits.js';
 import { unreadFor } from '../lib/chats.js';
 import { removePerson } from '../lib/cleanup.js';
 import { startCode } from '../lib/codes.js';
 import { clearCookie } from '../lib/cookies.js';
+import { stillThere } from '../lib/dates.js';
 import { notFound, Problem } from '../lib/errors.js';
 import { checkId } from '../lib/ids.js';
 import { email, line, name, password, read, spot } from '../lib/inputs.js';
@@ -18,6 +20,19 @@ import { Save } from '../models/Save.js';
 import { User } from '../models/User.js';
 
 const thisYear = new Date().getFullYear();
+const isRealDay = (day) => {
+  const date = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(date.valueOf()) && date.toISOString().startsWith(day);
+};
+const inTwoYears = () => dayInIndia(new Date(Date.now() + 730 * 24 * 60 * 60 * 1000));
+const leavingOn = z
+  .string('Pick a day.')
+  .regex(/^\d{4}-\d\d-\d\d$/, 'Pick a day.')
+  .refine(isRealDay, 'Pick a day.')
+  .refine((day) => day >= dayInIndia(), 'That day has already gone by.')
+  .refine((day) => day <= inTwoYears(), 'Pick a day in the next two years.')
+  .nullable();
+
 const profileForm = z
   .object({
     name,
@@ -30,6 +45,7 @@ const profileForm = z
       .nullable(),
     spot: spot.or(z.literal('')),
     emailAlerts: z.boolean(),
+    leavingOn,
   })
   .partial();
 
@@ -94,15 +110,28 @@ export function meRoutes(site) {
   router.get('/listings', async (req, res) => {
     const mine = await Listing.find({ seller: req.user._id }).sort({ createdAt: -1 });
     const views = await cards(site, mine, req.user);
-    res.json({ items: views.map((view, i) => ({ ...view, hidden: mine[i].hidden })) });
+    res.json({
+      items: views.map((view, i) => ({
+        ...view,
+        hidden: mine[i].hidden,
+        stillThere: stillThere(mine[i]),
+      })),
+    });
   });
 
   router.get('/saved', async (req, res) => {
     const saves = await Save.find({ user: req.user._id })
       .sort({ createdAt: -1 })
       .populate({ path: 'listing', match: visible });
-    const listings = saves.map((save) => save.listing).filter(Boolean);
-    res.json({ items: await cards(site, listings, req.user) });
+    const there = saves.filter((save) => save.listing);
+    const listings = there.map((save) => save.listing);
+    const views = await cards(site, listings, req.user);
+    res.json({
+      items: views.map((view, i) => ({
+        ...view,
+        drop: Math.max(0, there[i].price - listings[i].price),
+      })),
+    });
   });
 
   router.get('/wanted', async (req, res) => {

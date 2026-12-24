@@ -1,4 +1,5 @@
 import { isAdmin } from './admins.js';
+import { stillLeaving, stillThere } from './dates.js';
 import { takesOffers } from './deals.js';
 
 // What each reader is allowed to see. Nothing leaves the server except through these.
@@ -12,6 +13,7 @@ export const meView = (user, config) => ({
   year: user.year,
   spot: user.spot,
   emailAlerts: user.emailAlerts,
+  leavingOn: stillLeaving(user.leavingOn),
   admin: isAdmin(config, user),
 });
 
@@ -24,11 +26,12 @@ export const personView = (user) =>
         course: user.course,
         year: user.year,
         joined: user.createdAt,
+        leavingOn: stillLeaving(user.leavingOn),
         sample: user.sample,
       }
     : { id: null, name: 'Deleted account', gone: true };
 
-export const cardView = (site, listing) => ({
+export const cardView = (site, listing, leavingOn) => ({
   id: String(listing._id),
   title: listing.title,
   price: listing.price,
@@ -38,6 +41,7 @@ export const cardView = (site, listing) => ({
   status: listing.status,
   photo: site.photos.view(listing.photos[0]),
   createdAt: listing.createdAt,
+  goBy: listing.status === 'sold' ? null : stillLeaving(leavingOn),
   sample: listing.sample,
 });
 
@@ -121,13 +125,13 @@ export const reportView = (report, target) => ({
 export const listingView = (site, listing, { reader, saved = false, chat } = {}) => {
   const mine = Boolean(reader && listing.seller._id.equals(reader._id));
   return {
-    ...cardView(site, listing),
+    ...cardView(site, listing, listing.seller.leavingOn),
     description: listing.description,
     photos: listing.photos.map(site.photos.view),
     seller: personView(listing.seller),
     mine,
     saved,
     conversation: chat ? String(chat._id) : null,
-    ...(mine && { hidden: listing.hidden }),
+    ...(mine && { hidden: listing.hidden, stillThere: stillThere(listing) }),
   };
 };

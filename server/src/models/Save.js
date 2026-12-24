@@ -4,6 +4,8 @@ const schema = new Schema(
   {
     user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     listing: { type: Schema.Types.ObjectId, ref: 'Listing', required: true, index: true },
+    // What it cost on the day it was saved.
+    price: Number,
   },
   { timestamps: true },
 );

@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isObjectIdOrHexString } from 'mongoose';
 import { conditionLine } from '../../shared/categories.js';
-import { price } from '../../shared/format.js';
+import { plainDay, price } from '../../shared/format.js';
 import { spotName } from '../../shared/spots.js';
 import { notFound, Problem } from './lib/errors.js';
 import { escapeHtml } from './lib/html.js';
@@ -98,12 +98,14 @@ const wanted = async (req) => ({
 async function listing(site, id, reader) {
   if (!isObjectIdOrHexString(id)) throw notFound('listing');
   const found = await showListing(site, id, reader);
-  const { title, price: amount, spot, status, condition, description, photo } = found.listing;
+  const { title, price: amount, spot, status, condition, description, photo, goBy } = found.listing;
   const tail =
     status === 'available' ? `${amount ? price(amount) : 'free'} at ${spotName(spot)}` : status;
   return {
     title: `${title}, ${tail}`,
-    description: shorten(`${conditionLine(condition)}. ${description}`),
+    description: shorten(
+      `${goBy ? `Must go by ${plainDay(goBy)}. ` : ''}${conditionLine(condition)}. ${description}`,
+    ),
     image: photo.medium,
     type: 'product',
     first: { listing: found },
@@ -113,12 +115,18 @@ async function listing(site, id, reader) {
 async function person(site, id, reader) {
   if (!isObjectIdOrHexString(id)) throw notFound('person');
   const found = await showPerson(site, id, reader);
+  const { name, leavingOn } = found.person;
   const count = found.selling.length;
+  const things = `${count} ${count === 1 ? 'thing' : 'things'}`;
   return {
-    title: `${found.person.name} | ${NAME}`,
-    description: count
-      ? `${count} ${count === 1 ? 'thing' : 'things'} for sale at MNNIT.`
-      : 'Nothing for sale right now.',
+    title: leavingOn
+      ? `${name.split(' ')[0]} is leaving on ${plainDay(leavingOn)}`
+      : `${name} | ${NAME}`,
+    description: !count
+      ? 'Nothing for sale right now.'
+      : leavingOn
+        ? `${things} to go.`
+        : `${things} for sale at MNNIT.`,
     image: found.selling[0]?.photo.medium,
     first: { person: found },
   };

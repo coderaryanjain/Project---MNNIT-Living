@@ -5,6 +5,7 @@ import { LIMITS } from '../../../shared/limits.js';
 import { isAdmin } from '../lib/admins.js';
 import { chatAbout, refuseIfClosed, sendMessage, tellChats } from '../lib/chats.js';
 import { removeListing } from '../lib/cleanup.js';
+import { freshUntil } from '../lib/dates.js';
 import { notFound, Problem } from '../lib/errors.js';
 import { checkId } from '../lib/ids.js';
 import { line, messageForm, offerForm, read, spot, text } from '../lib/inputs.js';
@@ -64,7 +65,7 @@ const order = z
   .transform((value) => JSON.parse(value))
   .pipe(z.array(z.string()).max(LIMITS.photos));
 
-const sellerFields = 'name collegeEmail course year createdAt sample suspended';
+const sellerFields = 'name collegeEmail course year leavingOn createdAt sample suspended';
 
 export async function findListing(site, id, reader) {
   const listing = await Listing.findById(id).populate('seller', sellerFields);
@@ -142,7 +143,8 @@ export function listingRoutes(site) {
     const fresh = [...added];
     details.photos = places.map((key) => (key === 'new' ? fresh.shift() : kept.get(key)));
 
-    listing.set(details);
+    // Someone who edits it clearly still has it.
+    listing.set({ ...details, freshUntil: freshUntil(listing) });
     try {
       await listing.save();
     } catch (error) {
@@ -162,6 +164,13 @@ export function listingRoutes(site) {
     const listing = await own(req);
     const { status, buyer } = read(newStatus, req.body);
     await changeStatus(site, listing, req.user, status, buyer);
+    return show(req, res, listing._id);
+  });
+
+  router.post('/:id/fresh', async (req, res) => {
+    const listing = await own(req);
+    listing.freshUntil = freshUntil(listing);
+    await listing.save();
     return show(req, res, listing._id);
   });
 
@@ -199,7 +208,8 @@ export function listingRoutes(site) {
   router.put('/:id/save', async (req, res) => {
     const listing = await findListing(site, req.params.id, req.user);
     const save = { user: req.user._id, listing: listing._id };
-    await Save.updateOne(save, save, { upsert: true });
+    const first = { $setOnInsert: { ...save, price: listing.price } };
+    await Save.updateOne(save, first, { upsert: true });
     res.json({ saved: true });
   });
 

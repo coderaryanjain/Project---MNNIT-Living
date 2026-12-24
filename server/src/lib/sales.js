@@ -3,6 +3,7 @@ import { Conversation } from '../models/Conversation.js';
 import { Review } from '../models/Review.js';
 import { User } from '../models/User.js';
 import { other, roleOf, tellChats } from './chats.js';
+import { freshUntil } from './dates.js';
 import { Problem } from './errors.js';
 import { tryNote } from './notes.js';
 import { personView, reviewView } from './views.js';
@@ -34,6 +35,7 @@ export async function changeStatus(site, listing, seller, status, buyerId) {
 
   listing.status = status;
   if (status === 'available') listing.deal = undefined;
+  if (status !== 'sold') listing.freshUntil = freshUntil(listing);
   await listing.save();
   await Conversation.updateMany(
     { listing: listing._id, _id: { $ne: chat?._id }, soldAt: { $ne: null } },

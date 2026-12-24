@@ -10,6 +10,8 @@ const schema = new Schema(
     course: { type: String, default: '' },
     year: { type: Number, default: null },
     spot: { type: String, default: '' },
+    // A plain day such as "2027-05-12", by the calendar in India.
+    leavingOn: { type: String, default: null },
     emailAlerts: { type: Boolean, default: true },
     // The last email about something they want. There's one a day at most.
     wantedMailAt: { type: Date, default: null },

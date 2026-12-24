@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import { CATEGORIES, CONDITIONS } from '../../../shared/categories.js';
+import { dayInIndia } from '../../../shared/format.js';
 import { SPOTS } from '../../../shared/spots.js';
 import { Listing } from '../models/Listing.js';
 import { Save } from '../models/Save.js';
+import { User } from '../models/User.js';
 import { matching } from './search.js';
 import { cardView } from './views.js';
 
@@ -43,7 +45,11 @@ const orders = {
 };
 
 export const visible = { hidden: false, paused: false };
-export const onSale = () => ({ ...visible, status: { $in: ['available', 'reserved'] } });
+export const onSale = () => ({
+  ...visible,
+  status: { $in: ['available', 'reserved'] },
+  freshUntil: { $gt: new Date() },
+});
 
 export async function browse(site, query, reader) {
   const { q, category, condition, at, min, max, sort, page } = filters.parse(query);
@@ -122,8 +128,13 @@ export async function cards(site, listings, reader) {
     reader &&
     (await Save.find({ user: reader._id, listing: { $in: listings.map((item) => item._id) } }));
   const saved = new Set(saves?.map((save) => String(save.listing)));
+  const leavers = await User.find({
+    _id: { $in: listings.map((item) => item.seller) },
+    leavingOn: { $gte: dayInIndia() },
+  });
+  const leavingOn = new Map(leavers.map((user) => [String(user._id), user.leavingOn]));
   return listings.map((listing) => ({
-    ...cardView(site, listing),
+    ...cardView(site, listing, leavingOn.get(String(listing.seller))),
     saved: saved.has(String(listing._id)),
   }));
 }
