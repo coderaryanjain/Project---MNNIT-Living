@@ -8,6 +8,7 @@ import { spotName } from '../../shared/spots.js';
 import { notFound, Problem } from './lib/errors.js';
 import { escapeHtml } from './lib/html.js';
 import { browse, picks } from './lib/market.js';
+import { board } from './lib/wanted.js';
 import { showListing } from './routes/listings.js';
 import { showMe } from './routes/me.js';
 import { showPerson } from './routes/people.js';
@@ -44,6 +45,7 @@ async function describe(site, req) {
   const [, area, id, more] = req.path.split('/');
   try {
     if (!area) return await home(site, req);
+    if (req.path === '/wanted') return await wanted(req);
     if (area === 'item' && id && !more) return await listing(site, id, req.user);
     if (area === 'people' && id && !more) return await person(site, id, req.user);
   } catch (error) {
@@ -57,6 +59,8 @@ async function describe(site, req) {
 
 const open = new Set(['/about', '/feedback', '/join']);
 const titles = [
+  [/^\/wanted\/new$/, 'Post what you need'],
+  [/^\/wanted\/[^/]+\/edit$/, 'Edit your post'],
   [/^\/sell$/, 'Sell something'],
   [/^\/item\/[^/]+\/edit$/, 'Edit your listing'],
   [/^\/inbox(\/[^/]+)?$/, 'Inbox'],
@@ -83,6 +87,12 @@ async function home(site, req) {
     first: { market: { search, page }, picks: headline },
   };
 }
+
+const wanted = async (req) => ({
+  title: `Wanted | ${NAME}`,
+  description: 'What people at MNNIT are looking for. If you have one, they will come and get it.',
+  first: { wanted: await board(req.user) },
+});
 
 async function listing(site, id, reader) {
   if (!isObjectIdOrHexString(id)) throw notFound('listing');

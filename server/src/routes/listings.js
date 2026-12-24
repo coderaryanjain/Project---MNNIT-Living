@@ -14,6 +14,7 @@ import { takePhotos } from '../lib/photos.js';
 import { fileReport } from '../lib/reports.js';
 import { signedIn } from '../lib/sessions.js';
 import { listingView, messageView } from '../lib/views.js';
+import { tellSeekers, tryAnswer } from '../lib/wanted.js';
 import { Conversation } from '../models/Conversation.js';
 import { Listing } from '../models/Listing.js';
 import { Save } from '../models/Save.js';
@@ -42,6 +43,12 @@ const atLeastOne = z.number().min(1, 'Add at least one photo.');
 const newListing = z.object({
   ...form,
   postKey: z.string().max(80).optional(),
+  // The wanted post this was made for, when it came from "I have one".
+  answering: z
+    .string()
+    .regex(/^[0-9a-f]{24}$/)
+    .optional()
+    .catch(undefined),
   photos: atLeastOne,
 });
 const editedListing = z.object({ ...form, photos: atLeastOne });
@@ -83,8 +90,7 @@ export function listingRoutes(site) {
     }
     return listing;
   };
-  const show = async (req, res, id, status = 200) =>
-    res.status(status).json(await showListing(site, id, req.user));
+  const show = async (req, res, id) => res.json(await showListing(site, id, req.user));
 
   router.get('/', async (req, res) => res.json(await browse(site, req.query, req.user)));
   router.get('/picks', async (req, res) => res.json(await picks(site, req.user)));
@@ -96,22 +102,27 @@ export function listingRoutes(site) {
   router.use(signedIn);
 
   router.post('/', limits.posts, takePhotos, async (req, res) => {
-    const details = read(newListing, { ...req.body, photos: req.files.length });
+    const { answering, ...details } = read(newListing, { ...req.body, photos: req.files.length });
     const { postKey } = details;
     const seller = req.user._id;
+    const reply = async (listing) => {
+      const conversation = answering && (await tryAnswer(site, answering, req.user, listing));
+      res.status(201).json({ ...(await showListing(site, listing._id, req.user)), conversation });
+    };
     const already = postKey && (await Listing.findOne({ seller, postKey }));
-    if (already) return show(req, res, already._id, 201);
+    if (already) return reply(already);
 
     details.photos = await photos.add(req.files);
+    let listing;
     try {
-      const listing = await Listing.create({ ...details, seller });
-      return await show(req, res, listing._id, 201);
+      listing = await Listing.create({ ...details, seller });
     } catch (error) {
       await photos.drop(details.photos);
       if (error.code !== 11000) throw error;
-      const first = await Listing.findOne({ seller, postKey });
-      return show(req, res, first._id, 201);
+      return reply(await Listing.findOne({ seller, postKey }));
     }
+    await reply(listing);
+    return tellSeekers(site, listing, req.user, answering).catch(console.error);
   });
 
   router.patch('/:id', limits.posts, takePhotos, async (req, res) => {

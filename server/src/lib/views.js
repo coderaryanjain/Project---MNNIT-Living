@@ -72,7 +72,25 @@ const dealFor = (chat, listing) =>
     ? { price: listing.deal.price }
     : null;
 
-export const reportView = (report, listing) => ({
+export const wantedView = (post, reader) => {
+  const mine = Boolean(reader && post.person._id.equals(reader._id));
+  return {
+    id: String(post._id),
+    title: post.title,
+    max: post.max,
+    note: post.note,
+    category: post.category,
+    spot: post.spot,
+    at: post.createdAt,
+    person: personView(post.person),
+    sample: post.sample,
+    mine,
+    ...(mine && { hidden: post.hidden }),
+  };
+};
+
+// `target` is the listing or wanted post it's about, if that still exists.
+export const reportView = (report, target) => ({
   id: String(report._id),
   kind: report.kind,
   title: report.title,
@@ -82,8 +100,8 @@ export const reportView = (report, listing) => ({
   reporter: personView(report.reporter),
   about: { ...personView(report.about), suspended: report.about?.suspended },
   targetId: String(report.target),
-  gone: report.kind === 'listing' && !listing,
-  hidden: Boolean(listing?.hidden),
+  gone: report.kind !== 'person' && !target,
+  hidden: Boolean(target?.hidden),
 });
 
 export const listingView = (site, listing, { reader, saved = false, chat } = {}) => {

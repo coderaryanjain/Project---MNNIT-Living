@@ -6,6 +6,7 @@ import { Message } from '../models/Message.js';
 import { Report } from '../models/Report.js';
 import { Save } from '../models/Save.js';
 import { User } from '../models/User.js';
+import { Wanted } from '../models/Wanted.js';
 import { other, roleOf, tellChats } from './chats.js';
 import { closeSessions } from './sessions.js';
 
@@ -27,6 +28,7 @@ export async function removePerson(site, person) {
   await Promise.all([
     Save.deleteMany({ user: id }),
     Code.deleteMany({ email: { $in: [person.email, person.collegeEmail].filter(Boolean) } }),
+    Wanted.deleteMany({ person: id }),
     Report.deleteMany({ about: id }),
     Report.updateMany({ reporter: id }, { reporter: null }),
     Feedback.updateMany({ user: id }, { $unset: { user: 1, email: 1 } }),

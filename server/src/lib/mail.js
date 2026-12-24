@@ -1,21 +1,23 @@
+import { price } from '../../../shared/format.js';
+import { spotName } from '../../../shared/spots.js';
 import { escapeHtml } from './html.js';
 
 // Every email the site can send. `send` takes { to, subject, text, html }.
 export function createMail(config, send = pickSender(config)) {
-  const post = (to, subject, lines, link) =>
+  const write = (to, subject, lines, link) =>
     send({ to, subject, text: asText(lines, link), html: asHtml(lines, link) });
   const page = (path, label) => ({ url: config.url + path, label });
 
   return {
     code: (to, code, purpose) =>
-      post(to, `${code} is your MNNIT Living code`, [
+      write(to, `${code} is your MNNIT Living code`, [
         reasons[purpose],
         { code },
         "It works for 10 minutes. If you didn't ask for it, you can ignore this email.",
       ]),
 
     alreadyJoined: (to, signInWith) =>
-      post(
+      write(
         to,
         'You already have an MNNIT Living account',
         [
@@ -26,7 +28,7 @@ export function createMail(config, send = pickSender(config)) {
       ),
 
     newMessage: (to, { from, title, text, says, chat }) =>
-      post(
+      write(
         to,
         `${from} wrote to you about “${title}”`,
         [
@@ -41,19 +43,34 @@ export function createMail(config, send = pickSender(config)) {
         page(`/inbox/${chat}`, 'Reply'),
       ),
 
+    wantedMatch: (to, { post, listing }) =>
+      write(
+        to,
+        `Someone is selling what you're looking for`,
+        [
+          `You're looking for “${post.title}”, and this just went up: ${listing.title}, ${price(listing.price)}, at ${spotName(listing.spot)}.`,
+          'You get one of these a day at most. You can turn them off in Settings.',
+        ],
+        page(`/item/${listing._id}`, 'Have a look'),
+      ),
+
     report: (to, { kind, title, reason, details }) =>
-      post(
+      write(
         to,
         `Reported: ${title}`,
-        [`Someone reported a ${kind}: ${title}.`, `Reason: ${reason}.`, details].filter(Boolean),
+        [
+          `Someone reported a ${kind === 'wanted' ? 'wanted post' : kind}: ${title}.`,
+          `Reason: ${reason}.`,
+          details,
+        ].filter(Boolean),
         page('/admin', 'Open reports'),
       ),
 
     feedback: (to, { message, from }) =>
-      post(to, 'Feedback on MNNIT Living', [message, from ? `From ${from}` : 'No address left.']),
+      write(to, 'Feedback on MNNIT Living', [message, from ? `From ${from}` : 'No address left.']),
 
     emailChanged: (to, email) =>
-      post(to, 'Your sign-in address was changed', [
+      write(to, 'Your sign-in address was changed', [
         `Your MNNIT Living account now signs in with ${email}.`,
         "If this wasn't you, write to us from the feedback page straight away.",
       ]),

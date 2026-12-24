@@ -12,6 +12,7 @@ import { email, line, name, password, read, spot } from '../lib/inputs.js';
 import { cards, visible } from '../lib/market.js';
 import { closeSessions, signedIn } from '../lib/sessions.js';
 import { meView, personView } from '../lib/views.js';
+import { ownPosts } from '../lib/wanted.js';
 import { Listing } from '../models/Listing.js';
 import { Save } from '../models/Save.js';
 import { User } from '../models/User.js';
@@ -102,6 +103,10 @@ export function meRoutes(site) {
       .populate({ path: 'listing', match: visible });
     const listings = saves.map((save) => save.listing).filter(Boolean);
     res.json({ items: await cards(site, listings, req.user) });
+  });
+
+  router.get('/wanted', async (req, res) => {
+    res.json({ items: await ownPosts(site, req.user) });
   });
 
   router.get('/blocked', async (req, res) => {

@@ -64,14 +64,15 @@ export const messageForm = z.object({
   clientId: z.string().min(1).max(80),
 });
 
-const wholeRupees = 'Offer a whole number of rupees.';
+export const wholeRupees = (message) =>
+  z
+    .number(message)
+    .int(message)
+    .min(1, message)
+    .max(LIMITS.price, "That's more than anything here can cost.");
 
 export const offerForm = z.object({
-  amount: z
-    .number(wholeRupees)
-    .int(wholeRupees)
-    .min(1, wholeRupees)
-    .max(LIMITS.price, "That's more than anything here can cost."),
+  amount: wholeRupees('Offer a whole number of rupees.'),
   clientId: z.string().min(1).max(80),
 });
 

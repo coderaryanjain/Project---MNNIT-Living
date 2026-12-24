@@ -17,6 +17,7 @@ import { feedbackRoutes } from './routes/feedback.js';
 import { listingRoutes } from './routes/listings.js';
 import { meRoutes } from './routes/me.js';
 import { peopleRoutes } from './routes/people.js';
+import { wantedRoutes } from './routes/wanted.js';
 
 export function createSite(config, { mail = createMail(config) } = {}) {
   const app = express();
@@ -46,6 +47,7 @@ export function createSite(config, { mail = createMail(config) } = {}) {
   api.use('/listings', listingRoutes(site));
   api.use('/people', peopleRoutes(site));
   api.use('/conversations', conversationRoutes(site));
+  api.use('/wanted', wantedRoutes(site));
   api.use('/feedback', feedbackRoutes(site));
   api.use('/admin', adminRoutes(site));
   api.use(() => {

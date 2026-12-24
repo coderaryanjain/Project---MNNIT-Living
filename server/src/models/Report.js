@@ -4,7 +4,7 @@ const { ObjectId } = Schema.Types;
 
 const schema = new Schema(
   {
-    kind: { type: String, enum: ['listing', 'person'], required: true },
+    kind: { type: String, enum: ['listing', 'person', 'wanted'], required: true },
     target: { type: ObjectId, required: true, index: true },
     // Whoever is responsible for the thing that was reported.
     about: { type: ObjectId, ref: 'User', required: true, index: true },
