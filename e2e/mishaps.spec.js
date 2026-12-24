@@ -275,6 +275,32 @@ test('someone who leaves while it is being sent is not pulled back', async ({ si
   await expect(page).toHaveURL('/inbox');
 });
 
+test('someone who left hears that it didn’t arrive, and has time to read it', async ({
+  site,
+  visit,
+}) => {
+  const page = await visit('/sell', await site.person(), { before: (tab) => tab.clock.install() });
+  await fillIn(page, 'Left behind');
+  let fail;
+  const held = new Promise((resolve) => (fail = resolve));
+  await page.route('**/api/listings', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    await held;
+    return route.abort('connectionfailed');
+  });
+  await putItUp(page).click();
+  await page.locator('.top-nav').getByRole('link', { name: 'Inbox' }).click();
+  await expect(page).toHaveURL('/inbox');
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  fail();
+  const line = page.getByText('“Left behind” didn’t go through. Can’t reach the site.');
+  await expect(line).toBeVisible();
+  await page.clock.runFor(7000);
+  await expect(line).toBeVisible();
+  await page.clock.runFor(5000);
+  await expect(line).toBeHidden();
+});
+
 test('a correction made after a lost answer still counts', async ({ site, visit }) => {
   const seller = await site.person();
   const page = await visit('/sell', seller);
