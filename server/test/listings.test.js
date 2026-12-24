@@ -2,7 +2,7 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import sharp from 'sharp';
-import { listingForm, photo, startSite } from './helpers.js';
+import { listingForm, photo, startSite, until } from './helpers.js';
 import { Listing } from '../src/models/Listing.js';
 import { User } from '../src/models/User.js';
 
@@ -155,6 +155,24 @@ test('things that are not photos are refused', async () => {
     assert.equal(answer.status, 400);
     assert.match(answer.body.fields.photos, /JPG/);
   }
+});
+
+test('a small file that opens into something enormous is refused, a big phone photo is not', async () => {
+  const flat = { width: 5200, height: 5200, channels: 4, background: '#33669980' };
+  const answer = await seller.post(
+    '/api/listings',
+    listingForm({}, [await sharp({ create: flat }).png().toBuffer()]),
+  );
+  assert.equal(answer.status, 400);
+  assert.match(answer.body.fields.photos, /too big to open/);
+  await post({}, [await photo(6000, 4000)]);
+});
+
+test('uploads are cleared away once they have been dealt with', async () => {
+  await post({}, [await photo(), await photo()]);
+  await seller.post('/api/listings', listingForm({ title: '' }, [await photo()]));
+  await seller.post('/api/listings', listingForm({}, [Buffer.from('not a photo')]));
+  await until(async () => !(await readdir(site.uploadDir)).length, 'the uploads to go');
 });
 
 test('a sixth photo and a huge file are refused with a reason', async () => {

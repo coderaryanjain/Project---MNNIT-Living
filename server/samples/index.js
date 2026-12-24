@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { removePerson } from '../src/lib/cleanup.js';
 import { Conversation } from '../src/models/Conversation.js';
 import { Listing } from '../src/models/Listing.js';
@@ -11,8 +11,8 @@ import { listings, people, wanted } from './content.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const ago = (days) => new Date(Date.now() - days * DAY);
-const readPhoto = async (name) => ({
-  buffer: await readFile(new URL(`photos/${name}.jpg`, import.meta.url)),
+const findPhoto = (name) => ({
+  path: fileURLToPath(new URL(`photos/${name}.jpg`, import.meta.url)),
 });
 
 // Only adds what isn't there yet, so running it again after a lost connection finishes the job.
@@ -31,7 +31,7 @@ export async function addSamples(photos) {
   for (const { seller, days, photos: names, ...details } of listings) {
     const mark = { seller: ids[seller], postKey: `sample: ${details.title}` };
     if (await Listing.exists(mark)) continue;
-    const stored = await photos.add(await Promise.all(names.map(readPhoto)));
+    const stored = await photos.add(names.map(findPhoto));
     await Listing.create({
       ...details,
       ...mark,

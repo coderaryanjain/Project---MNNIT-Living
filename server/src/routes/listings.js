@@ -11,7 +11,7 @@ import { checkId } from '../lib/ids.js';
 import { line, messageForm, offerForm, read, spot, text } from '../lib/inputs.js';
 import { browse, moreLike, picks } from '../lib/market.js';
 import { makeOffer, refuseOffers } from '../lib/offers.js';
-import { takePhotos } from '../lib/photos.js';
+import { photoTaker } from '../lib/photos.js';
 import { fileReport } from '../lib/reports.js';
 import { buyersOf, changeStatus } from '../lib/sales.js';
 import { signedIn } from '../lib/sessions.js';
@@ -87,6 +87,7 @@ export async function showListing(site, id, reader) {
 
 export function listingRoutes(site) {
   const { photos, limits } = site;
+  const takePhotos = photoTaker(site.config.uploadDir);
   const router = Router();
   router.param('id', checkId('listing'));
 

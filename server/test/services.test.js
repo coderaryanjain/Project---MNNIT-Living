@@ -1,6 +1,9 @@
 import { after, before, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { missing, readConfig } from '../src/config.js';
 import { createMail } from '../src/lib/mail.js';
 
@@ -12,33 +15,51 @@ const { photo } = await import('./helpers.js');
 
 const asked = [];
 let cloud;
+let folder;
+let kettle;
+// Which photo size the stand-in refuses. While it does, it takes its time over the others.
+let refused = '';
 before(async () => {
+  folder = await mkdtemp(join(tmpdir(), 'mnnit-living-'));
+  kettle = { path: join(folder, 'kettle') };
+  await writeFile(kettle.path, await photo(1200, 1600));
   cloud = createServer(async (req, res) => {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
     const body = Buffer.concat(chunks).toString('latin1');
     const field = (name) => body.match(new RegExp(`name="${name}"\\r\\n\\r\\n([^\\r]*)`))?.[1];
+    const id = field('public_id');
+    const upload = req.url.endsWith('/upload');
+    const full = body.includes('refuse-me') || Boolean(upload && refused && id.endsWith(refused));
+    if (upload && refused && !full) await new Promise((resolve) => setTimeout(resolve, 80));
     asked.push({
       path: req.url,
-      id: field('public_id'),
+      id,
       key: field('api_key'),
+      invalidate: field('invalidate'),
       bytes: body.length,
     });
-    const full = body.includes('refuse-me');
     res.writeHead(full ? 400 : 200, { 'content-type': 'application/json' });
     res.end(JSON.stringify(full ? { error: { message: 'Quota' } } : { result: 'ok' }));
   });
   await new Promise((resolve) => cloud.listen(0, '127.0.0.1', resolve));
 });
-after(() => cloud.close());
+after(async () => {
+  cloud.close();
+  await rm(folder, { recursive: true });
+});
 
-test('photos go to Cloudinary in three sizes and are removed again', async () => {
+const onCloudinary = () => {
   const prefix = `http://127.0.0.1:${cloud.address().port}`;
-  const photos = createPhotos({
+  return createPhotos({
     ...readConfig({}),
     cloudinary: `cloudinary://12345:s-ecret_@MyCloud?upload_prefix=${encodeURIComponent(prefix)}`,
   });
-  const [added] = await photos.add([{ buffer: await photo(1200, 1600) }]);
+};
+
+test('photos go to Cloudinary in three sizes and are removed again', async () => {
+  const photos = onCloudinary();
+  const [added] = await photos.add([kettle]);
   const ids = ['s', 'm', 'l'].map((size) => `mnnit-living/${added.key}-${size}`);
   assert.deepEqual(asked.map(({ id }) => id).sort(), [...ids].sort());
   for (const { path, key, bytes } of asked) {
@@ -57,6 +78,17 @@ test('photos go to Cloudinary in three sizes and are removed again', async () =>
     Array(3).fill('/v1_1/MyCloud/image/destroy'),
   );
   assert.deepEqual(asked.map(({ id }) => id).sort(), [...ids].sort());
+  for (const { invalidate } of asked) assert.equal(invalidate, 'true');
+});
+
+test('when Cloudinary fails halfway, nothing it already took stays there', async () => {
+  asked.length = 0;
+  refused = '-m';
+  await assert.rejects(onCloudinary().add([kettle]), /Quota/);
+  refused = '';
+  const steps = asked.map(({ path, id }) => `${path.split('/').pop()} ${id.slice(-1)}`);
+  assert.deepEqual(steps.slice(0, 3).sort(), ['upload l', 'upload m', 'upload s']);
+  assert.deepEqual(steps.slice(3).sort(), ['destroy l', 'destroy m', 'destroy s']);
 });
 
 test('email goes to Brevo with the sender from the settings, and a refusal is noticed', async () => {

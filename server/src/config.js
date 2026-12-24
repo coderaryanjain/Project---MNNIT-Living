@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -35,6 +36,7 @@ export function readConfig(env = process.env) {
     studentsOnly: env.STUDENTS_ONLY === 'true',
     hashRounds: 10,
     photoDir: join(root, '.data/photos'),
+    uploadDir: join(tmpdir(), 'mnnit-living-uploads'),
     clientDir: join(root, 'client/dist'),
   };
 }

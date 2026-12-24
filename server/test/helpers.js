@@ -33,8 +33,17 @@ export async function startSite(overrides = {}) {
   const folder = await mkdtemp(join(tmpdir(), 'mnnit-living-'));
   const photoDir = join(folder, 'photos');
   const clientDir = join(folder, 'client');
+  const uploadDir = join(folder, 'uploads');
   await buildTinyClient(clientDir);
-  const config = { ...readConfig({}), port: 0, hashRounds: 4, photoDir, clientDir, ...overrides };
+  const config = {
+    ...readConfig({}),
+    port: 0,
+    hashRounds: 4,
+    photoDir,
+    clientDir,
+    uploadDir,
+    ...overrides,
+  };
   const outbox = [];
   const site = createSite(config, {
     mail: createMail(config, async (message) => void outbox.push(message)),
@@ -48,6 +57,7 @@ export async function startSite(overrides = {}) {
     url,
     outbox,
     photoDir,
+    uploadDir,
     visitor: () => visitor(url),
     mailTo: (address) => outbox.filter((message) => message.to === address),
     codeFor: (address) =>

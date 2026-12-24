@@ -9,8 +9,9 @@ import { LARGE, MEDIUM, SMALL } from '../../../shared/photo.js';
 import { Problem } from './errors.js';
 
 const MB = 1024 * 1024;
+// How much memory one photo may need once it's open. A tiny file can hold a gigantic picture.
+const ROOM = 80 * MB;
 const readable = new Set(['jpeg', 'png', 'webp', 'heif']);
-const input = { limitInputPixels: 64_000_000, failOn: 'error' };
 
 // The free server has little memory, so photos are worked on one at a time.
 sharp.cache(false);
@@ -20,19 +21,28 @@ const inTurn = (job) => (queue = queue.then(job, job));
 
 const refuse = (message) => new Problem(400, 'Check the photos.', { photos: message });
 
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { files: LIMITS.photos, fileSize: 12 * MB, fields: 20 },
-}).array('photos');
+// Uploads wait their turn on disk. A few big ones at once would fill the memory.
+export function photoTaker(folder) {
+  const upload = multer({
+    dest: folder,
+    limits: { files: LIMITS.photos, fileSize: 12 * MB, fields: 20 },
+  }).array('photos');
 
-export function takePhotos(req, res, next) {
-  upload(req, res, (error) => {
-    if (!error) return next();
-    if (error.code === 'LIMIT_FILE_SIZE') return next(refuse('Each photo has to be under 12 MB.'));
-    if (error.code === 'LIMIT_FILE_COUNT') return next(refuse('Five photos is the most.'));
-    return next(new Problem(400, 'That form didn’t arrive properly. Try sending it again.'));
-  });
+  return (req, res, next) => {
+    res.once('close', () => clear(req.files));
+    upload(req, res, (error) => {
+      if (!error) return next();
+      if (error.code === 'LIMIT_FILE_SIZE') {
+        return next(refuse('Each photo has to be under 12 MB.'));
+      }
+      if (error.code === 'LIMIT_FILE_COUNT') return next(refuse('Five photos is the most.'));
+      return next(new Problem(400, 'That form didn’t arrive properly. Try sending it again.'));
+    });
+  };
 }
+
+const clear = (files = []) =>
+  Promise.all(files.map(({ path }) => rm(path, { force: true }))).catch(console.error);
 
 export function createPhotos(config) {
   const store = config.cloudinary ? onCloudinary(config.cloudinary) : onDisk(config.photoDir);
@@ -49,12 +59,18 @@ export function createPhotos(config) {
     async add(files) {
       const added = [];
       try {
-        for (const { buffer } of files) {
-          const { sizes, ...about } = await inTurn(() => prepare(buffer));
+        for (const { path } of files) {
+          const { sizes, ...about } = await inTurn(() => prepare(path));
           const photo = { key: randomBytes(9).toString('hex'), ...about };
           added.push(photo);
-          const names = fileNames(photo.key);
-          await Promise.all(Object.keys(names).map((size) => store.save(names[size], sizes[size])));
+          // Even when one fails the others are waited for, or they would arrive after the clean-up.
+          const saved = await Promise.allSettled(
+            Object.entries(fileNames(photo.key)).map(([size, name]) =>
+              store.save(name, sizes[size]),
+            ),
+          );
+          const failed = saved.find(({ reason }) => reason);
+          if (failed) throw failed.reason;
         }
       } catch (error) {
         await drop(added);
@@ -87,11 +103,14 @@ const fileNames = (key) => ({
 
 // The type comes from the bytes, never from the file name. Everything is drawn again,
 // which turns it upright and leaves out where and when it was taken.
-async function prepare(buffer) {
+async function prepare(path) {
   try {
-    const { format } = await sharp(buffer, input).metadata();
+    const { format, width: across, height: down, channels: layers, depth } = await peek(path);
     if (!readable.has(format)) throw new Error(format);
-    const { data, info } = await sharp(buffer, input)
+    if (across * down * layers * (depth === 'uchar' ? 1 : 2) > ROOM) {
+      throw refuse('One of those is too big to open. Try a smaller copy of it.');
+    }
+    const { data, info } = await sharp(path, { failOn: 'error' })
       .rotate()
       .flatten({ background: '#ffffff' })
       .resize({ width: LARGE, height: LARGE, fit: 'inside', withoutEnlargement: true })
@@ -114,10 +133,14 @@ async function prepare(buffer) {
         large: await drawn().webp({ quality: 78 }).toBuffer(),
       },
     };
-  } catch {
+  } catch (error) {
+    if (error instanceof Problem) throw error;
     throw refuse('One of those isn’t a photo we can read. Use JPG, PNG or WebP.');
   }
 }
+
+// Only reads the first few bytes, so the size doesn't matter yet.
+const peek = (path) => sharp(path, { limitInputPixels: false }).metadata();
 
 // Grass, rust and brickwork make heavy files, so a busy photo gives up some quality
 // to load as fast as the rest.
@@ -163,6 +186,7 @@ function onCloudinary(address) {
           )
           .end(bytes);
       }),
-    remove: (name) => cloudinary.uploader.destroy(idOf(name)),
+    // Copies on Cloudinary's delivery network go too.
+    remove: (name) => cloudinary.uploader.destroy(idOf(name), { invalidate: true }),
   };
 }
