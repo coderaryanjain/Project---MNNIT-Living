@@ -1,7 +1,9 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { startSite } from './helpers.js';
+import { startSite, until } from './helpers.js';
+import { alertsPerDay } from '../src/lib/budget.js';
 import { Code } from '../src/models/Code.js';
+import { Day } from '../src/models/Day.js';
 
 // Set up as it runs online, where everyone's address comes in a header from Cloudflare.
 let site;
@@ -92,6 +94,7 @@ test('everything else that writes has a limit of its own, for each person', asyn
   const item = `/api/listings/${listing.id}`;
   for (const [count, method, path] of [
     [100, 'patch', item],
+    [100, 'post', `${item}/status`],
     [60, 'post', `${item}/messages`],
     [30, 'post', `${item}/report`],
     [30, 'post', '/api/feedback'],
@@ -106,4 +109,22 @@ test('everything else that writes has a limit of its own, for each person', asyn
     assert.equal((await busy[method](path, {})).status, 429, path);
     assert.notEqual((await calm[method](path, {})).status, 429, path);
   }
+});
+
+test('alerts stop for the day before they use up the emails that codes need', async () => {
+  const [seller, buyer] = [await site.person(), await site.person()];
+  const ask = async () => {
+    const { id } = await site.listing(seller);
+    await buyer.post(`/api/listings/${id}/messages`, { text: 'Hi', clientId: id });
+  };
+  await ask();
+  await until(() => site.mailTo(seller.email).length === 1, 'the alert');
+  await Day.updateMany({}, { alerts: alertsPerDay });
+  await ask();
+  await member('late.joiner@example.com', '10.4.0.1');
+  assert.equal(site.mailTo(seller.email).length, 1);
+
+  await Day.updateMany({}, { day: '2026-01-01' });
+  await ask();
+  await until(() => site.mailTo(seller.email).length === 2, 'the next day’s alert');
 });

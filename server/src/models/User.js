@@ -15,7 +15,7 @@ const schema = new Schema(
     emailAlerts: { type: Boolean, default: true },
     // The last email about something they want. There's one a day at most.
     wantedMailAt: { type: Date, default: null },
-    blocked: [{ type: Schema.Types.ObjectId, ref: 'User' }],
+    blocked: { type: [{ type: Schema.Types.ObjectId, ref: 'User' }], index: true },
     suspended: { type: Boolean, default: false },
     sample: { type: Boolean, default: false },
   },

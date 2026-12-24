@@ -18,7 +18,7 @@ export function Reviews({ reviews, me }) {
       <ul className="reviews">
         {reviews.items.map(({ id, text, from, at }) => (
           <li key={id}>
-            <p className="review-text">{text}</p>
+            <p className="review-text">{text || 'It didn’t go well.'}</p>
             <p className="review-from muted">
               {from.gone ? from.name : <Link to={`/people/${from.id}`}>{from.name}</Link>},{' '}
               {ago(at)}

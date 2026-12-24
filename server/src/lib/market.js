@@ -5,6 +5,7 @@ import { SPOTS } from '../../../shared/spots.js';
 import { Listing } from '../models/Listing.js';
 import { Save } from '../models/Save.js';
 import { User } from '../models/User.js';
+import { after, cut } from './pages.js';
 import { matching } from './search.js';
 import { cardView } from './views.js';
 
@@ -35,7 +36,7 @@ const filters = z.object({
   min: amount,
   max: amount,
   sort: z.enum(['new', 'low', 'high']).catch('new'),
-  page: z.coerce.number().int().min(1).max(500).catch(1),
+  after: z.string().optional().catch(undefined),
 });
 
 const orders = {
@@ -52,7 +53,7 @@ export const onSale = () => ({
 });
 
 export async function browse(site, query, reader) {
-  const { q, category, condition, at, min, max, sort, page } = filters.parse(query);
+  const { q, category, condition, at, min, max, sort, after: place } = filters.parse(query);
   const words = matching(q.slice(0, 80));
   const wanted = {
     ...onSale(),
@@ -66,10 +67,9 @@ export async function browse(site, query, reader) {
   const inTab = !category ? {} : category === 'free' ? { price: 0 } : { category };
 
   const [found, groups] = await Promise.all([
-    Listing.find({ $and: [wanted, inTab] })
+    Listing.find({ $and: [wanted, inTab, after(place, sort)] })
       .sort(orders[sort])
-      .skip((page - 1) * PAGE)
-      .limit(PAGE),
+      .limit(PAGE + 1),
     Listing.aggregate([
       { $match: wanted },
       {
@@ -88,12 +88,12 @@ export async function browse(site, query, reader) {
     counts.free += group.free;
     counts[group._id] = group.count;
   }
-  const total = counts[category ?? 'all'] ?? 0;
+  const { page, next } = cut(found, PAGE);
   return {
-    items: await cards(site, found, reader),
-    total,
+    items: await cards(site, page, reader),
+    total: counts[category ?? 'all'] ?? 0,
     counts,
-    next: page * PAGE < total ? page + 1 : null,
+    next,
   };
 }
 

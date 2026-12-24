@@ -5,8 +5,8 @@ import { api } from './api.js';
 export const useBoard = () =>
   useInfiniteQuery({
     queryKey: ['wanted', 'board'],
-    queryFn: ({ pageParam }) => api(`/wanted?page=${pageParam}`),
-    initialPageParam: 1,
+    queryFn: ({ pageParam }) => api(`/wanted?after=${pageParam}`),
+    initialPageParam: '',
     getNextPageParam: (last) => last.next ?? undefined,
   });
 

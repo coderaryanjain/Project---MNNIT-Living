@@ -4,7 +4,7 @@ import { CATEGORIES, CONDITIONS } from '../../../shared/categories.js';
 import { LIMITS } from '../../../shared/limits.js';
 import { isAdmin } from '../lib/admins.js';
 import { chatAbout, refuseIfClosed, sendMessage, tellChats } from '../lib/chats.js';
-import { removeListing } from '../lib/cleanup.js';
+import { refuseIfGone, removeListing } from '../lib/cleanup.js';
 import { freshUntil } from '../lib/dates.js';
 import { notFound, Problem } from '../lib/errors.js';
 import { checkId } from '../lib/ids.js';
@@ -69,7 +69,7 @@ const sellerFields = 'name collegeEmail course year leavingOn createdAt sample s
 
 export async function findListing(site, id, reader) {
   const listing = await Listing.findById(id).populate('seller', sellerFields);
-  if (!listing) throw notFound('listing');
+  if (!listing?.seller) throw notFound('listing');
   const theirs = reader && (listing.seller._id.equals(reader._id) || isAdmin(site.config, reader));
   if ((listing.hidden || listing.paused) && !theirs) throw notFound('listing');
   return listing;
@@ -129,6 +129,7 @@ export function listingRoutes(site) {
       if (error.code !== 11000) throw error;
       return reply(await Listing.findOne({ seller, postKey }));
     }
+    await refuseIfGone(req.user, () => removeListing(site, listing));
     await reply(listing);
     return tellSeekers(site, listing, req.user, answering).catch(console.error);
   });
@@ -161,14 +162,14 @@ export function listingRoutes(site) {
     res.json({ people: await buyersOf(await own(req)) });
   });
 
-  router.post('/:id/status', async (req, res) => {
+  router.post('/:id/status', limits.changes, async (req, res) => {
     const listing = await own(req);
     const { status, buyer } = read(newStatus, req.body);
     await changeStatus(site, listing, req.user, status, buyer);
     return show(req, res, listing._id);
   });
 
-  router.post('/:id/fresh', async (req, res) => {
+  router.post('/:id/fresh', limits.changes, async (req, res) => {
     const listing = await own(req);
     listing.freshUntil = freshUntil(listing);
     await listing.save();

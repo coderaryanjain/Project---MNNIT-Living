@@ -11,6 +11,7 @@ import { Report } from '../src/models/Report.js';
 import { Save } from '../src/models/Save.js';
 import { Session } from '../src/models/Session.js';
 import { User } from '../src/models/User.js';
+import { Wanted } from '../src/models/Wanted.js';
 
 const inboxOfTheOwner = 'owner-inbox@example.org';
 let site;
@@ -78,6 +79,30 @@ test('an admin can hide a listing, show it again and close the report', async ()
   assert.equal((await openReports()).filter((item) => item.id === entry.id).length, 0);
 });
 
+test('what was hidden or suspended can still be undone once the report is closed', async () => {
+  const post = await Wanted.create({ person: buyer.id, title: 'A rude thing' });
+  await report(buyer, `/api/listings/${listing.id}`);
+  const paths = {
+    listing: `/api/admin/listings/${listing.id}/hidden`,
+    wanted: `/api/admin/wanted/${post.id}/hidden`,
+    person: `/api/admin/people/${seller.id}/suspended`,
+  };
+  for (const path of Object.values(paths)) await admin.put(path);
+  for (const { id } of await openReports()) await admin.post(`/api/admin/reports/${id}/close`);
+
+  const off = async () => (await admin.get('/api/admin/reports')).body.off;
+  assert.deepEqual(
+    (await off()).map(({ kind, id, title }) => [kind, id, title]),
+    [
+      ['listing', listing.id, 'Hero Sprint cycle'],
+      ['wanted', post.id, 'A rude thing'],
+      ['person', seller.id, 'Rohan'],
+    ],
+  );
+  for (const path of Object.values(paths)) await admin.del(path);
+  assert.deepEqual(await off(), []);
+});
+
 test('suspending takes effect at once and can be lifted', async () => {
   await User.updateOne({ _id: seller.id }, { passwordHash: await bcrypt.hash('open sesame', 4) });
   const tab = await site.tab(seller);
@@ -125,6 +150,49 @@ test('feedback is stored and emailed, and the address it goes to is never shown'
   await until(() =>
     site.mailTo(inboxOfTheOwner).some((email) => email.text.includes('Add a map.')),
   );
+});
+
+test('nothing being sent while its account closes or is suspended is left behind', async () => {
+  const passwordHash = await bcrypt.hash('open sesame', 4);
+  const picture = await photo(1600, 2000);
+  for (const [how, stop] of [
+    ['deleted', (who) => who.del('/api/me', { password: 'open sesame' })],
+    ['suspended', (who) => admin.put(`/api/admin/people/${who.id}/suspended`)],
+  ]) {
+    for (let i = 0; i < 6; i += 1) {
+      const who = await site.person({ passwordHash });
+      await Promise.all([
+        who.post('/api/listings', listingForm({ title: 'Late' }, [picture, picture])),
+        who.post('/api/wanted', { title: 'Late' }),
+        new Promise((resolve) => setTimeout(resolve, i * 15)).then(() => stop(who)),
+      ]);
+      const theirs = { hidden: false, paused: false };
+      assert.equal(await Listing.countDocuments({ seller: who.id, ...theirs }), 0, how);
+      assert.equal(await Wanted.countDocuments({ person: who.id, ...theirs }), 0, how);
+    }
+  }
+});
+
+test('something whose owner is gone is simply not there', async () => {
+  const nobody = { id: '6b2c4a883b50eedbc8edbbf1' };
+  const orphan = await site.listing(nobody);
+  const post = await Wanted.create({ person: nobody.id, title: 'Nobody needs this' });
+  for (const [who, status] of [
+    [admin, 404],
+    [buyer, 404],
+    [site.visitor(), 404],
+  ]) {
+    assert.equal((await who.get(`/api/listings/${orphan.id}`)).status, status);
+    assert.equal((await who.get(`/api/wanted/${post.id}`)).status, status);
+    const board = await who.get('/api/wanted');
+    assert.equal(board.status, 200);
+    assert.equal(
+      board.body.items.some(({ id }) => id === post.id),
+      false,
+    );
+  }
+  await orphan.deleteOne();
+  await post.deleteOne();
 });
 
 test('deleting an account removes everything of theirs and leaves the chats readable', async () => {

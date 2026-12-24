@@ -177,6 +177,7 @@ test('a profile counts people and shows their lines, and says nothing before the
   assert.deepEqual(
     reviews.items.map((item) => [item.from.name, item.good, item.text]),
     [
+      ['Kabir', false, ''],
       ['Priya', true, 'Good again.'],
       ['Priya', true, 'Exactly as described.'],
     ],
@@ -207,6 +208,20 @@ test('a review can be reported, and an admin can remove it', async () => {
   assert.equal((await profile(seller)).reviews.total, 0);
   // Removed doesn't mean it can be written again.
   assert.equal((await review(buyer, chat, { text: 'Total liar.' })).status, 409);
+});
+
+test('a bad review without a word can be seen, reported and removed too', async () => {
+  await mark('sold', buyer);
+  await review(seller, chat, { good: false });
+  await review(buyer, chat);
+  assert.deepEqual((await profile(seller)).reviews.items, []);
+  const [{ id, text, from }] = (await profile(buyer)).reviews.items;
+  assert.deepEqual([text, from.name], ['', 'Rohan']);
+  assert.equal((await buyer.post(`/api/reviews/${id}/report`, { reason: 'other' })).status, 201);
+  const [entry] = (await admin.get('/api/admin/reports')).body.items.slice(-1);
+  assert.deepEqual([entry.targetId, entry.title], [id, 'Said it didn’t go well']);
+  await admin.del(`/api/admin/reviews/${id}`);
+  assert.equal((await profile(buyer)).reviews.total, 0);
 });
 
 test('when someone deletes their account, reviews of them go and theirs lose the name', async () => {

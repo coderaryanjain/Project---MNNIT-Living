@@ -31,10 +31,10 @@ test('a normal address joins without a badge, and a college one brings it later'
   await expect(badge(page)).toHaveCount(0);
 
   await page.getByRole('link', { name: 'Change your details' }).click();
-  await page.getByLabel('College email').fill('meera.2024@mnnit.ac.in');
+  await page.getByLabel('College email').fill('made.up.meera@mnnit.ac.in');
   await page.getByLabel('College email').press('Enter');
   await expect(page.getByRole('heading', { name: 'Check your college email' })).toBeVisible();
-  await page.getByLabel('Code').fill(site.codeFor('meera.2024@mnnit.ac.in'));
+  await page.getByLabel('Code').fill(site.codeFor('made.up.meera@mnnit.ac.in'));
   await page.getByRole('button', { name: 'Confirm' }).click();
   await expect(page.getByText('You’re a verified student now.')).toBeVisible();
   await expect(badge(page)).toBeVisible();
@@ -42,7 +42,7 @@ test('a normal address joins without a badge, and a college one brings it later'
 
 test('a college address joins with the badge', async ({ site, visit }) => {
   const page = await visit('/join');
-  await join(page, site, 'arjun.2025@mnnit.ac.in');
+  await join(page, site, 'made.up.arjun.2025@mnnit.ac.in');
   await expect(page.getByText('You’re in.')).toBeVisible();
   await page.goto('/me/settings');
   await expect(badge(page)).toBeVisible();

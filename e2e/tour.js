@@ -14,7 +14,7 @@ async function setOut(site) {
     name: 'V'.repeat(40),
     course: 'M'.repeat(40),
     year: 2027,
-    collegeEmail: 'tour@mnnit.ac.in',
+    collegeEmail: 'made.up.tour@mnnit.ac.in',
   });
   const wide = await post(
     seller,

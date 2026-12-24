@@ -15,12 +15,18 @@ test('sign-up can be limited to college addresses', async () => {
   const outside = await browser.post('/api/auth/signup', { ...details, email: 'a@example.com' });
   assert.equal(outside.status, 400);
   assert.match(outside.body.fields.email, /mnnit\.ac\.in/);
-  const inside = await browser.post('/api/auth/signup', { ...details, email: 'a@mnnit.ac.in' });
+  const inside = await browser.post('/api/auth/signup', {
+    ...details,
+    email: 'made.up.a@mnnit.ac.in',
+  });
   assert.equal(inside.status, 200);
 });
 
 test('cookies are secure when the site is on https', async () => {
   const browser = site.visitor();
-  const answer = await browser.post('/api/auth/signup', { ...details, email: 'b@mnnit.ac.in' });
+  const answer = await browser.post('/api/auth/signup', {
+    ...details,
+    email: 'made.up.b@mnnit.ac.in',
+  });
   assert.match(answer.headers.getSetCookie()[0], /Secure/);
 });

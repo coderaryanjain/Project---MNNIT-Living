@@ -116,7 +116,8 @@ export async function reviewsOf(person) {
     good: [...latest.values()].filter(Boolean).length,
     total: latest.size,
     items: all
-      .filter((review) => review.text)
+      // One that says it went badly shows even without a word, so whoever it's about can report it.
+      .filter((review) => review.text || !review.good)
       .slice(0, 50)
       .map(reviewView),
   };

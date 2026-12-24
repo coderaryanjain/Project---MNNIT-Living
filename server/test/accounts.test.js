@@ -47,7 +47,7 @@ test('a normal address joins without a badge', async () => {
 });
 
 test('a college address joins with the badge', async () => {
-  const browser = await join('rahul.2023@mnnit.ac.in', 'Rahul');
+  const browser = await join('made.up.rahul@mnnit.ac.in', 'Rahul');
   assert.equal((await browser.get('/api/me')).body.user.verified, true);
 });
 
@@ -198,6 +198,29 @@ test('resetting a password signs out every other device', async () => {
   assert.equal(old.status, 401);
 });
 
+test('resetting it while signed in keeps that browser signed in', async () => {
+  const browser = await join('still.here@example.com');
+  await browser.post('/api/auth/forgot', { email: 'still.here@example.com' });
+  const code = site.codeFor('still.here@example.com');
+  await browser.post('/api/auth/confirm', { code, password: 'a brand new one' });
+  assert.equal((await browser.get('/api/me')).body.user.email, 'still.here@example.com');
+});
+
+test('a name has to be something people can see', async () => {
+  for (const name of ['\u200b\u200b', '\u200d', '\u3164', '\u2800 \u00ad']) {
+    const answer = await site.visitor().post('/api/auth/signup', {
+      name,
+      email: 'unseen@example.com',
+      password,
+    });
+    assert.equal(answer.status, 400, JSON.stringify(name));
+    assert.ok(answer.body.fields.name);
+  }
+  // Hindi needs these characters inside words, so there they stay.
+  const browser = await join('hindi@example.com', 'क्\u200dष');
+  assert.equal((await browser.get('/api/me')).body.user.name, 'क्\u200dष');
+});
+
 test('asking to reset an unknown address looks the same and sends nothing', async () => {
   const answer = await site.visitor().post('/api/auth/forgot', { email: 'ghost@example.com' });
   assert.equal(answer.status, 200);
@@ -210,19 +233,21 @@ test('a college address can be added later, once', async () => {
   const outside = await browser.post('/api/me/college-email', { email: 'later@gmail.com' });
   assert.equal(outside.status, 400);
 
-  await browser.post('/api/me/college-email', { email: 'later@mnnit.ac.in' });
-  const done = await browser.post('/api/auth/confirm', { code: site.codeFor('later@mnnit.ac.in') });
+  await browser.post('/api/me/college-email', { email: 'made.up.later@mnnit.ac.in' });
+  const done = await browser.post('/api/auth/confirm', {
+    code: site.codeFor('made.up.later@mnnit.ac.in'),
+  });
   assert.equal(done.body.user.verified, true);
   assert.equal(done.body.user.email, 'later@example.com');
 
   const other = await join('other@example.com');
-  const taken = await other.post('/api/me/college-email', { email: 'later@mnnit.ac.in' });
+  const taken = await other.post('/api/me/college-email', { email: 'made.up.later@mnnit.ac.in' });
   assert.equal(taken.status, 400);
   assert.match(taken.body.fields.email, /another account/i);
 });
 
 test('the sign-in address can be changed and the badge stays', async () => {
-  const browser = await join('final.year@mnnit.ac.in');
+  const browser = await join('made.up.final.year@mnnit.ac.in');
   const guess = await browser.post('/api/me/email', {
     email: 'home@example.com',
     password: 'wrong wrong',
@@ -232,11 +257,19 @@ test('the sign-in address can be changed and the badge stays', async () => {
   const done = await browser.post('/api/auth/confirm', { code: site.codeFor('home@example.com') });
   assert.equal(done.body.user.email, 'home@example.com');
   assert.equal(done.body.user.verified, true);
-  assert.match(site.mailTo('final.year@mnnit.ac.in').at(-1).text, /home@example\.com/);
+  assert.match(site.mailTo('made.up.final.year@mnnit.ac.in').at(-1).text, /home@example\.com/);
   const back = await site
     .visitor()
     .post('/api/auth/signin', { email: 'home@example.com', password });
   assert.equal(back.status, 200);
+});
+
+test('a college address confirmed for signing in brings the badge as well', async () => {
+  const browser = await join('plain@example.com');
+  await browser.post('/api/me/email', { email: 'made.up.badge@mnnit.ac.in', password });
+  const code = site.codeFor('made.up.badge@mnnit.ac.in');
+  const done = await browser.post('/api/auth/confirm', { code });
+  assert.equal(done.body.user.verified, true);
 });
 
 test('changing the password needs the old one and signs out other devices', async () => {

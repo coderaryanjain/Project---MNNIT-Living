@@ -77,7 +77,8 @@ export function authRoutes(site) {
     );
     await spendCode(site, res, found, form.code);
     const user = await finish[purpose](site, found.record, form);
-    if (!req.user) await openSession(site, res, user);
+    // The other two are for someone who is signed in already.
+    if (['signup', 'reset'].includes(purpose)) await openSession(site, res, user);
     res.json({ purpose, user: meView(user, config) });
   });
 
@@ -113,8 +114,10 @@ const finish = {
     ),
 
   async email(site, { user, email }) {
-    const before = await refuseTaken('That address already has an account.', () =>
-      User.findByIdAndUpdate(user, { email }),
+    const before = await User.findById(user);
+    const badge = isCollegeEmail(email) && !before.collegeEmail && { collegeEmail: email };
+    await refuseTaken('That address already has an account.', () =>
+      User.updateOne({ _id: user }, { email, ...badge }),
     );
     site.mail.emailChanged(before.email, email).catch(console.error);
     return User.findById(user);

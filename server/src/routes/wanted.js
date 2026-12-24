@@ -22,7 +22,7 @@ const form = z.object({
     .default(''),
   spot: spot.or(z.literal('')).default(''),
 });
-const page = z.coerce.number().int().min(1).max(500).catch(1);
+const newPost = form.extend({ postKey: z.string().max(80).optional() });
 
 export function wantedRoutes(site) {
   const { limits } = site;
@@ -30,7 +30,7 @@ export function wantedRoutes(site) {
   router.param('id', checkId('post'));
 
   router.get('/', async (req, res) => {
-    res.json(await board(req.user, page.parse(req.query.page)));
+    res.json(await board(req.user, req.query.after));
   });
   router.get('/:id', async (req, res) => {
     res.json({ post: wantedView(await findPost(req.params.id, req.user), req.user) });
@@ -47,7 +47,7 @@ export function wantedRoutes(site) {
   };
 
   router.post('/', limits.posts, async (req, res) => {
-    const { _id } = await addPost(req.user, read(form, req.body));
+    const { _id } = await addPost(req.user, read(newPost, req.body));
     res.status(201).json({ post: wantedView(await findPost(_id, req.user), req.user) });
   });
 

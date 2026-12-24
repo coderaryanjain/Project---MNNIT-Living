@@ -14,8 +14,8 @@ export function useMarket(filters) {
   return useInfiniteQuery({
     queryKey: marketKey(filters),
     queryFn: ({ pageParam }) =>
-      api(`/listings?${new URLSearchParams([...search, ['page', pageParam]])}`),
-    initialPageParam: 1,
+      api(`/listings?${new URLSearchParams([...search, ['after', pageParam]])}`),
+    initialPageParam: '',
     getNextPageParam: (last) => last.next ?? undefined,
     placeholderData: keepPreviousData,
   });

@@ -91,6 +91,28 @@ test('five open posts each, even when they arrive together', async () => {
   assert.equal((await asker.post('/api/wanted', { title: 'Room for one more' })).status, 201);
 });
 
+test('the same form sent twice makes one post', async () => {
+  const form = { title: 'Drafter', postKey: 'double-tap-0002' };
+  const answers = await Promise.all([1, 2, 3].map(() => asker.post('/api/wanted', form)));
+  assert.equal(new Set(answers.map(({ body }) => body.post.id)).size, 1);
+  assert.equal((await asker.post('/api/wanted', form)).body.post.id, answers[0].body.post.id);
+  assert.equal(await Wanted.countDocuments({ person: asker.id }), 1);
+});
+
+test('a long board comes a page at a time, whatever is posted meanwhile', async () => {
+  const people = await Promise.all(Array.from({ length: 8 }, () => site.person()));
+  for (const who of people) {
+    await Wanted.create(Array.from({ length: 5 }, (_, i) => ({ person: who.id, title: `N${i}` })));
+  }
+  const first = await board();
+  assert.equal(first.items.length, 30);
+  await want({ title: 'Just now' });
+  const { body } = await site.visitor().get(`/api/wanted?after=${first.next}`);
+  const ids = [...first.items, ...body.items].map(({ id }) => id);
+  assert.equal(new Set(ids).size, 40);
+  assert.equal(body.next, null);
+});
+
 test('only the person who posted it can change it or take it down', async () => {
   const { id } = await want();
   const path = `/api/wanted/${id}`;

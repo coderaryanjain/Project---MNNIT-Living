@@ -3,9 +3,12 @@ import { LIMITS } from '../../../shared/limits.js';
 import { Listing } from '../models/Listing.js';
 import { User } from '../models/User.js';
 import { Wanted } from '../models/Wanted.js';
+import { mayAlert } from './budget.js';
 import { chatAbout, refuseIfClosed, sendMessage } from './chats.js';
+import { refuseIfGone } from './cleanup.js';
 import { notFound, Problem } from './errors.js';
 import { cards, onSale, visible } from './market.js';
+import { after, cut } from './pages.js';
 import { matching } from './search.js';
 import { wantedView } from './views.js';
 
@@ -13,23 +16,23 @@ const DAY = 24 * 60 * 60 * 1000;
 const PAGE = 30;
 const newest = { createdAt: -1, _id: -1 };
 
-export async function board(reader, page = 1) {
-  const [posts, total] = await Promise.all([
-    Wanted.find(visible)
+export async function board(reader, place) {
+  const [found, total] = await Promise.all([
+    Wanted.find({ ...visible, ...after(place) })
       .sort(newest)
-      .skip((page - 1) * PAGE)
-      .limit(PAGE)
+      .limit(PAGE + 1)
       .populate('person'),
     Wanted.countDocuments(visible),
   ]);
-  const items = posts.map((post) => wantedView(post, reader));
-  return { items, total, next: page * PAGE < total ? page + 1 : null };
+  const { page, next } = cut(found, PAGE);
+  const items = page.filter((post) => post.person).map((post) => wantedView(post, reader));
+  return { items, total, next };
 }
 
 export async function findPost(id, reader) {
   const post = await Wanted.findById(id).populate('person');
-  const mine = Boolean(post && reader && post.person._id.equals(reader._id));
-  if (!post || (!mine && (post.hidden || post.paused))) throw notFound('post');
+  const mine = Boolean(post?.person && reader && post.person._id.equals(reader._id));
+  if (!post?.person || (!mine && (post.hidden || post.paused))) throw notFound('post');
   return post;
 }
 
@@ -45,7 +48,15 @@ export async function ownPosts(site, person) {
 }
 
 export async function addPost(person, details) {
-  const post = await Wanted.create({ ...details, person: person._id });
+  let post;
+  try {
+    post = await Wanted.create({ ...details, person: person._id });
+  } catch (error) {
+    // The same form again, after a double tap or a lost connection.
+    if (error.code !== 11000) throw error;
+    return Wanted.findOne({ person: person._id, postKey: details.postKey });
+  }
+  await refuseIfGone(person, () => post.deleteOne());
   // Counted afterwards, so several at the same moment can't slip past the limit.
   if ((await Wanted.countDocuments({ person: person._id })) > LIMITS.wanted) {
     await Wanted.deleteOne({ _id: post._id });
@@ -95,13 +106,17 @@ export async function tellSeekers(site, listing, seller, answering) {
   for (const post of byPerson.values()) {
     const person = await claimEmail(post.person, seller);
     if (!person) continue;
+    let sent = false;
     try {
-      await site.mail.wantedMatch(person.email, { post, listing });
+      if (await mayAlert()) {
+        await site.mail.wantedMatch(person.email, { post, listing });
+        sent = true;
+      }
     } catch (error) {
-      // The day isn't used up, and the others still hear about it.
+      // The others still hear about it.
       console.error(error);
-      await User.updateOne({ _id: person._id }, { wantedMailAt: person.wantedMailAt });
     }
+    if (!sent) await User.updateOne({ _id: person._id }, { wantedMailAt: person.wantedMailAt });
   }
 }
 

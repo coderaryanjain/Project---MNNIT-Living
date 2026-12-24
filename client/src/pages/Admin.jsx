@@ -29,6 +29,20 @@ export default function Admin() {
           </li>
         ))}
       </ul>
+      {data?.off.length > 0 && (
+        <section aria-labelledby="off">
+          <h2 id="off" className="subtitle">
+            Hidden or suspended
+          </h2>
+          <ul>
+            {data.off.map((item) => (
+              <li key={item.id}>
+                <Off item={item} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }
@@ -40,14 +54,16 @@ const places = {
   wanted: () => '/wanted',
 };
 
-function Report({ report }) {
-  const { id, kind, title, reason, details, at, reporter, about, targetId, gone, hidden } = report;
+const hiding = (kind, id) => `/admin/${kind === 'wanted' ? 'wanted' : 'listings'}/${id}/hidden`;
+const suspending = (id) => `/admin/people/${id}/suspended`;
+
+function useAct() {
   const act = useMutation({
     mutationFn: ([call, path]) => call(path),
     onSuccess: () => cache.invalidateQueries({ queryKey: ['reports'] }),
     onError: (error) => say(error.message),
   });
-  const button = (text, call, path) => (
+  return (text, call, path) => (
     <button
       type="button"
       className="plain"
@@ -57,8 +73,28 @@ function Report({ report }) {
       {text}
     </button>
   );
-  const target = `/admin/${kind === 'wanted' ? 'wanted' : 'listings'}/${targetId}/hidden`;
-  const person = `/admin/people/${about.id}/suspended`;
+}
+
+// Things stay on this list until they're undone, even when nobody has a report about them open.
+function Off({ item: { kind, id, title } }) {
+  const button = useAct();
+  return (
+    <div className="off">
+      <p>
+        <strong>{title}</strong> <span className="muted">{names[kind]}</span>
+      </p>
+      {kind === 'person'
+        ? button(`Let ${title} back in`, del, suspending(id))
+        : button('Show it again', del, hiding(kind, id))}
+    </div>
+  );
+}
+
+function Report({ report }) {
+  const { id, kind, title, reason, details, at, reporter, about, targetId, gone, hidden } = report;
+  const button = useAct();
+  const target = hiding(kind, targetId);
+  const person = suspending(about.id);
 
   return (
     <article className="report">

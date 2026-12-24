@@ -42,11 +42,14 @@ export function readConfig(env = process.env) {
 }
 
 // A live site starts without these, but it loses things.
-export function missing({ production, cloudinary, brevoKey, mailFrom }) {
+export function missing(config) {
+  const { production, cloudinary, brevoKey, mailFrom, feedbackEmail, admins } = config;
   if (!production) return [];
   return [
     !cloudinary && 'CLOUDINARY_URL is missing, so photos disappear when the server restarts.',
     !brevoKey && 'BREVO_API_KEY is missing, so emails are printed here instead of sent.',
     brevoKey && !mailFrom && 'MAIL_FROM is missing, so every email will be refused.',
+    !feedbackEmail && 'FEEDBACK_EMAIL is missing, so nobody hears about feedback or reports.',
+    !admins.length && 'ADMIN_EMAILS is missing, so nobody can act on reports.',
   ].filter(Boolean);
 }

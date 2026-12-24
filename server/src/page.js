@@ -42,6 +42,18 @@ export function sendPage(site, template) {
   };
 }
 
+// If even the first data can't be had, the app starts without it and says so itself.
+export function sendBrokenPage(site, template) {
+  return (error, req, res, next) => {
+    if (error instanceof Problem || res.headersSent || !template) return next(error);
+    console.error(error);
+    const html = template.replace(/<!--page-->[\s\S]*<!--\/page-->/, () =>
+      head(site.config, req.path, { title: NAME, noindex: true }),
+    );
+    return res.status(500).set('Cache-Control', 'no-store').type('html').send(html);
+  };
+}
+
 async function describe(site, req) {
   const [, area, id, more] = req.path.split('/');
   try {

@@ -11,8 +11,9 @@ export function reviewRoutes(site) {
   router.post('/:id/report', signedIn, site.limits.reports, async (req, res) => {
     const review = await Review.findOne({ _id: req.params.id, removed: false });
     if (!review) throw notFound('review');
-    const { _id, from, text } = review;
-    await fileReport(site, req, { kind: 'review', target: _id, about: from, title: text });
+    const { _id, from, good, text } = review;
+    const title = text || `Said it ${good ? 'went' : 'didn’t go'} well`;
+    await fileReport(site, req, { kind: 'review', target: _id, about: from, title });
     res.status(201).json({ ok: true });
   });
   return router;

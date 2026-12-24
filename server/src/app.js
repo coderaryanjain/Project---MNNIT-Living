@@ -11,7 +11,7 @@ import { refuseOtherSites } from './lib/origin.js';
 import { createPhotos } from './lib/photos.js';
 import { whoIsThis } from './lib/sessions.js';
 import { createLive } from './live.js';
-import { inlineScripts, readTemplate, sendPage } from './page.js';
+import { inlineScripts, readTemplate, sendBrokenPage, sendPage } from './page.js';
 import { adminRoutes } from './routes/admin.js';
 import { authRoutes } from './routes/auth.js';
 import { conversationRoutes } from './routes/conversations.js';
@@ -72,7 +72,7 @@ export function createSite(config, { mail = createMail(config) } = {}) {
       },
     }),
   );
-  app.get(/.*/, whoIsThis(site), sendPage(site, template));
+  app.get(/.*/, whoIsThis(site), sendPage(site, template), sendBrokenPage(site, template));
   app.use(sendProblem);
 
   return {
@@ -98,15 +98,16 @@ function alreadySqueezed(folder) {
   const types = { js: 'text/javascript', css: 'text/css' };
   return (req, res, next) => {
     const [, name, type] = req.path.match(/^\/assets\/([\w-]+\.(js|css))$/) ?? [];
-    const file = name && join(folder, 'assets', `${name}.br`);
-    if (!file || !/\bbr\b/.test(req.headers['accept-encoding']) || !existsSync(file)) return next();
+    const root = join(folder, 'assets');
+    const takesBr = name && /\bbr\b/.test(req.headers['accept-encoding']);
+    if (!takesBr || !existsSync(join(root, `${name}.br`))) return next();
     res.set({
       'Content-Type': `${types[type]}; charset=utf-8`,
       'Content-Encoding': 'br',
       'Cache-Control': FOREVER,
       Vary: 'Accept-Encoding',
     });
-    return res.sendFile(file, { cacheControl: false });
+    return res.sendFile(`${name}.br`, { root, cacheControl: false });
   };
 }
 

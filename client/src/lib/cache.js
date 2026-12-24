@@ -28,11 +28,11 @@ export function takeFirstData() {
   if (listing) cache.setQueryData(['listing', listing.listing.id], listing, now);
   if (person) cache.setQueryData(['person', person.person.id], person, now);
   if (wanted) {
-    cache.setQueryData(['wanted', 'board'], { pages: [wanted], pageParams: [1] }, now);
+    cache.setQueryData(['wanted', 'board'], { pages: [wanted], pageParams: [''] }, now);
   }
   if (market) {
     const filters = readFilters(new URLSearchParams(market.search));
-    cache.setQueryData(marketKey(filters), { pages: [market.page], pageParams: [1] }, now);
+    cache.setQueryData(marketKey(filters), { pages: [market.page], pageParams: [''] }, now);
   }
 }
 

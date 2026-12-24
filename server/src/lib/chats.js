@@ -4,6 +4,7 @@ import { Listing } from '../models/Listing.js';
 import { Message } from '../models/Message.js';
 import { Review } from '../models/Review.js';
 import { User } from '../models/User.js';
+import { mayAlert } from './budget.js';
 import { notFound, Problem } from './errors.js';
 import { visible } from './market.js';
 import { chatView, messageView } from './views.js';
@@ -174,12 +175,15 @@ async function emailIfAway(site, chat, { sender, person, role, text, says }) {
   );
   if (!claim.modifiedCount) return;
   const about = { from: sender.name, title: chat.title, text, says, chat: chat._id };
+  let sent = false;
   try {
-    await site.mail.newMessage(person.email, about);
-  } catch (error) {
+    if (await mayAlert()) {
+      await site.mail.newMessage(person.email, about);
+      sent = true;
+    }
+  } finally {
     // The next message tries again.
-    await Conversation.updateOne({ _id: chat._id }, { [alerted]: false });
-    throw error;
+    if (!sent) await Conversation.updateOne({ _id: chat._id }, { [alerted]: false });
   }
 }
 

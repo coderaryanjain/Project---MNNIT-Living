@@ -46,8 +46,16 @@ test('a report reaches the admin, who can hide, suspend, undo both and close it'
   await expect(reader.getByRole('heading', { name: 'This person isn’t here' })).toBeVisible();
   await report.getByRole('button', { name: 'Let Dodgy Dev back in' }).click();
   await expect(report).not.toContainText('(suspended)');
+
+  // Closing the report doesn't take away the way to undo what was done about it.
+  await report.getByRole('button', { name: 'Hide it' }).click();
   await report.getByRole('button', { name: 'Close the report' }).click();
   await expect(report).toHaveCount(0);
+  const hidden = page.locator('.off', { hasText: 'Too good to be true' });
+  await hidden.getByRole('button', { name: 'Show it again' }).click();
+  await expect(hidden).toHaveCount(0);
+  await reader.goto(`/item/${listing.id}`);
+  await expect(reader.getByRole('heading', { name: 'Too good to be true' })).toBeVisible();
 });
 
 test('to everyone else there is no reports page', async ({ site, visit }) => {

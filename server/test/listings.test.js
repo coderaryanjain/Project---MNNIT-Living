@@ -11,7 +11,11 @@ let seller;
 let buyer;
 before(async () => {
   site = await startSite();
-  seller = await site.person({ name: 'Rohan', spot: 'azad', collegeEmail: 'rohan@mnnit.ac.in' });
+  seller = await site.person({
+    name: 'Rohan',
+    spot: 'azad',
+    collegeEmail: 'made.up.rohan@mnnit.ac.in',
+  });
   buyer = await site.person({ name: 'Priya' });
 });
 after(() => site.stop());

@@ -37,7 +37,7 @@ const schema = new Schema(
   { timestamps: true },
 );
 
-schema.index({ status: 1, createdAt: -1 });
+schema.index({ status: 1, createdAt: -1, _id: -1 });
 schema.index(
   { seller: 1, postKey: 1 },
   { unique: true, partialFilterExpression: { postKey: { $type: 'string' } } },

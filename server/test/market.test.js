@@ -101,13 +101,33 @@ test('long lists come a page at a time without repeats', async () => {
   const first = await ask('q=notebook');
   assert.equal(first.items.length, 24);
   assert.equal(first.total, 30);
-  assert.equal(first.next, 2);
-  const second = await ask('q=notebook&page=2');
+  assert.ok(first.next);
+  const second = await ask(`q=notebook&after=${first.next}`);
   assert.equal(second.items.length, 6);
   assert.equal(second.next, null);
   const ids = [...first.items, ...second.items].map((item) => item.id);
   assert.equal(new Set(ids).size, 30);
   await Listing.deleteMany({ title: /^Notebook/ });
+});
+
+test('nothing repeats or goes missing when the list changes between two pages', async () => {
+  const seller = await site.person();
+  const at = (i) => new Date(Date.now() - 100 * DAY - i * 1000);
+  const make = (i, price) =>
+    site.listing(seller, { title: `Diary ${i}`, price, category: 'books', createdAt: at(i) });
+  for (const sort of ['new', 'low', 'high']) {
+    await Promise.all(Array.from({ length: 40 }, (_, i) => make(i, 10 + (i % 5))));
+    const first = await ask(`q=diary&sort=${sort}`);
+    // One goes and two arrive before the first page's end.
+    await Listing.updateOne({ _id: first.items[3].id }, { status: 'sold' });
+    await Promise.all([make(-1, sort === 'high' ? 99 : 1), make(-2, sort === 'high' ? 99 : 1)]);
+    const second = await ask(`q=diary&sort=${sort}&after=${first.next}`);
+    const ids = [...first.items, ...second.items].map((item) => item.id);
+    assert.equal(ids.length, 40, sort);
+    assert.equal(new Set(ids).size, 40, sort);
+    await Listing.deleteMany({ title: /^Diary/ });
+  }
+  assert.equal((await ask('q=hero&after=nonsense')).items.length, 1);
 });
 
 test('the headline gets real things that are still for sale', async () => {

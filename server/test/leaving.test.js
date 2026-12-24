@@ -93,6 +93,12 @@ test('after 30 days the seller is asked, and only the seller', async () => {
   assert.equal('stillThere' in theirs.body.listing, false);
 });
 
+test('a new listing is good for 45 days', async () => {
+  const { body } = await seller.post('/api/listings', listingForm({}, [await photo()]));
+  const { freshUntil } = await Listing.findById(body.listing.id);
+  assert.ok(Math.abs(freshUntil - Date.now() - 45 * DAY) < 60_000);
+});
+
 test('after 45 days it leaves the market everywhere, and one tap brings it back', async () => {
   await buyer.post('/api/wanted', { title: 'Hero' });
   const places = async () => [

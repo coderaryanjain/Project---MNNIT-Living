@@ -2,6 +2,8 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { startSite } from './helpers.js';
+import { Listing } from '../src/models/Listing.js';
+import { Session } from '../src/models/Session.js';
 
 let site;
 let seller;
@@ -126,6 +128,23 @@ test('the front page arrives with its listings and who is signed in', async () =
   assert.ok(data.picks.items.length);
   assert.match(headers.get('cache-control'), /private/);
   assert.equal(first((await page('/')).body).me.user, null);
+});
+
+test('with the database away people still get the site, which says what is wrong', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const away = async () => Promise.reject(new Error('No database, as the test asked'));
+  t.mock.method(Listing, 'find', () => ({
+    sort: () => ({ limit: away, skip: () => ({ limit: away }) }),
+  }));
+  t.mock.method(Session, 'findOne', () => ({ populate: away }));
+  for (const who of [site.visitor(), seller]) {
+    const { status, headers, body } = await who.get('/');
+    assert.equal(status, 500);
+    assert.match(headers.get('content-type'), /html/);
+    assert.match(body, /<div id="root">/);
+    assert.equal(body.includes('id="first"'), false);
+    assert.equal(body.includes('as the test asked'), false);
+  }
 });
 
 test('private pages ask not to be indexed, public ones do not', async () => {

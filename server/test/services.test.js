@@ -113,6 +113,19 @@ test('email goes to Brevo with the sender from the settings, and a refusal is no
   calls.mock.restore();
 });
 
+test('nothing people write can add markup to an email', async () => {
+  const sent = [];
+  const mail = createMail(readConfig({}), async (message) => sent.push(message));
+  const nasty = '<img src=x onerror=alert(1)> & "you"';
+  await mail.newMessage('a@example.com', { from: nasty, title: nasty, text: nasty, chat: '1' });
+  await mail.feedback('a@example.com', { message: nasty, from: nasty });
+  for (const { html, text } of sent) {
+    assert.equal(html.includes('<img'), false);
+    assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt; &amp; &quot;you&quot;'));
+    assert.ok(text.includes(nasty));
+  }
+});
+
 test('an address without a name still makes a proper sender', async () => {
   const mail = createMail(readConfig({ BREVO_API_KEY: 'k', MAIL_FROM: 'hello@example.org' }));
   const calls = mock.method(globalThis, 'fetch', async () => new Response('{}', { status: 201 }));
@@ -125,8 +138,19 @@ test('an address without a name still makes a proper sender', async () => {
 test('a live site says which settings it is missing, and a local one needs none', () => {
   const names = (env) => missing(readConfig(env)).map((line) => line.split(' ')[0]);
   assert.deepEqual(names({}), []);
-  assert.deepEqual(names({ NODE_ENV: 'production' }), ['CLOUDINARY_URL', 'BREVO_API_KEY']);
-  const live = { NODE_ENV: 'production', CLOUDINARY_URL: 'cloudinary://a:b@c', BREVO_API_KEY: 'k' };
+  assert.deepEqual(names({ NODE_ENV: 'production' }), [
+    'CLOUDINARY_URL',
+    'BREVO_API_KEY',
+    'FEEDBACK_EMAIL',
+    'ADMIN_EMAILS',
+  ]);
+  const live = {
+    NODE_ENV: 'production',
+    CLOUDINARY_URL: 'cloudinary://a:b@c',
+    BREVO_API_KEY: 'k',
+    FEEDBACK_EMAIL: 'inbox@example.com',
+    ADMIN_EMAILS: 'admin@example.com',
+  };
   assert.deepEqual(names(live), ['MAIL_FROM']);
   assert.deepEqual(names({ ...live, MAIL_FROM: 'post@example.com' }), []);
 });

@@ -35,6 +35,7 @@ export function adminRoutes(site) {
     const byId = new Map(targets.map((target) => [String(target._id), target]));
     res.json({
       items: reports.map((report) => reportView(report, byId.get(String(report.target)))),
+      off: await whatIsOff(),
     });
   });
 
@@ -79,4 +80,24 @@ export function adminRoutes(site) {
   router.delete('/people/:id/suspended', setSuspended(false));
 
   return router;
+}
+
+// Everything hidden or suspended, so it can be undone long after its report was closed.
+async function whatIsOff() {
+  const latest = { updatedAt: -1 };
+  const entry = (kind) => (item) => ({
+    kind,
+    id: String(item._id),
+    title: item.title ?? item.name,
+  });
+  const [listings, posts, people] = await Promise.all([
+    Listing.find({ hidden: true }).sort(latest).limit(100),
+    Wanted.find({ hidden: true }).sort(latest).limit(100),
+    User.find({ suspended: true }).sort(latest).limit(100),
+  ]);
+  return [
+    ...listings.map(entry('listing')),
+    ...posts.map(entry('wanted')),
+    ...people.map(entry('person')),
+  ];
 }
