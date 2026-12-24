@@ -2,6 +2,7 @@ import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import bcrypt from 'bcrypt';
 import { startSite, until } from './helpers.js';
+import { Conversation } from '../src/models/Conversation.js';
 import { Review } from '../src/models/Review.js';
 import { User } from '../src/models/User.js';
 
@@ -54,6 +55,17 @@ test('putting a sold thing back up tells whoever it was sold to', async () => {
   await mark('available');
   assert.deepEqual(await lines(buyer, chat), ['marked it as sold', 'put it back up for sale']);
   assert.equal((await lines(rival, rivalChat)).length, 2);
+});
+
+test('a sale to two people at once can still be undone', async () => {
+  await mark('sold', buyer);
+  // What two requests at the same moment leave behind.
+  await Conversation.updateOne({ listing: listing.id, buyer: rival.id }, { soldAt: new Date() });
+  assert.equal((await mark('available')).status, 200);
+  assert.equal((await review(buyer, chat)).status, 409);
+  assert.equal((await review(rival, rivalChat)).status, 409);
+  assert.equal((await mark('sold', rival)).status, 200);
+  assert.equal((await review(rival, rivalChat)).status, 201);
 });
 
 test('of an undo and a review at the same moment, only one goes through', async () => {

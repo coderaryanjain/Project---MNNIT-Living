@@ -3,7 +3,7 @@ import { LIMITS } from '../../../shared/limits.js';
 import { Listing } from '../models/Listing.js';
 import { User } from '../models/User.js';
 import { Wanted } from '../models/Wanted.js';
-import { mayAlert } from './budget.js';
+import { sendAlert } from './budget.js';
 import { chatAbout, refuseIfClosed, sendMessage } from './chats.js';
 import { refuseIfGone } from './cleanup.js';
 import { notFound, Problem } from './errors.js';
@@ -109,10 +109,9 @@ export async function tellSeekers(site, listing, seller, answering) {
     if (!person) continue;
     let sent = false;
     try {
-      if (await mayAlert()) {
-        await site.mail.wantedMatch(person.email, { post, listing });
-        sent = true;
-      }
+      sent = await sendAlert(seller._id, () =>
+        site.mail.wantedMatch(person.email, { post, listing }),
+      );
     } catch (error) {
       // The others still hear about it.
       console.error(error);

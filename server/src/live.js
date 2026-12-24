@@ -38,6 +38,7 @@ export function createLive(server, site) {
     signOut: (sessions) => {
       if (sessions.length) io.in(sessions.map((id) => `session:${id}`)).disconnectSockets(true);
     },
-    close: () => io.close(),
+    // Resolves once the last connection has gone, the ordinary ones included.
+    close: () => new Promise((resolve) => io.close(() => resolve())),
   };
 }

@@ -4,7 +4,7 @@ import { Listing } from '../models/Listing.js';
 import { Message } from '../models/Message.js';
 import { Review } from '../models/Review.js';
 import { User } from '../models/User.js';
-import { mayAlert } from './budget.js';
+import { sendAlert } from './budget.js';
 import { notFound, Problem } from './errors.js';
 import { visible } from './market.js';
 import { chatView, messageView } from './views.js';
@@ -122,18 +122,25 @@ export async function sendMessage(site, chat, sender, { says, ...content }) {
 
   const same = { conversation: chat._id, from: sender._id, clientId: content.clientId };
   let message;
+  let again = false;
   try {
     message = await Message.create({ ...content, ...same });
   } catch (error) {
     if (error.code !== 11000) throw error;
     message = await Message.findOne(same);
+    again = true;
   }
 
   // Sent again after a lost connection, it finds itself counted already. Unless the server
   // stopped right after storing it: then this is what gets it into the inbox.
   const { _id, kind, text, createdAt: at } = message;
   const before = await Conversation.findOneAndUpdate(
-    { _id: chat._id, counted: { $ne: _id } },
+    {
+      _id: chat._id,
+      counted: { $ne: _id },
+      // Only the last few are remembered there. Anything older than the newest line is long in.
+      ...(again && { $or: [{ 'last.at': null }, { 'last.at': { $lt: at } }] }),
+    },
     {
       ...(kind === 'offer' && { openOffer: _id }),
       last: { kind, text, from: sender._id, at },
@@ -161,7 +168,7 @@ export async function sendMessage(site, chat, sender, { says, ...content }) {
       unread: await unreadFor(user),
     });
   }
-  emailIfAway(site, chat, { sender, person, role: to, text, says }).catch(console.error);
+  site.afterwards(emailIfAway(site, chat, { sender, person, role: to, text, says }));
   return message;
 }
 
@@ -177,10 +184,7 @@ async function emailIfAway(site, chat, { sender, person, role, text, says }) {
   const about = { from: sender.name, title: chat.title, text, says, chat: chat._id };
   let sent = false;
   try {
-    if (await mayAlert()) {
-      await site.mail.newMessage(person.email, about);
-      sent = true;
-    }
+    sent = await sendAlert(sender._id, () => site.mail.newMessage(person.email, about));
   } finally {
     // The next message tries again.
     if (!sent) await Conversation.updateOne({ _id: chat._id }, { [alerted]: false });

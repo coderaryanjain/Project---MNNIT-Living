@@ -207,7 +207,7 @@ test('resetting it while signed in keeps that browser signed in', async () => {
 });
 
 test('a name has to be something people can see', async () => {
-  for (const name of ['\u200b\u200b', '\u200d', '\u3164', '\u2800 \u00ad']) {
+  for (const name of ['\u200b\u200b', '\u200d', '\u3164', '\u2800 \u00ad', '\ufe0f', '\u034f']) {
     const answer = await site.visitor().post('/api/auth/signup', {
       name,
       email: 'unseen@example.com',

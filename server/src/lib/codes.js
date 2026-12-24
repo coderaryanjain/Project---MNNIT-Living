@@ -3,6 +3,7 @@ import { Code } from '../models/Code.js';
 import { User } from '../models/User.js';
 import { clearCookie, readCookie, setCookie } from './cookies.js';
 import { Problem } from './errors.js';
+import { addressOf } from './limits.js';
 import { hash, newCode, newToken } from './tokens.js';
 
 const SECOND = 1000;
@@ -12,23 +13,26 @@ const DAY = 24 * HOUR;
 const LIFE = 10 * MINUTE;
 const GAP = 60 * SECOND;
 const TRIES = 5;
-const PER_HOUR = 5;
-const PER_DAY = 20;
+// How many codes one inbox gets. From a single network it's fewer, so that whoever tries to fill
+// it up doesn't also keep its owner from getting one.
+const PER_HOUR = { network: 5, everywhere: 20 };
+const PER_DAY = { network: 10, everywhere: 40 };
 
 // The cookie ties a code to the browser that asked for it. Without that, someone could
 // start a sign-up with your address and their password, and wait for you to type the code.
-export async function startCode(site, res, details) {
+export async function startCode(site, req, res, details) {
   const token = newToken();
   const now = Date.now();
   const record = await Code.create({
     ...details,
+    from: hash(addressOf(site.config, req)),
     tokenHash: hash(token),
     sentAt: now,
     expiresAt: now + LIFE,
   });
   // Counted afterwards, so that many at the same moment can't all slip through.
   try {
-    await checkFlood(details);
+    await checkFlood(record);
   } catch (error) {
     await record.deleteOne();
     throw error;
@@ -109,9 +113,14 @@ async function deliver(site, record, token) {
   record.codeHash = usable ? hash(`${token}:${code}`) : '';
   await record.save();
 
+  const lost = async (error) => {
+    console.error(error);
+    // It never arrived, so it doesn't count.
+    await Code.updateOne({ _id: record._id }, { $inc: { sends: -1 } });
+  };
   if (purpose === 'reset') {
     // Not awaited, or the response time would show which addresses have accounts.
-    if (usable) site.mail.code(email, code, purpose).catch(console.error);
+    if (usable) site.afterwards(site.mail.code(email, code, purpose).catch(lost));
     return;
   }
   try {
@@ -119,22 +128,23 @@ async function deliver(site, record, token) {
       ? site.mail.code(email, code, purpose)
       : site.mail.alreadyJoined(email, owner.email));
   } catch (error) {
-    console.error(error);
+    await lost(error);
     throw new Problem(502, 'We couldn’t send the email. Try again in a minute.');
   }
 }
 
-// Keeps people from filling someone's inbox, without letting them keep that person out for long.
-async function checkFlood({ email, purpose }, coming = 0) {
+async function checkFlood({ email, purpose, from }, coming = 0) {
   const sent = await Code.find({ email, purpose });
-  const within = (span) =>
-    sent
-      .filter(({ sentAt }) => sentAt > Date.now() - span)
-      .reduce((sum, { sends }) => sum + sends, coming);
-  if (within(HOUR) > PER_HOUR) {
+  const tooMany = (span, most) => {
+    const recent = sent.filter(({ sentAt }) => sentAt > Date.now() - span);
+    const count = (codes) => codes.reduce((sum, { sends }) => sum + sends, coming);
+    const fromHere = recent.filter((code) => code.from === from);
+    return count(fromHere) > most.network || count(recent) > most.everywhere;
+  };
+  if (tooMany(HOUR, PER_HOUR)) {
     throw new Problem(429, 'That’s a lot of codes for one address. Try again in an hour.');
   }
-  if (within(DAY) > PER_DAY) {
+  if (tooMany(DAY, PER_DAY)) {
     throw new Problem(429, 'That’s a lot of codes for one day. Try again tomorrow.');
   }
 }

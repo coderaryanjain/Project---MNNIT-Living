@@ -28,16 +28,15 @@ export async function buyersOf(listing) {
 // `buyerId` only counts for a sale. It's empty when the buyer isn't on the site.
 export async function changeStatus(site, listing, seller, status, buyerId) {
   const chat = status === 'sold' && buyerId ? await chatWith(listing, buyerId) : null;
-  const before = await Conversation.findOne({ listing: listing._id, soldAt: { $ne: null } });
-  if (before && !before._id.equals(chat?._id)) {
-    // A first review settles the same chat, so of the two only one gets through.
-    const undone = await Conversation.updateOne(
-      { _id: before._id, settled: false },
-      { soldAt: null },
-    );
-    if (!undone.modifiedCount) {
-      throw new Problem(409, 'Someone has already said how it went, so this stays sold.');
-    }
+  // Normally one at most, but two requests at the same moment can name two buyers.
+  const sold = { listing: listing._id, _id: { $ne: chat?._id }, soldAt: { $ne: null } };
+  const before = await Conversation.find(sold);
+  // A first review settles the same chat, so of an undo and a review only one gets through.
+  if (!before.some((other) => other.settled)) {
+    await Conversation.updateMany({ ...sold, settled: false }, { soldAt: null });
+  }
+  if (await Conversation.exists(sold)) {
+    throw new Problem(409, 'Someone has already said how it went, so this stays sold.');
   }
   await Listing.updateOne(
     { _id: listing._id },
@@ -64,12 +63,11 @@ export async function changeStatus(site, listing, seller, status, buyerId) {
   if (status === 'sold' && promisedTo && !promisedTo.equals(chat?.buyer)) {
     await tell(promisedTo, 'sold it to someone else', `sold ${listing.title} to someone else.`);
   }
-  if (status === 'available' && (before || promisedTo)) {
-    await tell(
-      before?.buyer ?? promisedTo,
-      'put it back up for sale',
-      `put ${listing.title} back up for sale.`,
-    );
+  if (status === 'available') {
+    const buyers = before.length ? before.map(({ buyer }) => buyer) : [promisedTo].filter(Boolean);
+    for (const buyer of buyers) {
+      await tell(buyer, 'put it back up for sale', `put ${listing.title} back up for sale.`);
+    }
   }
   await tellChats(site, listing._id);
 }

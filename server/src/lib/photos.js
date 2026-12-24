@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { rmSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { v2 as cloudinary } from 'cloudinary';
@@ -10,8 +11,14 @@ import { Problem } from './errors.js';
 
 const MB = 1024 * 1024;
 // How much memory one photo may need once it's open. A tiny file can hold a gigantic picture.
-const ROOM = 80 * MB;
-const readable = new Set(['jpeg', 'png', 'webp', 'heif']);
+// It's enough for 12 megapixels, and the form makes them far smaller before it sends them.
+const ROOM = 40 * MB;
+
+// Nothing else is even opened. An AVIF of a few hundred bytes can need more memory than there is.
+sharp.block({ operation: ['VipsForeignLoad'] });
+sharp.unblock({
+  operation: ['VipsForeignLoadJpeg', 'VipsForeignLoadPng', 'VipsForeignLoadWebp'],
+});
 
 // The free server has little memory, so photos are worked on one at a time.
 sharp.cache(false);
@@ -23,6 +30,8 @@ const refuse = (message) => new Problem(400, 'Check the photos.', { photos: mess
 
 // Uploads wait their turn on disk. A few big ones at once would fill the memory.
 export function photoTaker(folder) {
+  // Whatever was there when the server last stopped.
+  rmSync(folder, { recursive: true, force: true });
   const upload = multer({
     dest: folder,
     limits: { files: LIMITS.photos, fileSize: 12 * MB, fields: 20 },
@@ -31,6 +40,8 @@ export function photoTaker(folder) {
   return (req, res, next) => {
     res.once('close', () => clear(req.files));
     upload(req, res, (error) => {
+      // They've gone, and what they sent arrived after that.
+      if (res.closed) return clear(req.files);
       if (!error) return next();
       if (error.code === 'LIMIT_FILE_SIZE') {
         return next(refuse('Each photo has to be under 12 MB.'));
@@ -42,7 +53,7 @@ export function photoTaker(folder) {
 }
 
 const clear = (files = []) =>
-  Promise.all(files.map(({ path }) => rm(path, { force: true }))).catch(console.error);
+  Promise.all(files.map(({ path }) => path && rm(path, { force: true }))).catch(console.error);
 
 export function createPhotos(config) {
   const store = config.cloudinary ? onCloudinary(config.cloudinary) : onDisk(config.photoDir);
@@ -105,34 +116,27 @@ const fileNames = (key) => ({
 // which turns it upright and leaves out where and when it was taken.
 async function prepare(path) {
   try {
-    const { format, width: across, height: down, channels: layers, depth } = await peek(path);
-    if (!readable.has(format)) throw new Error(format);
+    const { width: across, height: down, channels: layers, depth } = await peek(path);
     if (across * down * layers * (depth === 'uchar' ? 1 : 2) > ROOM) {
       throw refuse('One of those is too big to open. Try a smaller copy of it.');
     }
-    const { data, info } = await sharp(path, { failOn: 'error' })
-      .rotate()
-      .flatten({ background: '#ffffff' })
+    // Each size is made from the file. One uncompressed copy for all of them would be quicker, but
+    // on a busy day those pile up faster than they're cleared away.
+    const upright = () =>
+      sharp(path, { failOn: 'error' }).rotate().flatten({ background: '#ffffff' });
+    const { data: large, info } = await upright()
       .resize({ width: LARGE, height: LARGE, fit: 'inside', withoutEnlargement: true })
-      .raw()
+      .webp({ quality: 78 })
       .toBuffer({ resolveWithObject: true });
-    const { width, height, channels } = info;
-    const drawn = () => sharp(data, { raw: { width, height, channels } });
-    const { dominant } = await drawn().stats();
-
-    return {
-      width,
-      height,
-      color: `#${[dominant.r, dominant.g, dominant.b].map((c) => c.toString(16).padStart(2, '0')).join('')}`,
-      sizes: {
-        small: await drawn()
-          .resize({ ...SMALL, fit: 'cover' })
-          .webp({ quality: 70 })
-          .toBuffer(),
-        medium: await light(drawn().resize({ width: MEDIUM, withoutEnlargement: true })),
-        large: await drawn().webp({ quality: 78 }).toBuffer(),
-      },
-    };
+    const { width, height } = info;
+    const medium = await light(upright().resize({ width: Math.min(width, MEDIUM) }));
+    const small = await upright()
+      .resize({ ...SMALL, fit: 'cover' })
+      .webp({ quality: 70 })
+      .toBuffer();
+    const { dominant } = await sharp(small).stats();
+    const hex = [dominant.r, dominant.g, dominant.b].map((c) => c.toString(16).padStart(2, '0'));
+    return { width, height, color: `#${hex.join('')}`, sizes: { small, medium, large } };
   } catch (error) {
     if (error instanceof Problem) throw error;
     throw refuse('One of those isn’t a photo we can read. Use JPG, PNG or WebP.');

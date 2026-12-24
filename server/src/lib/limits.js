@@ -4,9 +4,11 @@ const HOUR = 60;
 
 // A whole hostel can share one IP address, so limits by address are loose and short.
 // The strict ones are per person.
+export const addressOf = (config, req) =>
+  ipKeyGenerator((config.behindCloudflare && req.get('cf-connecting-ip')) || req.ip);
+
 export function createLimits(config) {
-  const address = (req) =>
-    ipKeyGenerator((config.behindCloudflare && req.get('cf-connecting-ip')) || req.ip);
+  const address = (req) => addressOf(config, req);
   const person = (req) => (req.user ? String(req.user._id) : address(req));
   const account = (req) =>
     typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : address(req);
@@ -32,17 +34,19 @@ export function createLimits(config) {
       limit(10, 15, (req) => `${account(req)} ${address(req)}`, guessed, failures),
       limit(50, HOUR, account, guessed, failures),
     ],
-    codes: limit(
-      (req) => (req.user ? 10 : 200),
-      HOUR,
-      person,
-      'That’s a lot of codes. Try again in an hour.',
-    ),
+    codes: [
+      limit(10, HOUR, person, 'That’s a lot of codes. Try again in an hour.', {
+        skip: (req) => !req.user,
+      }),
+      limit(120, 5, address, 'That’s a lot of codes for one network. Wait five minutes.', {
+        skip: (req) => Boolean(req.user),
+      }),
+    ],
     posts: limit(100, HOUR, person, 'That’s a lot of posting. Take a break for an hour.'),
     changes: limit(100, HOUR, person, 'That’s a lot of changes. Take a break for an hour.'),
     messages: limit(60, 1, person, 'You’re sending messages very fast. Wait a minute.'),
-    reports: limit(30, HOUR, person, 'That’s a lot of reports. Try again in an hour.'),
-    feedback: limit(30, HOUR, person, 'That’s a lot of feedback. Try again in an hour.'),
+    reports: limit(10, HOUR, person, 'That’s a lot of reports. Try again in an hour.'),
+    feedback: limit(10, HOUR, person, 'That’s a lot of feedback. Try again in an hour.'),
     secrets: limit(20, HOUR, person, 'Too many tries. Wait an hour.', failures),
   };
 }

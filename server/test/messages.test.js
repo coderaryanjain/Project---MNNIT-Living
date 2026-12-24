@@ -135,6 +135,18 @@ test('a message sent again after a dropped connection is stored once', async () 
   assert.equal((await inbox(seller))[0].unread, 2);
 });
 
+test('a message sent again much later changes nothing', async () => {
+  const chat = await first();
+  const late = words('Can you do 2,500?');
+  const path = `/api/conversations/${chat}/messages`;
+  await buyer.post(path, late);
+  for (let i = 0; i < 22; i += 1) await seller.post(path, words(`Line ${i}`));
+  assert.equal((await buyer.post(path, late)).status, 201);
+  const [mine] = await inbox(buyer);
+  assert.deepEqual([mine.unread, mine.last.text], [22, 'Line 21']);
+  assert.equal((await inbox(seller))[0].unread, 0);
+});
+
 test('history comes back in order, a page at a time', async () => {
   const chat = await first('0');
   for (let i = 1; i < 65; i += 1) {

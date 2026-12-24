@@ -22,6 +22,7 @@ export async function fileReport(site, req, { kind, target, about, title }) {
   await Report.create({ kind, target, about, title, reporter, reason, details });
   const to = site.config.feedbackEmail;
   if (to) {
-    site.mail.report(to, { kind, title, reason: reasonName(reason), details }).catch(console.error);
+    const about = { kind, title, reason: reasonName(reason), details };
+    site.afterwards(site.mail.report(to, about));
   }
 }

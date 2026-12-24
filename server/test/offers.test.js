@@ -190,6 +190,20 @@ test('an acceptance cut short halfway can be finished or undone', async (t) => {
   assert.equal((await answer(seller, mine, 'accept')).status, 409);
 });
 
+test('if the offer is answered elsewhere at that moment, the reservation is given back', async (t) => {
+  const mine = await open(buyer, 2500);
+  const update = Listing.updateOne.bind(Listing);
+  const meanwhile = async (...args) => {
+    const done = await update(...args);
+    await Message.updateOne({ _id: mine.id }, { 'offer.status': 'declined' });
+    return done;
+  };
+  t.mock.method(Listing, 'updateOne', meanwhile, { times: 1 });
+  assert.equal((await answer(seller, mine, 'accept')).status, 409);
+  const { status, deal } = await stored();
+  assert.deepEqual([status, deal], ['available', undefined]);
+});
+
 test('free, reserved, sold, hidden and deleted things take no offers', async () => {
   const { chat } = await open();
   const cases = [

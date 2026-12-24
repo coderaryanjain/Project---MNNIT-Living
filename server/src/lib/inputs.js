@@ -6,8 +6,8 @@ import { Problem } from './errors.js';
 /* eslint-disable no-control-regex */
 const invisible =
   /[\u0000-\u0008\u000b-\u001f\u007f\u00ad\u115f\u1160\u200b\u202a-\u202e\u2060\u2066-\u2069\u2800\u3164\ufeff\uffa0]/g;
-// Joiners stay, because Hindi and emoji need them. But they aren't enough on their own.
-const visible = /[\p{L}\p{M}\p{N}\p{P}\p{S}]/u;
+// Joiners and marks stay, because Hindi and emoji need them. But they aren't enough on their own.
+const visible = /[\p{L}\p{N}\p{P}\p{S}]/u;
 const tidyLine = (text) => text.normalize('NFC').replace(/\s+/g, ' ').replace(invisible, '').trim();
 const tidyText = (text) =>
   text

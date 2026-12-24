@@ -1,8 +1,9 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
+import { connect } from 'node:net';
 import sharp from 'sharp';
-import { listingForm, photo, startSite, until } from './helpers.js';
+import { listingForm, pause, photo, startSite, until } from './helpers.js';
 import { Listing } from '../src/models/Listing.js';
 import { User } from '../src/models/User.js';
 
@@ -149,6 +150,10 @@ test('photos are kept in three sizes, and a busy one stays light enough for a ph
     sizes[size] = `${width}x${height}`;
   }
   assert.deepEqual(sizes, { small: '480x600', medium: '760x1013', large: '1200x1600' });
+  // A very tall one is never wider in the middle size than in the large one.
+  const tall = (await post({}, [await photo(800, 6000)])).photos[0];
+  assert.deepEqual([tall.width, tall.height], [213, 1600]);
+  assert.equal((await sharp(await stored(tall.medium)).metadata()).width, 213);
   assert.ok((await stored(photos[1].medium)).length <= 110 * 1024);
 });
 
@@ -162,14 +167,51 @@ test('things that are not photos are refused', async () => {
 });
 
 test('a small file that opens into something enormous is refused, a big phone photo is not', async () => {
-  const flat = { width: 5200, height: 5200, channels: 4, background: '#33669980' };
+  const flat = { width: 3300, height: 3300, channels: 4, background: '#33669980' };
   const answer = await seller.post(
     '/api/listings',
     listingForm({}, [await sharp({ create: flat }).png().toBuffer()]),
   );
   assert.equal(answer.status, 400);
   assert.match(answer.body.fields.photos, /too big to open/);
-  await post({}, [await photo(6000, 4000)]);
+  await post({}, [await photo(4032, 3024)]);
+});
+
+test('kinds of picture that need far more memory than their size are not opened', async () => {
+  const flat = { width: 64, height: 64, channels: 3, background: '#336699' };
+  for (const kind of ['avif', 'gif', 'tiff']) {
+    const file = await sharp({ create: flat }).toFormat(kind).toBuffer();
+    const answer = await seller.post('/api/listings', listingForm({}, [file]));
+    assert.equal(answer.status, 400, kind);
+    assert.match(answer.body.fields.photos, /isn’t a photo we can read/);
+  }
+});
+
+test('an upload leaves nothing behind when the connection drops at its very end', async () => {
+  // Big enough to be still on its way to the disk when the connection goes.
+  const packed = new Response(listingForm({}, [Buffer.alloc(5 * 1024 * 1024, 7)]));
+  const body = Buffer.from(await packed.arrayBuffer());
+  const { host, port, origin } = new URL(site.url);
+  const head = [
+    'POST /api/listings HTTP/1.1',
+    `Host: ${host}`,
+    `Origin: ${origin}`,
+    `Cookie: sid=${seller.jar.get('sid')}`,
+    `Content-Type: ${packed.headers.get('content-type')}`,
+    `Content-Length: ${body.length}`,
+  ];
+  for (let i = 0; i < 10; i += 1) {
+    await new Promise((resolve) => {
+      const socket = connect(port, '127.0.0.1', () => {
+        socket.write(Buffer.concat([Buffer.from(`${head.join('\r\n')}\r\n\r\n`), body]), () =>
+          socket.destroy(),
+        );
+      });
+      socket.once('close', resolve);
+    });
+  }
+  await pause(300);
+  await until(async () => !(await readdir(site.uploadDir)).length, 'the uploads to go');
 });
 
 test('uploads are cleared away once they have been dealt with', async () => {

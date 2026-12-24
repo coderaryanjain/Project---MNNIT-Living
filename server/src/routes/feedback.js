@@ -16,7 +16,7 @@ export function feedbackRoutes(site) {
     const from = req.user?.email ?? email;
     await Feedback.create({ user: req.user?._id, email: from || undefined, message });
     const to = site.config.feedbackEmail;
-    if (to) site.mail.feedback(to, { message, from }).catch(console.error);
+    if (to) site.afterwards(site.mail.feedback(to, { message, from }));
     res.status(201).json({ ok: true });
   });
   return router;

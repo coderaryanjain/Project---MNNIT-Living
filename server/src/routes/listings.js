@@ -133,7 +133,7 @@ export function listingRoutes(site) {
     }
     await refuseIfGone(req.user, () => removeListing(site, listing));
     await reply(listing);
-    return tellSeekers(site, listing, req.user, answering).catch(console.error);
+    return site.afterwards(tellSeekers(site, listing, req.user, answering));
   });
 
   router.patch('/:id', limits.posts, takePhotos, async (req, res) => {

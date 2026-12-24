@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import compression from 'compression';
 import express from 'express';
 import helmet from 'helmet';
+import { createAfterwards } from './lib/afterwards.js';
 import { notFound, sendProblem } from './lib/errors.js';
 import { createLimits } from './lib/limits.js';
 import { createMail } from './lib/mail.js';
@@ -27,7 +28,13 @@ const FOREVER = 'public, max-age=31536000, immutable';
 export function createSite(config, { mail = createMail(config) } = {}) {
   const app = express();
   const server = createServer(app);
-  const site = { config, mail, limits: createLimits(config), photos: createPhotos(config) };
+  const site = {
+    config,
+    mail,
+    limits: createLimits(config),
+    photos: createPhotos(config),
+    afterwards: createAfterwards(),
+  };
   site.live = createLive(server, site);
 
   const template = readTemplate(config);
@@ -87,8 +94,13 @@ export function createSite(config, { mail = createMail(config) } = {}) {
       }),
     async close() {
       const closed = site.live.close();
-      server.closeAllConnections();
+      // Whoever is in the middle of something gets a moment to finish.
+      const idle = setInterval(() => server.closeIdleConnections(), 50);
+      const enough = setTimeout(() => server.closeAllConnections(), 8000);
       await closed;
+      clearInterval(idle);
+      clearTimeout(enough);
+      await site.afterwards.finished();
     },
   };
 }

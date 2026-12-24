@@ -87,7 +87,7 @@ export function meRoutes(site) {
     const taken = await User.exists({ collegeEmail: form.email, _id: { $ne: req.user._id } });
     if (taken) refuseEmail('That college address is on another account.');
     const details = { purpose: 'college', email: form.email, user: req.user._id };
-    res.json({ pending: await startCode(site, res, details) });
+    res.json({ pending: await startCode(site, req, res, details) });
   });
 
   router.post('/email', limits.secrets, limits.codes, async (req, res) => {
@@ -96,7 +96,7 @@ export function meRoutes(site) {
     if (await User.exists({ email: form.email }))
       refuseEmail('That address already has an account.');
     const details = { purpose: 'email', email: form.email, user: req.user._id };
-    res.json({ pending: await startCode(site, res, details) });
+    res.json({ pending: await startCode(site, req, res, details) });
   });
 
   router.delete('/', limits.secrets, async (req, res) => {

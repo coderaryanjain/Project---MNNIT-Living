@@ -38,7 +38,7 @@ export function authRoutes(site) {
     }
     const passwordHash = await bcrypt.hash(form.password, config.hashRounds);
     const details = { purpose: 'signup', name: form.name, email: form.email, passwordHash };
-    res.json({ pending: await startCode(site, res, details) });
+    res.json({ pending: await startCode(site, req, res, details) });
   });
 
   router.post('/signin', limits.guesses, async (req, res) => {
@@ -57,7 +57,8 @@ export function authRoutes(site) {
 
   router.post('/forgot', limits.codes, async (req, res) => {
     const form = read(z.object({ email }), req.body);
-    res.json({ pending: await startCode(site, res, { purpose: 'reset', email: form.email }) });
+    const details = { purpose: 'reset', email: form.email };
+    res.json({ pending: await startCode(site, req, res, details) });
   });
 
   router.get('/pending', async (req, res) => {
@@ -119,7 +120,7 @@ const finish = {
     await refuseTaken('That address already has an account.', () =>
       User.updateOne({ _id: user }, { email, ...badge }),
     );
-    site.mail.emailChanged(before.email, email).catch(console.error);
+    site.afterwards(site.mail.emailChanged(before.email, email));
     return User.findById(user);
   },
 };

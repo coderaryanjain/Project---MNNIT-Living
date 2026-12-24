@@ -1,7 +1,8 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startSite, until } from './helpers.js';
-import { alertsPerDay } from '../src/lib/budget.js';
+import { dayInIndia } from '../../shared/format.js';
+import { alertsPerDay, alertsPerPerson } from '../src/lib/budget.js';
 import { Code } from '../src/models/Code.js';
 import { Day } from '../src/models/Day.js';
 
@@ -53,18 +54,53 @@ test('wrong passwords from elsewhere lock nobody out, and guessing from everywhe
   assert.equal((await guess('10.1.0.7')).status, 429);
 });
 
-test('one inbox gets five codes an hour and twenty a day at most', async () => {
+const joinFrom = (email, network) =>
+  site.visitor().post('/api/auth/signup', { name: 'Many', email, password }, at(network));
+
+test('from one network an inbox gets five codes an hour and ten a day', async () => {
   const email = 'many@example.com';
-  const ask = () =>
-    site.visitor().post('/api/auth/signup', { name: 'Many', email, password }, at('10.2.0.1'));
-  for (let i = 0; i < 5; i += 1) assert.equal((await ask()).status, 200);
-  assert.match((await ask()).body.error, /in an hour/);
+  for (let i = 0; i < 5; i += 1) {
+    assert.equal((await joinFrom(email, '10.2.0.1')).status, 200);
+  }
+  assert.match((await joinFrom(email, '10.2.0.1')).body.error, /in an hour/);
+  // That doesn't keep its owner out.
+  assert.equal((await joinFrom(email, '10.2.0.2')).status, 200);
 
   await Code.updateMany({ email }, { sentAt: new Date(Date.now() - 2 * 60 * 60 * 1000) });
-  assert.equal((await ask()).status, 200);
-  await Code.updateOne({ email }, { sends: 15 });
-  assert.match((await ask()).body.error, /tomorrow/);
-  assert.equal(site.mailTo(email).length, 6);
+  assert.equal((await joinFrom(email, '10.2.0.1')).status, 200);
+  await Code.updateOne({ email }, { sends: 5 });
+  assert.match((await joinFrom(email, '10.2.0.1')).body.error, /tomorrow/);
+  assert.equal(site.mailTo(email).length, 7);
+});
+
+test('from everywhere together it gets twenty an hour', async () => {
+  const email = 'swamped@example.com';
+  for (const last of [3, 4, 5, 6]) {
+    await times(5, () => joinFrom(email, `10.2.0.${last}`));
+  }
+  assert.equal(site.mailTo(email).length, 20);
+  assert.match((await joinFrom(email, '10.2.0.7')).body.error, /in an hour/);
+});
+
+test('codes that could not be sent do not count', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const email = 'mail.was.down@example.com';
+  site.unreachable.add(email);
+  for (let i = 0; i < 6; i += 1) {
+    assert.equal((await joinFrom(email, '10.2.1.1')).status, 502);
+  }
+  site.unreachable.delete(email);
+  assert.equal((await joinFrom(email, '10.2.1.1')).status, 200);
+});
+
+test('a flood of requests for codes stops its network for five minutes at most', async () => {
+  const forgot = (i, network) =>
+    site.visitor().post('/api/auth/forgot', { email: `nobody${i}@example.com` }, at(network));
+  await times(120, (i) => forgot(i, '10.2.2.1'));
+  const stopped = await forgot(121, '10.2.2.1');
+  assert.equal(stopped.status, 429);
+  assert.ok(Number(stopped.headers.get('retry-after')) <= 300);
+  assert.equal((await forgot(122, '10.2.2.2')).status, 200);
 });
 
 test('asking many times at the same moment does not get around that', async () => {
@@ -96,8 +132,8 @@ test('everything else that writes has a limit of its own, for each person', asyn
     [100, 'patch', item],
     [100, 'post', `${item}/status`],
     [60, 'post', `${item}/messages`],
-    [30, 'post', `${item}/report`],
-    [30, 'post', '/api/feedback'],
+    [10, 'post', `${item}/report`],
+    [10, 'post', '/api/feedback'],
     [20, 'post', '/api/me/password'],
   ]) {
     const [busy, calm] = [await site.person(), await site.person()];
@@ -119,12 +155,35 @@ test('alerts stop for the day before they use up the emails that codes need', as
   };
   await ask();
   await until(() => site.mailTo(seller.email).length === 1, 'the alert');
-  await Day.updateMany({}, { alerts: alertsPerDay });
+  await Day.updateOne({ day: dayInIndia(), by: '' }, { alerts: alertsPerDay });
   await ask();
   await member('late.joiner@example.com', '10.4.0.1');
   assert.equal(site.mailTo(seller.email).length, 1);
 
-  await Day.updateMany({}, { day: '2026-01-01' });
+  await Day.deleteMany({});
   await ask();
   await until(() => site.mailTo(seller.email).length === 2, 'the next day’s alert');
+});
+
+test('an alert that fails does not count, and nobody can use up everyone else’s', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const [seller, noisy, calm] = [await site.person(), await site.person(), await site.person()];
+  const used = async () => (await Day.findOne({ day: dayInIndia(), by: '' }))?.alerts ?? 0;
+  const ask = async (who) => {
+    const { id } = await site.listing(seller);
+    await who.post(`/api/listings/${id}/messages`, { text: 'Hi', clientId: id });
+  };
+  const before = await used();
+  site.unreachable.add(seller.email);
+  await ask(noisy);
+  await until(() => console.error.mock.callCount(), 'the failure');
+  await until(async () => (await used()) === before, 'the count to go back');
+  site.unreachable.delete(seller.email);
+
+  await Day.updateOne({ day: dayInIndia(), by: noisy.id }, { alerts: alertsPerPerson });
+  await ask(noisy);
+  await ask(calm);
+  await until(() => site.mailTo(seller.email).length, 'the alert');
+  assert.equal(site.mailTo(seller.email).length, 1);
+  assert.equal(await used(), before + 1);
 });
