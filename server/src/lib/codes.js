@@ -127,12 +127,16 @@ async function deliver(site, record, token) {
   try {
     await (usable
       ? site.mail.code(email, code, purpose)
-      : site.mail.alreadyJoined(email, owner.email));
+      : site.mail.alreadyJoined(email, owner.email === email ? email : hint(owner.email)));
   } catch (error) {
     await lost(error);
     throw new Problem(502, 'We couldn’t send the email. Try again in a minute.');
   }
 }
+
+// Enough to remind its owner of which address it is, and too little for anyone else.
+const hint = (address) =>
+  address.replace(/^(.)(?:.*(.))?@/, (_, first, last = '') => `${first}…${last}@`);
 
 async function checkFlood({ email, purpose, from }, coming = 0) {
   const sent = await Code.find({ email, purpose });

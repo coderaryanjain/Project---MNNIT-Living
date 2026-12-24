@@ -132,7 +132,7 @@ test('what people delete still counts as having happened', async () => {
 
   // When everyone in a chat has gone, the chat goes too.
   for (const person of [rohan, priya, rahul]) {
-    await person.post('/api/me/delete-code');
+    await person.post('/api/me/code', { purpose: 'delete' });
     const { status } = await person.del('/api/me', { code: site.codeFor(person.email) });
     assert.equal(status, 200);
   }

@@ -77,7 +77,7 @@ test('a half-filled listing, its photo and a tapped heart survive the way throug
   await expect(form.locator('.listing-title')).toHaveText('Through Google');
 });
 
-test('a college address opens the account it is on once its owner has said so', async ({
+test('a college address opens the account it is on once that is turned on in Settings', async ({
   site,
   visit,
 }) => {
@@ -86,25 +86,87 @@ test('a college address opens the account it is on once its owner has said so', 
   await person.post('/api/me/college-email', { email: college });
   await person.post('/api/auth/confirm', { code: site.codeFor(college) });
 
-  const page = await visit('/signin?next=%2Fwanted');
+  const page = await visit('/signin?next=%2Fme%2Fsettings');
   await goThrough(page, site, { email: college });
-  await expect(page.locator('.auth-lead')).toContainText(`${college} is on an account here`);
-  // Someone else may have borrowed it for the badge.
-  await expect(page.getByRole('link', { name: 'tell us' })).toHaveAttribute('href', '/feedback');
+  const lead = page.locator('.auth-lead');
+  await expect(lead).toContainText('on an account here, but only for its badge');
+  // Anyone could be sitting here next, and the account may not even be theirs.
+  await expect(lead).not.toContainText(college);
+  await expect(lead.getByRole('link', { name: 'tell us' })).toHaveAttribute('href', '/feedback');
   expect(await problems(page)).toEqual([]);
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
-  await page.getByLabel('Let Google open it from now on').check();
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page).toHaveURL('/wanted');
-  await expect(page.getByText('From now on Google opens your account too.')).toBeVisible();
-  await page.goto('/me/settings');
-  await expect(page.getByText('Google opens your account with it too')).toBeVisible();
+  await expect(page).toHaveURL('/me/settings');
 
-  await page.context().clearCookies();
-  await page.goto('/signin?next=%2Fwanted');
-  await goThrough(page, site, { email: college });
-  await expect(page).toHaveURL('/wanted');
+  const part = page.getByRole('region', { name: 'Verified student' });
+  const dialog = page.getByRole('dialog');
+  const turnOn = async (typed) => {
+    await dialog.getByLabel('Your password').fill(typed);
+    await dialog.getByRole('button', { name: 'Turn it on' }).click();
+  };
+  await part.getByRole('button', { name: 'Turn it on' }).click();
+  await expect(dialog).toContainText(college);
+  expect(await problems(page)).toEqual([]);
+  await turnOn('not this one');
+  await expect(dialog.locator('.field-error')).toBeVisible();
+  await turnOn(password);
+  await expect(dialog).toBeHidden();
+  await expect(part.getByRole('button', { name: 'Turn it off' })).toBeVisible();
+
+  const other = await visit('/signin?next=%2Fwanted');
+  await goThrough(other, site, { email: college });
+  await expect(other).toHaveURL('/wanted');
+
+  await part.getByRole('button', { name: 'Turn it off' }).click();
+  await expect(part.getByRole('button', { name: 'Turn it on' })).toBeVisible();
+  await part.getByRole('button', { name: 'Take the address off' }).click();
+  await expect(dialog).toContainText('loses the badge');
+  await dialog.getByRole('button', { name: 'Take it off' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(part.getByLabel('College email')).toBeVisible();
+  await page.goto(`/people/${person.id}`);
+  await expect(page.getByRole('heading', { name: 'Priya Verma' })).toBeVisible();
+  await expect(page.getByText('Verified student')).toHaveCount(0);
+});
+
+test('without a password that takes a code, and a college address comes with a warning', async ({
+  site,
+  visit,
+}) => {
+  const [email, college] = ['code.instead@example.com', 'made.up.code.instead@mnnit.ac.in'];
+  const page = await visit('/signin');
+  await goThrough(page, site, { email, name: 'Asha' });
+  await page.getByRole('button', { name: 'Join', exact: true }).click();
+  await expect(page).toHaveURL('/');
+  await page.goto('/me/settings');
+  const signIn = page.getByRole('region', { name: 'Sign-in email' });
+  await expect(signIn).toContainText('Set a password below first');
+  await expect(signIn).not.toContainText('graduate');
+  await User.updateOne({ email }, { collegeEmail: college });
+  await page.reload();
+  const part = page.getByRole('region', { name: 'Verified student' });
+  const dialog = page.getByRole('dialog');
+  await part.getByRole('button', { name: 'Turn it on' }).click();
+  await dialog.getByRole('button', { name: 'Send me a code' }).click();
+  await expect(dialog.getByLabel('Code')).toBeVisible();
+  await dialog.getByLabel('Code').fill(site.codeFor(email));
+  await dialog.getByRole('button', { name: 'Turn it on' }).click();
+  await expect(part.getByRole('button', { name: 'Turn it off' })).toBeVisible();
+
+  // Once this one stops working, neither Google nor the reset email would let them in.
+  const student = await visit('/signin');
+  await goThrough(student, site, { email: 'made.up.fresher@mnnit.ac.in', name: 'Meera' });
+  await student.getByRole('button', { name: 'Join', exact: true }).click();
+  await expect(student).toHaveURL('/');
+  await student.goto('/me/settings');
+  await expect(student.getByRole('region', { name: 'Sign-in email' })).toContainText(
+    'College addresses stop working after you graduate',
+  );
+  // It's what they sign in with, so there's nothing to turn on or take off.
+  const badge = student.getByRole('region', { name: 'Verified student' });
+  await expect(badge).toContainText('made.up.fresher@mnnit.ac.in');
+  await expect(badge.getByRole('button')).toHaveCount(0);
 });
 
 test('changing your mind at Google is fine, and email still works', async ({ site, visit }) => {

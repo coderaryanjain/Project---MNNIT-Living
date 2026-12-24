@@ -5,7 +5,7 @@ import { safeNext } from '../../../shared/next.js';
 import { addAccount, opensWith, ownerOf, tripsOf } from '../lib/accounts.js';
 import { clearCookie, readCookie, setCookie } from '../lib/cookies.js';
 import { Problem } from '../lib/errors.js';
-import { email, name, read } from '../lib/inputs.js';
+import { name, read } from '../lib/inputs.js';
 import { openSession } from '../lib/sessions.js';
 import { hash, newToken } from '../lib/tokens.js';
 import { meView } from '../lib/views.js';
@@ -63,43 +63,42 @@ export function googleRoutes(site) {
       if (typeof state !== 'string') return 'failed';
       const found = await Trip.findOneAndDelete({ ...tripsOf(req), state: hash(state) });
       if (!found) return 'failed';
-      const { browser, nonce } = Object.assign(trip, found.toObject());
+      const { browser: before, nonce } = Object.assign(trip, found.toObject());
       if (error) return error === 'access_denied' ? 'cancelled' : 'failed';
 
       const { checked, ...person } = await google.whoIs(code, nonce);
       if (!checked) return 'unverified';
       const user = await ownerOf(person.email);
-      const back = { browser, ...person, expiresAt: Date.now() + LIFE };
-      if (user && !opensWith(user, person.email)) {
-        await Trip.create({ ...back, account: user._id });
-        return 'badge';
-      }
+      if (user && !opensWith(user, person.email)) return 'badge';
       if (user?.suspended) return 'suspended';
-      if (user) await openSession(site, res, user);
-      else if (config.studentsOnly && !isCollegeEmail(person.email)) return 'students';
-      else await Trip.create(back);
+      if (user) {
+        await openSession(site, res, user);
+        return '';
+      }
+      if (config.studentsOnly && !isCollegeEmail(person.email)) return 'students';
+      // The cookie gets a new value now that it leads to a name and an address. On a shared computer
+      // someone may have put in one they know, and be waiting for this. Other tabs move along.
+      const browser = newToken();
+      await Trip.updateMany({ browser: before }, { browser: hash(browser) });
+      await Trip.create({ browser: hash(browser), ...person, expiresAt: Date.now() + LIFE });
+      setCookie(res, config, 'trip', browser, LIFE);
       return '';
     }),
   );
 
-  // Who this browser came back from Google with last: someone new, unless `which` says otherwise.
-  const last = (req, which) => {
-    const back = { ...tripsOf(req), email: { $ne: null }, account: null, ...which };
-    return Trip.findOne(back).sort({ _id: -1 });
-  };
+  // The last one this browser came back from Google with.
+  const newcomer = (req, email = { $ne: null }) =>
+    Trip.findOne({ ...tripsOf(req), email }).sort({ _id: -1 });
 
   router.get('/new', async (req, res) => {
-    const [trip, known] = await Promise.all([last(req), last(req, { account: { $ne: null } })]);
-    res.json({
-      pending: trip && { name: trip.name, email: trip.email },
-      ...(known && { badge: { email: known.email } }),
-    });
+    const trip = await newcomer(req);
+    res.json({ pending: trip && { name: trip.name, email: trip.email } });
   });
 
   router.post('/new', async (req, res) => {
-    const form = read(z.object({ name, email: email.optional() }), req.body);
+    const form = read(z.object({ name, email: z.string().max(300).optional() }), req.body);
     // The address they were shown, because another tab may have come back with another one since.
-    const trip = await last(req, form.email && { email: form.email });
+    const trip = await newcomer(req, form.email);
     if (!trip) throw new Problem(410, 'That took too long. Start again with the Google button.');
     const user = await join({ name: form.name, email: trip.email });
     if (user.suspended) throw new Problem(403, 'That account can’t be used right now.');

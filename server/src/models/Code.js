@@ -5,7 +5,7 @@ const DAY = 24 * 60 * 60;
 const schema = new Schema({
   purpose: {
     type: String,
-    enum: ['signup', 'reset', 'college', 'email', 'delete'],
+    enum: ['signup', 'reset', 'college', 'email', 'delete', 'google'],
     required: true,
   },
   email: { type: String, required: true, index: true },

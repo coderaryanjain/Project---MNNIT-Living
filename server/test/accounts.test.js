@@ -249,6 +249,16 @@ test('a college address can be added later, once', async () => {
   assert.equal(done.body.user.verified, true);
   assert.equal(done.body.user.email, 'later@example.com');
 
+  // Whoever has that inbox and tries to join hears of the account, but not all of its address.
+  await site.visitor().post('/api/auth/signup', {
+    name: 'Someone',
+    email: 'made.up.later@mnnit.ac.in',
+    password,
+  });
+  const { text } = site.mailTo('made.up.later@mnnit.ac.in').at(-1);
+  assert.match(text, /Sign in with l…r@example\.com/);
+  assert.doesNotMatch(text, /later@example\.com/);
+
   const other = await join('other@example.com');
   const taken = await other.post('/api/me/college-email', { email: 'made.up.later@mnnit.ac.in' });
   assert.equal(taken.status, 400);

@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { dayInIndia } from '../../../shared/format.js';
-import { LIMITS } from '../../../shared/limits.js';
+import { isCollegeEmail, LIMITS } from '../../../shared/limits.js';
 import { Dialog } from '../components/Dialog.jsx';
 import { Field, FieldGroup } from '../components/Field.jsx';
 import { CodeField, EmailField, Form, PasswordField, TextField } from '../components/Form.jsx';
@@ -166,18 +166,7 @@ function useSendCode(path, start, back = '') {
 
 function College({ user }) {
   const form = useSendCode('/me/college-email', { email: '' });
-  if (user.verified) {
-    return (
-      <>
-        <Badge />
-        <p className="muted">
-          Confirmed with {user.collegeEmail}. Only you can see the address.
-          {user.collegeOpens &&
-            ' Google opens your account with it too, until you change your password.'}
-        </p>
-      </>
-    );
-  }
+  if (user.verified) return <Confirmed user={user} />;
   return (
     <Form form={form} button="Send a code">
       <EmailField
@@ -187,6 +176,85 @@ function College({ user }) {
         hint="Confirm your @mnnit.ac.in address and your name gets the badge. Nobody sees the address."
       />
     </Form>
+  );
+}
+
+function Confirmed({ user }) {
+  const { collegeEmail, collegeOpens } = user;
+  const { google } = useMe();
+  const [asking, setAsking] = useState('');
+  const close = () => setAsking('');
+  const changed = (words) => (answer) => {
+    updateUser(answer.user);
+    close();
+    say(words);
+  };
+  const turnedOn = changed('Google opens your account with it from now on.');
+  const turnOff = useForm(
+    {},
+    { send: () => del('/me/google'), done: changed('Google doesn’t open it with that any more.') },
+  );
+  const takeOff = useForm(
+    {},
+    {
+      send: () => del('/me/college-email'),
+      done: (answer) => {
+        changed('It’s off.')(answer);
+        refreshLists();
+        cache.invalidateQueries({ queryKey: ['listing'] });
+      },
+    },
+  );
+  return (
+    <>
+      <Badge />
+      <p className="muted">Confirmed with {collegeEmail}. Only you can see the address.</p>
+      {/* If they sign in with it there's nothing to choose. */}
+      {collegeEmail !== user.email && (
+        <>
+          {google && (
+            <p className="settings-google">
+              {collegeOpens
+                ? 'Google opens your account with it too.'
+                : 'Google doesn’t open your account with it, unless you turn that on.'}
+            </p>
+          )}
+          <div className="settings-leave">
+            {google && (
+              <button
+                type="button"
+                className="plain"
+                disabled={turnOff.busy}
+                onClick={() => (collegeOpens ? turnOff.submit() : setAsking('google'))}
+              >
+                {collegeOpens ? 'Turn it off' : 'Turn it on'}
+              </button>
+            )}
+            <button type="button" className="plain" onClick={() => setAsking('off')}>
+              Take the address off
+            </button>
+          </div>
+        </>
+      )}
+      <Dialog open={asking === 'google'} onClose={close} title="Let Google open your account?">
+        <p className="settings-lead">
+          Whoever is signed in to Google as <strong>{collegeEmail}</strong> gets into your account
+          then. Only turn it on if that’s you.
+        </p>
+        <Prove
+          user={user}
+          purpose="google"
+          button="Turn it on"
+          send={(proof) => post('/me/google', proof)}
+          done={turnedOn}
+        />
+      </Dialog>
+      <Dialog open={asking === 'off'} onClose={close} title="Take the address off?">
+        <Form form={takeOff} button="Take it off">
+          <p>Your name loses the badge. To get it back you’d have to confirm an address again.</p>
+        </Form>
+      </Dialog>
+    </>
   );
 }
 
@@ -223,8 +291,10 @@ function ChangeEmail({ user }) {
   if (!user.hasPassword) {
     return (
       <p>
-        You sign in with <strong>{user.email}</strong> through Google. Set a password below first if
-        you want to change it.
+        You sign in with <strong>{user.email}</strong> through Google.{' '}
+        {isCollegeEmail(user.email)
+          ? 'College addresses stop working after you graduate. So before then, set a password below and change to another one here.'
+          : 'Set a password below first if you want to change it.'}
       </p>
     );
   }
@@ -322,28 +392,36 @@ function Leave({ user }) {
           Your listings, photos and saved things go for good. People you’ve talked to keep the chat,
           without your name.
         </p>
-        {user.hasPassword ? <DeleteByPassword /> : <DeleteByCode email={user.email} />}
+        <Prove
+          user={user}
+          purpose="delete"
+          button="Delete it all"
+          send={(proof) => leave(() => del('/me', proof))}
+        />
       </Dialog>
     </>
   );
 }
 
-const useDelete = (start) => useForm(start, { send: (values) => leave(() => del('/me', values)) });
+// That it's really them, for the things nobody else should do at a computer they left open: by
+// their password, or by a code if they joined with Google and have none. `send` gets it.
+const Prove = ({ user, ...rest }) =>
+  user.hasPassword ? <ByPassword {...rest} /> : <ByCode email={user.email} {...rest} />;
 
-function DeleteByPassword() {
-  const form = useDelete({ password: '' });
+function ByPassword({ button, send, done }) {
+  const form = useForm({ password: '' }, { send, done });
   return (
-    <Form form={form} button="Delete it all">
+    <Form form={form} button={button}>
       <PasswordField form={form} label="Your password" />
     </Form>
   );
 }
 
-function DeleteByCode({ email }) {
+function ByCode({ email, purpose, button, send, done }) {
   const [resendAt, setResendAt] = useState(null);
   const sent = ({ pending }) => setResendAt(Date.now() + pending.resendIn * 1000);
-  const ask = useForm({}, { send: () => post('/me/delete-code'), done: sent });
-  const form = useDelete({ code: '' });
+  const ask = useForm({}, { send: () => post('/me/code', { purpose }), done: sent });
+  const form = useForm({ code: '' }, { send, done });
   if (resendAt === null) {
     return (
       <Form form={ask} button="Send me a code">
@@ -355,7 +433,7 @@ function DeleteByCode({ email }) {
   }
   return (
     <>
-      <Form form={form} button="Delete it all">
+      <Form form={form} button={button}>
         <p>
           We sent a 6-digit code to <strong>{email}</strong>. It may land in spam.
         </p>

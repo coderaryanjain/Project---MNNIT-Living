@@ -2,12 +2,14 @@ import bcrypt from 'bcrypt';
 import { Router } from 'express';
 import { z } from 'zod';
 import { COLLEGE_DOMAIN, isCollegeEmail } from '../../../shared/limits.js';
-import { addAccount, ALREADY, badge, letGoogleIn } from '../lib/accounts.js';
+import { addAccount, ALREADY, badge, tripsOf } from '../lib/accounts.js';
 import { findCode, pendingCode, resendCode, spendCode, startCode } from '../lib/codes.js';
+import { clearCookie } from '../lib/cookies.js';
 import { Problem } from '../lib/errors.js';
 import { code, email, name, password, read } from '../lib/inputs.js';
 import { closeSession, closeSessions, openSession } from '../lib/sessions.js';
 import { meView } from '../lib/views.js';
+import { Trip } from '../models/Trip.js';
 import { User } from '../models/User.js';
 import { googleRoutes } from './google.js';
 
@@ -15,8 +17,6 @@ const joinForm = z.object({ name, email, password });
 const signInForm = z.object({
   email,
   password: z.string('Type your password.').min(1, 'Type your password.').max(200),
-  // They've just been at Google with their college address, and want that to be enough next time.
-  google: z.boolean().optional().catch(false),
 });
 
 export function authRoutes(site) {
@@ -25,6 +25,9 @@ export function authRoutes(site) {
 
   router.post('/signout', async (req, res) => {
     await closeSession(site, req, res);
+    // Nor does whoever comes next see who was about to join.
+    await Trip.deleteMany(tripsOf(req));
+    clearCookie(res, config, 'trip');
     res.json({ ok: true });
   });
 
@@ -57,9 +60,8 @@ export function authRoutes(site) {
     if (user.suspended) {
       throw new Problem(403, 'This account is suspended. Use the feedback page to ask about it.');
     }
-    const linked = form.google && { linked: await letGoogleIn(req, user) };
     await openSession(site, res, user);
-    res.json({ user: meView(user, config), ...linked });
+    res.json({ user: meView(user, config) });
   });
 
   router.post('/forgot', limits.codes, async (req, res) => {

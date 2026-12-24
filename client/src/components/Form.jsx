@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import { useFocusOnError } from '../lib/focus.js';
 import { Field } from './Field.jsx';
 import { Trouble } from './Trouble.jsx';
-import './Choices.css';
 import './Form.css';
 
 export function Form({ form, button, children }) {
@@ -38,18 +37,6 @@ export function TextField({ form, name, label, hint, ...rest }) {
     </Field>
   );
 }
-
-export const Tick = ({ form, name, children }) => (
-  <label className="choice form-tick">
-    <input
-      type="checkbox"
-      name={name}
-      checked={form.values[name]}
-      onChange={(event) => form.change({ [name]: event.target.checked })}
-    />
-    {children}
-  </label>
-);
 
 export const EmailField = (props) => (
   <TextField

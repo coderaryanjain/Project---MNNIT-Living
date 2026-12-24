@@ -105,23 +105,47 @@ export function meRoutes(site) {
     res.json({ pending: await startCode(site, req, res, details) });
   });
 
-  // Someone who joined with Google may have no password to prove it's them.
-  router.post('/delete-code', limits.codes, async (req, res) => {
+  // That it's really them, and not someone at a computer they left open: by the password, or by a
+  // code from their inbox if they joined with Google and have none.
+  async function prove(req, res, purpose) {
+    if (req.user.passwordHash) {
+      const form = read(z.object({ password: secret }), req.body);
+      return checkPassword(req.user, form.password, 'password');
+    }
+    const form = read(z.object({ code }), req.body);
+    const found = await findCode(req);
+    if (found.record.purpose !== purpose) throw new Problem(410, 'Ask for a code first.');
+    return spendCode(site, res, found, form.code);
+  }
+
+  router.post('/code', limits.codes, async (req, res) => {
     if (req.user.passwordHash) throw new Problem(400, 'Your account has a password. Use that.');
-    const details = { purpose: 'delete', email: req.user.email, user: req.user._id };
+    const { purpose } = read(z.object({ purpose: z.enum(['delete', 'google']) }), req.body);
+    const details = { purpose, email: req.user.email, user: req.user._id };
     res.json({ pending: await startCode(site, req, res, details) });
   });
 
+  const change = async (req, res, details) => {
+    const user = await User.findByIdAndUpdate(req.user._id, details, { returnDocument: 'after' });
+    res.json({ user: meView(user, config) });
+  };
+
+  // Whether Google opens the account with the college address too.
+  router.post('/google', limits.secrets, async (req, res) => {
+    const { email: usual, collegeEmail } = req.user;
+    if (!collegeEmail) throw new Problem(409, 'Confirm your college address first.');
+    await prove(req, res, 'google');
+    await change(req, res, { googleEmail: collegeEmail });
+    site.afterwards(site.mail.googleOpens(usual, collegeEmail));
+  });
+  router.delete('/google', (req, res) => change(req, res, { $unset: { googleEmail: 1 } }));
+
+  router.delete('/college-email', (req, res) =>
+    change(req, res, { $unset: { collegeEmail: 1, verifiedAt: 1, googleEmail: 1 } }),
+  );
+
   router.delete('/', limits.secrets, async (req, res) => {
-    if (req.user.passwordHash) {
-      const form = read(z.object({ password: secret }), req.body);
-      await checkPassword(req.user, form.password, 'password');
-    } else {
-      const form = read(z.object({ code }), req.body);
-      const found = await findCode(req);
-      if (found.record.purpose !== 'delete') throw new Problem(410, 'Ask for a code first.');
-      await spendCode(site, res, found, form.code);
-    }
+    await prove(req, res, 'delete');
     await removePerson(site, req.user);
     clearCookie(res, config, 'sid');
     res.json({ ok: true });

@@ -10,8 +10,6 @@ const schema = new Schema({
   next: String,
   email: { type: String, default: null },
   name: String,
-  // Set when the address is one that an account has only for its badge.
-  account: { type: Schema.Types.ObjectId, ref: 'User' },
   expiresAt: { type: Date, required: true, index: { expireAfterSeconds: 0 } },
 });
 
