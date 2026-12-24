@@ -13,7 +13,7 @@ export function Header() {
   const { pathname, search } = useLocation();
   const home = pathname === '/';
   // From one of the pages about signing in, on to wherever they were going before that.
-  const from = /^\/(signin|join|forgot|code)$/.test(pathname)
+  const from = /^\/(signin|join|forgot|code|welcome)$/.test(pathname)
     ? new URLSearchParams(search).get('next')
     : pathname + search;
 

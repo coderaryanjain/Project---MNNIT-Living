@@ -11,7 +11,7 @@ export async function enter(user) {
   claimDrafts(user.id);
   await claimForms(user.id);
   cache.removeQueries({ predicate: ({ queryKey }) => !['me', 'pending'].includes(queryKey[0]) });
-  cache.setQueryData(['me'], { user, unread: 0 });
+  cache.setQueryData(['me'], (me) => ({ ...me, user, unread: 0 }));
   await finishLater();
   cache.invalidateQueries({ queryKey: ['me'] });
 }

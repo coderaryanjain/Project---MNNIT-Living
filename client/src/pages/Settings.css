@@ -23,6 +23,10 @@
   margin-bottom: 20px;
 }
 
+.settings-resend {
+  margin-top: 12px;
+}
+
 .settings-choice {
   padding-inline: 0;
 }

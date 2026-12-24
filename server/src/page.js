@@ -70,7 +70,7 @@ async function describe(site, req) {
   return { title: `${title} | ${NAME}`, noindex: !open.has(req.path) };
 }
 
-const open = new Set(['/about', '/feedback', '/join']);
+const open = new Set(['/about', '/feedback', '/join', '/privacy']);
 const titles = [
   [/^\/wanted\/new$/, 'Post what you need'],
   [/^\/wanted\/[^/]+\/edit$/, 'Edit your post'],
@@ -83,7 +83,9 @@ const titles = [
   [/^\/code$/, 'Enter your code'],
   [/^\/signin$/, 'Sign in'],
   [/^\/forgot$/, 'Forgotten password'],
+  [/^\/welcome$/, 'Join'],
   [/^\/about$/, 'About'],
+  [/^\/privacy$/, 'Privacy'],
   [/^\/feedback$/, 'Feedback'],
   [/^\/admin$/, 'Reports'],
 ];

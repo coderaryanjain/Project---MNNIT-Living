@@ -6,6 +6,7 @@ import express from 'express';
 import helmet from 'helmet';
 import { createAfterwards } from './lib/afterwards.js';
 import { notFound, sendProblem } from './lib/errors.js';
+import { createGoogle } from './lib/google.js';
 import { createLimits } from './lib/limits.js';
 import { createMail } from './lib/mail.js';
 import { refuseOtherSites } from './lib/origin.js';
@@ -34,6 +35,7 @@ export function createSite(config, { mail = createMail(config) } = {}) {
   const site = {
     config,
     mail,
+    google: createGoogle(config),
     limits: createLimits(config),
     photos: createPhotos(config),
     afterwards: createAfterwards(),

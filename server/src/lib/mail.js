@@ -85,6 +85,7 @@ const reasons = {
   reset: 'Here is the code to set a new password:',
   college: 'Here is the code to confirm your college address:',
   email: 'Here is the code to confirm your new sign-in address:',
+  delete: 'Here is the code to delete your account:',
 };
 
 function asText(lines, link) {

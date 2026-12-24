@@ -9,6 +9,7 @@ export const meView = (user, config) => ({
   email: user.email,
   collegeEmail: user.collegeEmail ?? '',
   verified: Boolean(user.collegeEmail),
+  hasPassword: Boolean(user.passwordHash),
   course: user.course,
   year: user.year,
   spot: user.spot,

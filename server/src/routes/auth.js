@@ -2,12 +2,14 @@ import bcrypt from 'bcrypt';
 import { Router } from 'express';
 import { z } from 'zod';
 import { COLLEGE_DOMAIN, isCollegeEmail } from '../../../shared/limits.js';
+import { addAccount } from '../lib/accounts.js';
 import { findCode, pendingCode, resendCode, spendCode, startCode } from '../lib/codes.js';
 import { Problem } from '../lib/errors.js';
 import { code, email, name, password, read } from '../lib/inputs.js';
 import { closeSession, closeSessions, openSession } from '../lib/sessions.js';
 import { meView } from '../lib/views.js';
 import { User } from '../models/User.js';
+import { googleRoutes } from './google.js';
 
 const joinForm = z.object({ name, email, password });
 const signInForm = z.object({
@@ -25,6 +27,8 @@ export function authRoutes(site) {
   });
 
   router.use((req, res, next) => (req.method === 'GET' ? next() : limits.address(req, res, next)));
+
+  if (site.google) router.use('/google', googleRoutes(site));
 
   // Compared against when there is no such account, so both cases take equally long.
   const nobody = bcrypt.hash('nobody has this password', config.hashRounds);
@@ -72,6 +76,7 @@ export function authRoutes(site) {
   router.post('/confirm', async (req, res) => {
     const found = await findCode(req);
     const { purpose } = found.record;
+    if (!finish[purpose]) throw new Problem(410, 'Start again to get a new code.');
     const form = read(
       purpose === 'reset' ? z.object({ code, password }) : z.object({ code }),
       req.body,
@@ -88,12 +93,7 @@ export function authRoutes(site) {
 const finish = {
   signup: (site, { name, email, passwordHash }) =>
     refuseTaken('That address already has an account. Sign in instead.', () =>
-      User.create({
-        name,
-        email,
-        passwordHash,
-        ...(isCollegeEmail(email) && { collegeEmail: email }),
-      }),
+      addAccount({ name, email, passwordHash }),
     ),
 
   async reset(site, { email }, { password }, { user: reader, session }) {

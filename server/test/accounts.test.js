@@ -319,6 +319,14 @@ test('session tokens and codes are never stored as they are', async () => {
   assert.equal(everything.includes(password), false);
 });
 
+test('without its keys there is no trace of joining with Google', async () => {
+  const browser = site.visitor();
+  assert.equal((await browser.get('/api/me')).body.google, false);
+  for (const path of ['', '/callback', '/new']) {
+    assert.equal((await browser.get(`/api/auth/google${path}`)).status, 404, path);
+  }
+});
+
 test('the session cookie is locked down', async () => {
   const browser = site.visitor();
   await join('cookie@example.com');

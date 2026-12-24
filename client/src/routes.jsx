@@ -33,7 +33,9 @@ export const router = createBrowserRouter([
           { path: '/join', ...page(auth, 'Join') },
           { path: '/forgot', ...page(auth, 'Forgot') },
           { path: '/code', ...page(auth, 'EnterCode') },
+          { path: '/welcome', ...page(() => import('./pages/Welcome.jsx')) },
           { path: '/about', ...page(() => import('./pages/About.jsx')) },
+          { path: '/privacy', ...page(() => import('./pages/Privacy.jsx')) },
           { path: '/feedback', ...page(() => import('./pages/Feedback.jsx')) },
           { path: '/admin', ...page(() => import('./pages/Admin.jsx')) },
           {

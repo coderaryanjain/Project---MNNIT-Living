@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { Code } from '../models/Code.js';
 import { User } from '../models/User.js';
+import { ownerOf } from './accounts.js';
 import { clearCookie, readCookie, setCookie } from './cookies.js';
 import { Problem } from './errors.js';
 import { addressOf } from './limits.js';
@@ -105,7 +106,7 @@ async function deliver(site, record, token) {
   const code = newCode();
   const owner =
     purpose === 'signup'
-      ? await User.findOne({ $or: [{ email }, { collegeEmail: email }] })
+      ? await ownerOf(email)
       : purpose === 'reset' && (await User.findOne({ email }));
 
   // The page never says whether an address has an account. Only its inbox does.

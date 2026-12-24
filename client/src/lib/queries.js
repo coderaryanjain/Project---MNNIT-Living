@@ -27,7 +27,7 @@ async function askWho() {
 // `user` is undefined until we know, and null when nobody is signed in.
 export function useMe() {
   const { data } = useQuery({ queryKey: ['me'], queryFn: askWho, staleTime: Infinity });
-  return { user: data?.user, unread: data?.unread ?? 0 };
+  return { user: data?.user, unread: data?.unread ?? 0, google: Boolean(data?.google) };
 }
 
 export function useMarket(filters) {

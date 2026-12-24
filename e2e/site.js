@@ -1,22 +1,40 @@
+import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
+import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test as base } from '@playwright/test';
+import { startGoogle } from '../server/test/google.js';
 import { listingForm, photo, startSite } from '../server/test/helpers.js';
 
 export { expect };
 export const password = 'kettle and books';
+
+// Google sends people back to the site's own address, so that has to be known beforehand.
+const freePort = () =>
+  new Promise((resolve) => {
+    const server = createServer().listen(0, '127.0.0.1', () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
+  });
 
 export const test = base.extend({
   // Each worker gets the built site with its own database. `npm run test:web` builds it first.
   site: [
     // eslint-disable-next-line no-empty-pattern
     async ({}, use) => {
+      const google = await startGoogle();
+      const port = await freePort();
       const site = await startSite({
         clientDir: fileURLToPath(new URL('../client/dist', import.meta.url)),
         admins: ['admin@example.com'],
         feedbackEmail: 'owner-inbox@example.org',
+        google: google.settings,
+        url: `http://127.0.0.1:${port}`,
+        port,
       });
-      await use(site);
+      await use(Object.assign(site, { google }));
       await site.stop();
+      await google.stop();
     },
     { scope: 'worker' },
   ],
@@ -67,6 +85,14 @@ export async function member(site, email, name = 'Priya Verma') {
   await browser.post('/api/auth/signup', { name, email, password });
   const { body } = await browser.post('/api/auth/confirm', { code: site.codeFor(email) });
   return Object.assign(browser, { id: body.user.id, name, email });
+}
+
+// What would keep someone from using the page.
+export async function problems(page) {
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  return violations
+    .filter(({ impact }) => ['serious', 'critical'].includes(impact))
+    .map(({ id, nodes }) => `${new URL(page.url()).pathname} ${id}: ${nodes[0].html}`);
 }
 
 let admin;

@@ -5,12 +5,12 @@ import { dayInIndia } from '../../../shared/format.js';
 import { COLLEGE_DOMAIN, isCollegeEmail, LIMITS } from '../../../shared/limits.js';
 import { unreadFor } from '../lib/chats.js';
 import { removePerson } from '../lib/cleanup.js';
-import { startCode } from '../lib/codes.js';
+import { findCode, spendCode, startCode } from '../lib/codes.js';
 import { clearCookie } from '../lib/cookies.js';
 import { stillThere } from '../lib/dates.js';
 import { notFound, Problem } from '../lib/errors.js';
 import { checkId } from '../lib/ids.js';
-import { email, line, name, password, read, spot } from '../lib/inputs.js';
+import { code, email, line, name, password, read, spot } from '../lib/inputs.js';
 import { cards, visible } from '../lib/market.js';
 import { closeSessions, signedIn } from '../lib/sessions.js';
 import { meView, personView } from '../lib/views.js';
@@ -51,10 +51,12 @@ const profileForm = z
 
 const secret = z.string('Type your password.').min(1, 'Type your password.').max(200);
 
-export const showMe = async (site, user) =>
-  user
-    ? { user: meView(user, site.config), unread: await unreadFor(user._id) }
-    : { user: null, unread: 0 };
+export const showMe = async (site, user) => ({
+  user: user ? meView(user, site.config) : null,
+  unread: user ? await unreadFor(user._id) : 0,
+  // Whether there's a button for it.
+  google: Boolean(site.google),
+});
 
 export function meRoutes(site) {
   const { config, limits } = site;
@@ -99,9 +101,23 @@ export function meRoutes(site) {
     res.json({ pending: await startCode(site, req, res, details) });
   });
 
+  // Someone who joined with Google may have no password to prove it's them.
+  router.post('/delete-code', limits.codes, async (req, res) => {
+    if (req.user.passwordHash) throw new Problem(400, 'Your account has a password. Use that.');
+    const details = { purpose: 'delete', email: req.user.email, user: req.user._id };
+    res.json({ pending: await startCode(site, req, res, details) });
+  });
+
   router.delete('/', limits.secrets, async (req, res) => {
-    const form = read(z.object({ password: secret }), req.body);
-    await checkPassword(req.user, form.password, 'password');
+    if (req.user.passwordHash) {
+      const form = read(z.object({ password: secret }), req.body);
+      await checkPassword(req.user, form.password, 'password');
+    } else {
+      const form = read(z.object({ code }), req.body);
+      const found = await findCode(req);
+      if (found.record.purpose !== 'delete') throw new Problem(410, 'Ask for a code first.');
+      await spendCode(site, res, found, form.code);
+    }
     await removePerson(site, req.user);
     clearCookie(res, config, 'sid');
     res.json({ ok: true });

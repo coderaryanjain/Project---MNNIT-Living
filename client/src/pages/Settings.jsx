@@ -5,9 +5,10 @@ import { dayInIndia } from '../../../shared/format.js';
 import { LIMITS } from '../../../shared/limits.js';
 import { Dialog } from '../components/Dialog.jsx';
 import { Field, FieldGroup } from '../components/Field.jsx';
-import { EmailField, Form, PasswordField, TextField } from '../components/Form.jsx';
+import { CodeField, EmailField, Form, PasswordField, TextField } from '../components/Form.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { Badge } from '../components/Person.jsx';
+import { Resend } from '../components/Resend.jsx';
 import { SpotPicker } from '../components/SpotPicker.jsx';
 import { leave, signOut, updateUser } from '../lib/account.js';
 import { api, del, patch, post } from '../lib/api.js';
@@ -40,11 +41,11 @@ export default function Settings() {
         <ChangeEmail user={user} />
       </Part>
       <Part name="Password">
-        <ChangePassword />
+        {user.hasPassword ? <ChangePassword /> : <SetPassword user={user} />}
       </Part>
       <Blocked />
       <Part name="Your account">
-        <Leave />
+        <Leave user={user} />
       </Part>
     </div>
   );
@@ -154,12 +155,12 @@ function LeavingDate({ user }) {
   );
 }
 
-function useSendCode(path, start) {
+function useSendCode(path, start, back = '') {
   const navigate = useNavigate();
   return useForm(start, {
     send: (values) => post(path, values),
     done: (answer) => cache.setQueryData(['pending'], answer),
-    go: () => navigate('/code'),
+    go: () => navigate(`/code${back}`),
   });
 }
 
@@ -215,6 +216,14 @@ function Alerts({ user }) {
 
 function ChangeEmail({ user }) {
   const form = useSendCode('/me/email', { email: '', password: '' });
+  if (!user.hasPassword) {
+    return (
+      <p>
+        You sign in with <strong>{user.email}</strong> through Google. Set a password below first if
+        you want to change it.
+      </p>
+    );
+  }
   return (
     <>
       <p className="settings-lead">
@@ -253,6 +262,19 @@ function ChangePassword() {
   );
 }
 
+function SetPassword({ user }) {
+  const form = useSendCode('/auth/forgot', { email: user.email }, '?next=/me/settings');
+  return (
+    <>
+      <p className="settings-lead">
+        You don’t have one, because you joined with Google. With a password you can also sign in
+        without it.
+      </p>
+      <Form form={form} button="Set a password" />
+    </>
+  );
+}
+
 function Blocked() {
   const { data } = useQuery({ queryKey: ['blocked'], queryFn: () => api('/me/blocked') });
   const unblock = useMutation({
@@ -279,9 +301,8 @@ function Blocked() {
   );
 }
 
-function Leave() {
+function Leave({ user }) {
   const [asking, setAsking] = useState(false);
-  const form = useForm({ password: '' }, { send: (values) => leave(() => del('/me', values)) });
   return (
     <>
       <div className="settings-leave">
@@ -297,10 +318,48 @@ function Leave() {
           Your listings, photos and saved things go for good. People you’ve talked to keep the chat,
           without your name.
         </p>
-        <Form form={form} button="Delete it all">
-          <PasswordField form={form} label="Your password" />
-        </Form>
+        {user.hasPassword ? <DeleteByPassword /> : <DeleteByCode email={user.email} />}
       </Dialog>
+    </>
+  );
+}
+
+const useDelete = (start) => useForm(start, { send: (values) => leave(() => del('/me', values)) });
+
+function DeleteByPassword() {
+  const form = useDelete({ password: '' });
+  return (
+    <Form form={form} button="Delete it all">
+      <PasswordField form={form} label="Your password" />
+    </Form>
+  );
+}
+
+function DeleteByCode({ email }) {
+  const [resendAt, setResendAt] = useState(null);
+  const sent = ({ pending }) => setResendAt(Date.now() + pending.resendIn * 1000);
+  const ask = useForm({}, { send: () => post('/me/delete-code'), done: sent });
+  const form = useDelete({ code: '' });
+  if (resendAt === null) {
+    return (
+      <Form form={ask} button="Send me a code">
+        <p>
+          To be sure it’s you, we’ll send a code to <strong>{email}</strong>.
+        </p>
+      </Form>
+    );
+  }
+  return (
+    <>
+      <Form form={form} button="Delete it all">
+        <p>
+          We sent a 6-digit code to <strong>{email}</strong>. It may land in spam.
+        </p>
+        <CodeField form={form} />
+      </Form>
+      <p className="settings-resend">
+        <Resend at={resendAt} done={sent} />
+      </p>
     </>
   );
 }

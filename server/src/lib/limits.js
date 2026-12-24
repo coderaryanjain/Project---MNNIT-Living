@@ -42,6 +42,10 @@ export function createLimits(config) {
         skip: (req) => Boolean(req.user),
       }),
     ],
+    // Pressed on the way to Google, so the answer is a page and not a message.
+    trips: limit(120, 5, address, '', {
+      handler: (req, res) => res.redirect('/signin?google=busy'),
+    }),
     posts: limit(100, HOUR, person, 'That’s a lot of posting. Take a break for an hour.'),
     changes: limit(100, HOUR, person, 'That’s a lot of changes. Take a break for an hour.'),
     messages: limit(60, 1, person, 'You’re sending messages very fast. Wait a minute.'),

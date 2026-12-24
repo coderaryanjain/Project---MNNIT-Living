@@ -48,6 +48,19 @@ export const EmailField = (props) => (
   />
 );
 
+// The digits from an email. Phones offer them by themselves.
+export const CodeField = ({ form }) => (
+  <TextField
+    form={form}
+    name="code"
+    label="Code"
+    className="input code-input"
+    inputMode="numeric"
+    autoComplete="one-time-code"
+    maxLength={6}
+  />
+);
+
 export function PasswordField({ form, name = 'password', label = 'Password', hint, isNew }) {
   const [shown, setShown] = useState(false);
   return (
