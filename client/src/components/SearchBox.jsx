@@ -150,6 +150,10 @@ export function SearchBox() {
         inputMode="search"
         enterKeyHint="search"
         autoComplete="off"
+        autoCapitalize="none"
+        // Phones would turn "casio" into "casino".
+        autoCorrect="off"
+        spellCheck={false}
         onChange={(event) => type(event.target.value)}
         onClick={() => setOpen(true)}
         onKeyDown={onKeyDown}
