@@ -230,7 +230,7 @@ test('asking to reset an unknown address looks the same and sends nothing', asyn
 
 test('a college address can be added later, once', async () => {
   const browser = await join('later@example.com');
-  const outside = await browser.post('/api/me/college-email', { email: 'later@gmail.com' });
+  const outside = await browser.post('/api/me/college-email', { email: 'later@example.org' });
   assert.equal(outside.status, 400);
 
   await browser.post('/api/me/college-email', { email: 'made.up.later@mnnit.ac.in' });
