@@ -162,6 +162,58 @@ test('photos that are still being shrunk are waited for', async ({ site, visit }
   await expect(page.locator('.gallery-strip img')).toHaveCount(3);
 });
 
+test('sending that takes a while says so, and nothing moves', async ({ site, visit }) => {
+  const page = await visit('/sell', await site.person(), {
+    viewport: { width: 320, height: 640 },
+    before: (tab) => tab.clock.install(),
+  });
+  const button = page.locator('.sell-send');
+  const news = page.locator('.sell-slow');
+  let answer;
+  await page.route('**/api/listings**', async (route) => {
+    if (route.request().method() === 'GET') return route.continue();
+    const arrives = await new Promise((resolve) => (answer = resolve));
+    return arrives ? route.continue() : route.abort('connectionfailed');
+  });
+  // Where the button is on the page, and how long the page is.
+  const measure = () =>
+    button.evaluate((element) => {
+      const { left, top, width, height } = element.getBoundingClientRect();
+      const all = document.documentElement;
+      return [left, top - all.getBoundingClientRect().top, width, height, all.scrollHeight];
+    });
+  // The clock is stopped and moved by hand, so it's the same on a slow computer.
+  const sendSlowly = async () => {
+    const before = await measure();
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    await button.click();
+    await page.clock.runFor(3000);
+    await expect(button).toHaveText('Sending…');
+    // Screen readers only read out what changes in a place that was already there.
+    await expect(news).toHaveRole('status');
+    await expect(news).toBeEmpty();
+    await page.clock.runFor(2000);
+    await expect(news).toContainText('Still sending');
+    expect(await measure()).toEqual(before);
+    await page.clock.resume();
+  };
+
+  await fillIn(page, 'Takes a while');
+  await sendSlowly();
+  await expect(news).toContainText(/photo/i);
+  answer(true);
+  await expect(page.locator('.listing-title')).toHaveText('Takes a while');
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole('link', { name: 'Edit', exact: true }).click();
+  await page.getByLabel('Price', { exact: true }).fill('700');
+  await sendSlowly();
+  await expect(news).not.toContainText(/photo/i);
+  answer(false);
+  await expect(page.getByText('Can’t reach the site.')).toBeVisible();
+  await expect(news).toBeEmpty();
+});
+
 test('someone who leaves while it is being sent is not pulled back', async ({ site, visit }) => {
   const page = await visit('/sell', await site.person());
   await fillIn(page, 'Sent in the background');

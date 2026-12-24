@@ -161,6 +161,11 @@ function toForm(fields, photos) {
   return form;
 }
 
+const stillSending = (form) =>
+  form.has('photos')
+    ? 'Still sending. Photos can take half a minute.'
+    : 'Still sending. It’s taking longer than usual.';
+
 // Lets go of the pictures when the form closes, and tells whether it still is on the page.
 function useLeaving(photos) {
   const here = useRef(true);
@@ -187,6 +192,7 @@ function ListingForm({ title, note, button, name, start, clear, send, done }) {
   // `wrong` shrinks as things get fixed. `failed` stays as it was when the last try failed.
   const [wrong, setWrong] = useState({});
   const [failed, setFailed] = useState(wrong);
+  const [slow, setSlow] = useState('');
   const form = useRef(null);
   const navigate = useNavigate();
   const gate = useGate();
@@ -213,7 +219,17 @@ function ListingForm({ title, note, button, name, start, clear, send, done }) {
   const type = (field) => (event) => change({ [field]: event.target.value });
 
   const post = useMutation({
-    mutationFn: (tried) => send(toForm(fields, photos), tried),
+    mutationFn: async (tried) => {
+      const filled = toForm(fields, photos);
+      // A small server needs a few seconds for each photo, and by then "Sending…" looks stuck.
+      const timer = setTimeout(() => setSlow(stillSending(filled)), 4000);
+      try {
+        return await send(filled, tried);
+      } finally {
+        clearTimeout(timer);
+        setSlow('');
+      }
+    },
     onSuccess: async ({ listing }) => {
       cache.setQueryData(['listing', listing.id], { listing });
       await dropDraft(name);
@@ -356,7 +372,10 @@ function ListingForm({ title, note, button, name, start, clear, send, done }) {
           <SpotPicker value={fields.spot} onChange={(spot) => change({ spot })} />
         </FieldGroup>
 
-        <div>
+        <div className="sell-end">
+          <p className="sell-slow" role="status">
+            {slow}
+          </p>
           {post.isError && !Object.keys(wrong).length && <Trouble error={post.error} />}
           <button className="button sell-send" disabled={post.isPending || adding}>
             {adding ? 'Adding photos…' : post.isPending ? 'Sending…' : button}

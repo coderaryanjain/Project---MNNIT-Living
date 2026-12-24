@@ -38,8 +38,26 @@
   gap: 4px 12px;
 }
 
+.sell-end {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 20px;
+}
+
+.sell-end > .trouble {
+  grid-area: 1 / 1 / auto / -1;
+}
+
 .sell-send {
+  grid-row: 2;
   min-width: 200px;
+}
+
+.sell-slow {
+  grid-area: 2 / 2;
+  font-size: 0.94rem;
+  font-weight: 550;
 }
 
 .sell-preview {
@@ -71,7 +89,19 @@
 }
 
 @media (max-width: 759px) {
+  .sell-end {
+    display: block;
+  }
+
   .sell-send {
     width: 100%;
+  }
+
+  /* Above the button, because the bar at the bottom could cover it below. There's always room for
+     one line, and it's small enough to fit on one. */
+  .sell-slow {
+    min-height: 1.6em;
+    margin-block: -16px 10px;
+    font-size: min(0.94rem, 4.7vw);
   }
 }
