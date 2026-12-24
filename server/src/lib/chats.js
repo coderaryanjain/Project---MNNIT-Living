@@ -65,7 +65,7 @@ export async function showChats(site, chats, reader) {
 export async function inbox(site, reader) {
   const chats = await Conversation.find({ ...takesPart(reader), ...started })
     .sort({ 'last.at': -1 })
-    .limit(100);
+    .limit(300);
   return { items: await showChats(site, chats, reader), unread: await unreadFor(reader._id) };
 }
 
@@ -119,28 +119,34 @@ export async function sendMessage(site, chat, sender, { says, ...content }) {
   const to = other[from];
   const person = await refuseIfClosed(sender, chat[to]);
 
-  const { kind, text, clientId } = content;
-  const same = { conversation: chat._id, from: sender._id, clientId };
+  const same = { conversation: chat._id, from: sender._id, clientId: content.clientId };
   let message;
   try {
     message = await Message.create({ ...content, ...same });
   } catch (error) {
-    if (error.code === 11000) return Message.findOne(same);
-    throw error;
+    if (error.code !== 11000) throw error;
+    message = await Message.findOne(same);
   }
 
-  const at = message.createdAt;
+  // Sent again after a lost connection, it finds itself counted already. Unless the server
+  // stopped right after storing it: then this is what gets it into the inbox.
+  const { _id, kind, text, createdAt: at } = message;
   const before = await Conversation.findOneAndUpdate(
-    { _id: chat._id },
+    { _id: chat._id, counted: { $ne: _id } },
     {
-      ...(kind === 'offer' && { openOffer: message._id }),
-      last: { kind: message.kind, text, from: sender._id, at },
-      [`unread.${from}`]: 0,
-      [`readAt.${from}`]: at,
-      [`alerted.${from}`]: false,
+      ...(kind === 'offer' && { openOffer: _id }),
+      last: { kind, text, from: sender._id, at },
+      // Whoever writes has read what came before. A note can come from another page.
+      ...(kind !== 'note' && {
+        [`unread.${from}`]: 0,
+        [`readAt.${from}`]: at,
+        [`alerted.${from}`]: false,
+      }),
       $inc: { [`unread.${to}`]: 1 },
+      $push: { counted: { $each: [_id], $slice: -20 } },
     },
   );
+  if (!before) return message;
   if (kind === 'offer' && before.openOffer) {
     await Message.updateOne(
       { _id: before.openOffer, 'offer.status': 'open' },
@@ -161,18 +167,20 @@ export async function sendMessage(site, chat, sender, { says, ...content }) {
 // One email per chat until they come back and read it.
 async function emailIfAway(site, chat, { sender, person, role, text, says }) {
   if (!person.emailAlerts || person.sample || site.live.isHere(person._id)) return;
+  const alerted = `alerted.${role}`;
   const claim = await Conversation.updateOne(
-    { _id: chat._id, [`alerted.${role}`]: false },
-    { [`alerted.${role}`]: true },
+    { _id: chat._id, [alerted]: false },
+    { [alerted]: true },
   );
   if (!claim.modifiedCount) return;
-  await site.mail.newMessage(person.email, {
-    from: sender.name,
-    title: chat.title,
-    text,
-    says,
-    chat: chat._id,
-  });
+  const about = { from: sender.name, title: chat.title, text, says, chat: chat._id };
+  try {
+    await site.mail.newMessage(person.email, about);
+  } catch (error) {
+    // The next message tries again.
+    await Conversation.updateOne({ _id: chat._id }, { [alerted]: false });
+    throw error;
+  }
 }
 
 export async function markRead(site, chat, reader) {

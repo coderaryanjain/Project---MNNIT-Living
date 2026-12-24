@@ -94,7 +94,14 @@ export async function tellSeekers(site, listing, seller, answering) {
   }
   for (const post of byPerson.values()) {
     const person = await claimEmail(post.person, seller);
-    if (person) await site.mail.wantedMatch(person.email, { post, listing });
+    if (!person) continue;
+    try {
+      await site.mail.wantedMatch(person.email, { post, listing });
+    } catch (error) {
+      // The day isn't used up, and the others still hear about it.
+      console.error(error);
+      await User.updateOne({ _id: person._id }, { wantedMailAt: person.wantedMailAt });
+    }
   }
 }
 

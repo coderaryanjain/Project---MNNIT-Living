@@ -172,6 +172,24 @@ test('putting it back up ends the deal, tells the buyer, and lets another offer 
   assert.equal(String((await stored()).deal.buyer), rival.id);
 });
 
+test('an acceptance cut short halfway can be finished or undone', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const mine = await open(buyer, 2500);
+  for (const model of [Listing, Message]) {
+    const fail = async () => Promise.reject(new Error('Stopped, as the test asked'));
+    t.mock.method(model, 'updateOne', fail, { times: 1 });
+    assert.equal((await answer(seller, mine, 'accept')).status, 500, model.modelName);
+    if ((await stored()).status === 'reserved') {
+      assert.deepEqual((await show(buyer, mine.chat)).conversation.deal, { price: 2500 });
+      await seller.post(`/api/listings/${listing.id}/status`, { status: 'available' });
+    }
+    assert.deepEqual(await offers(buyer, mine.chat), [[2500, 'open']], model.modelName);
+  }
+  assert.equal((await answer(seller, mine, 'accept')).status, 200);
+  assert.equal(String((await stored()).deal.buyer), buyer.id);
+  assert.equal((await answer(seller, mine, 'accept')).status, 409);
+});
+
 test('free, reserved, sold, hidden and deleted things take no offers', async () => {
   const { chat } = await open();
   const cases = [

@@ -15,6 +15,10 @@ const schema = new Schema(
     openOffer: { type: ObjectId, default: null },
     // Set when the seller says this buyer got it. Then both are asked how it went.
     soldAt: { type: Date, default: null },
+    // Set with the first review. After that the sale can't be taken back.
+    settled: { type: Boolean, default: false },
+    // The last few messages this chat has taken in, so that none counts twice.
+    counted: [ObjectId],
     unread: each({ type: Number, default: 0 }),
     readAt: each({ type: Date, default: null }),
     // Whether they've already had an email about this chat since they last read it.

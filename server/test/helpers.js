@@ -45,8 +45,13 @@ export async function startSite(overrides = {}) {
     ...overrides,
   };
   const outbox = [];
+  // Addresses the mail service refuses, for tests about that.
+  const unreachable = new Set();
   const site = createSite(config, {
-    mail: createMail(config, async (message) => void outbox.push(message)),
+    mail: createMail(config, async (message) => {
+      if (unreachable.has(message.to)) throw new Error('Refused, as the test asked');
+      outbox.push(message);
+    }),
   });
   const url = await site.listen();
   const tabs = [];
@@ -56,6 +61,7 @@ export async function startSite(overrides = {}) {
     ...site,
     url,
     outbox,
+    unreachable,
     photoDir,
     uploadDir,
     visitor: () => visitor(url),

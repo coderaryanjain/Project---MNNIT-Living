@@ -36,23 +36,33 @@ export async function answerOffer(site, chat, reader, id, status) {
   }
   await refuseIfClosed(reader, offer.from);
 
-  // Of several answers at the same moment, only one finds the offer still open.
-  const newest = await Conversation.exists({ _id: chat._id, openOffer: id });
-  const claim =
-    newest && (await Message.updateOne({ _id: id, 'offer.status': 'open' }, setStatus(status)));
-  if (!claim?.modifiedCount) throw new Problem(409, 'That offer isn’t open any more.');
-
+  const over = new Problem(409, 'That offer isn’t open any more.');
   const { amount } = offer.offer;
+  const newest = await Conversation.exists({ _id: chat._id, openOffer: id });
+  if (!newest || offer.offer.status !== 'open') throw over;
+
+  // The listing goes first. If the server stopped right after, both would still see who it's
+  // reserved for, and the seller could put it back up.
   if (status === 'accepted') {
     const reserved = await Listing.updateOne(
       { _id: chat.listing, ...visible, status: 'available' },
       { status: 'reserved', deal: { buyer: chat.buyer, price: amount } },
     );
-    if (!reserved.modifiedCount) {
-      // Promised to someone else meanwhile. The offer stands in case it comes back up.
-      await Message.updateOne({ _id: id }, setStatus('open'));
-      throw new Problem(409, 'It isn’t available any more.');
+    if (!reserved.modifiedCount) throw new Problem(409, 'It isn’t available any more.');
+  }
+  // Of several answers at the same moment, only one finds the offer still open.
+  const claim = await Message.updateOne(
+    { _id: id, 'offer.status': 'open' },
+    { 'offer.status': status },
+  );
+  if (!claim.modifiedCount) {
+    if (status === 'accepted') {
+      await Listing.updateOne(
+        { _id: chat.listing, status: 'reserved', 'deal.buyer': chat.buyer },
+        { status: 'available', $unset: { deal: 1 } },
+      );
     }
+    throw over;
   }
   await leaveNote(site, chat, reader, {
     text: `${status} ${price(amount)}`,
@@ -60,5 +70,3 @@ export async function answerOffer(site, chat, reader, id, status) {
   });
   await tellChats(site, chat.listing);
 }
-
-const setStatus = (status) => ({ 'offer.status': status });

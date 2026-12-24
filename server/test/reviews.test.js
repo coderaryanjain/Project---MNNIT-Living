@@ -43,6 +43,30 @@ const review = (who, path, details = {}) => who.post(`${path}/review`, { good: t
 const sale = async (who, path) => (await who.get(path)).body.conversation.sale;
 const profile = async (person) => (await site.visitor().get(`/api/people/${person.id}`)).body;
 
+test('putting a sold thing back up tells whoever it was sold to', async () => {
+  await rival.post(`/api/listings/${listing.id}/offers`, { amount: 2500, clientId: 'o' });
+  const offer = (await seller.get(rivalChat)).body.messages.at(-1).id;
+  await seller.post(`${rivalChat}/offers/${offer}/accept`);
+  await mark('sold', buyer);
+  const lines = async (who, path) =>
+    (await who.get(path)).body.messages.filter(({ kind }) => kind === 'note').map((m) => m.text);
+  assert.deepEqual(await lines(rival, rivalChat), ['accepted ₹2,500', 'sold it to someone else']);
+  await mark('available');
+  assert.deepEqual(await lines(buyer, chat), ['marked it as sold', 'put it back up for sale']);
+  assert.equal((await lines(rival, rivalChat)).length, 2);
+});
+
+test('of an undo and a review at the same moment, only one goes through', async () => {
+  for (let i = 0; i < 12; i += 1) {
+    const thing = await site.listing(seller, { title: `Thing ${i}`, price: 100 });
+    const talk = await ask(buyer, thing);
+    await mark('sold', buyer, thing);
+    const answers = await Promise.all([mark('available', undefined, thing), review(buyer, talk)]);
+    const [undone, reviewed] = answers.map(({ status }) => status < 300);
+    assert.notEqual(undone, reviewed, `round ${i}`);
+  }
+});
+
 test('the seller can see who asked, and nobody else can', async () => {
   const path = `/api/listings/${listing.id}/buyers`;
   await rival.post(`/api/listings/${listing.id}/offers`, { amount: 2500, clientId: 'o' });

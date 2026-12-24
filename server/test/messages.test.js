@@ -92,11 +92,14 @@ test('a third person can neither read, send nor hear anything', async () => {
     assert.equal((await who.post(`${path}/read`)).status, status);
   }
   assert.equal((await inbox(outsider)).length, 0);
-  tab.socket.emit('typing', { id: chat });
-  tab.socket.emit('typing', { id: { $ne: null } });
-  tab.socket.emit('typing');
+  const theirs = [await site.tab(seller), await site.tab(buyer)];
+  // Each from a tab of its own, because one tab can only say it's typing once a second.
+  for (const said of [{ id: chat }, { id: { $ne: null } }, undefined]) {
+    (await site.tab(outsider)).socket.emit('typing', said);
+  }
   await pause(80);
   assert.deepEqual(tab.heard, []);
+  for (const { heard } of theirs) assert.deepEqual(heard, []);
   assert.equal(await Message.countDocuments({ conversation: chat }), 1);
 });
 
@@ -172,6 +175,46 @@ test('someone who is away gets one email until they read the chat', async () => 
   await seller.post(`/api/conversations/${chat}/read`);
   await first('One more thing');
   await until(() => site.mailTo(seller.email).length === 2, 'a second email');
+});
+
+test('an email that could not be sent is tried again with the next message', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  site.unreachable.add(seller.email);
+  await first('Is this still available?');
+  await until(() => console.error.mock.callCount(), 'the failure');
+  site.unreachable.delete(seller.email);
+  await first('Hello?');
+  await until(() => site.mailTo(seller.email).length === 1, 'the email');
+});
+
+test('marking it as sold does not mean its seller has read the chat', async () => {
+  const chat = await first('Can I come by at six?');
+  const status = { status: 'sold', buyer: buyer.id };
+  assert.equal((await seller.post(`/api/listings/${listing.id}/status`, status)).status, 200);
+  assert.equal((await seller.get('/api/me')).body.unread, 1);
+  assert.equal((await open(buyer, chat)).conversation.seenAt, null);
+});
+
+test('a message whose chat never heard of it is put right when it is sent again', async (t) => {
+  const message = words('Is this still available?');
+  const path = `/api/listings/${listing.id}/messages`;
+  // As if the server had stopped between storing the message and telling the chat about it.
+  t.mock.method(console, 'error', () => {});
+  const update = Conversation.findOneAndUpdate.bind(Conversation);
+  const stop = t.mock.method(Conversation, 'findOneAndUpdate', (where, change, options) => {
+    if (change.last) throw new Error('Stopped, as the test asked');
+    return update(where, change, options);
+  });
+  assert.equal((await buyer.post(path, message)).status, 500);
+  stop.mock.restore();
+  assert.equal(await Message.countDocuments({ clientId: message.clientId }), 1);
+  assert.equal((await inbox(seller)).length, 0);
+  assert.equal((await buyer.post(path, message)).status, 201);
+  const [row] = await inbox(seller);
+  assert.equal(row.last.text, 'Is this still available?');
+  assert.equal(row.unread, 1);
+  await buyer.post(path, message);
+  assert.equal((await inbox(seller))[0].unread, 1);
 });
 
 test('no email to people who are on the site or turned it off, and none to samples', async () => {

@@ -133,6 +133,21 @@ test('one email a day at most, however much turns up', async () => {
   await until(() => mails().length === 2, 'the next day’s email');
 });
 
+test('one email that fails neither stops the others nor uses up the day', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const others = [await site.person(), await site.person()];
+  for (const who of [others[0], asker, others[1]]) await want({}, who);
+  site.unreachable.add(asker.email);
+  await sell();
+  for (const { email } of others) {
+    await until(() => site.mailTo(email).length === 1, 'the other emails');
+  }
+  site.unreachable.delete(asker.email);
+  await until(() => console.error.mock.callCount(), 'the failure');
+  await sell();
+  await until(() => mails().length === 1, 'the email that failed before');
+});
+
 test('no email when someone turned them off', async () => {
   await asker.patch('/api/me', { emailAlerts: false });
   await want();
