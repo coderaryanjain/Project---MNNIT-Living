@@ -12,6 +12,7 @@ export default defineConfig({
   use: { channel: 'chrome', trace: 'retain-on-failure' },
   projects: [
     { name: 'site', testIgnore: 'speed.spec.js' },
-    { name: 'speed', testMatch: 'speed.spec.js', dependencies: ['site'] },
+    // Shared build machines are too uneven to time anything on.
+    ...(ci ? [] : [{ name: 'speed', testMatch: 'speed.spec.js', dependencies: ['site'] }]),
   ],
 });
