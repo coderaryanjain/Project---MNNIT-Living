@@ -38,3 +38,13 @@ export function readConfig(env = process.env) {
     clientDir: join(root, 'client/dist'),
   };
 }
+
+// A live site starts without these, but it loses things.
+export function missing({ production, cloudinary, brevoKey, mailFrom }) {
+  if (!production) return [];
+  return [
+    !cloudinary && 'CLOUDINARY_URL is missing, so photos disappear when the server restarts.',
+    !brevoKey && 'BREVO_API_KEY is missing, so emails are printed here instead of sent.',
+    brevoKey && !mailFrom && 'MAIL_FROM is missing, so every email will be refused.',
+  ].filter(Boolean);
+}

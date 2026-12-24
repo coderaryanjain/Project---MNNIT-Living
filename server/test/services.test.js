@@ -1,7 +1,7 @@
 import { after, before, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { readConfig } from '../src/config.js';
+import { missing, readConfig } from '../src/config.js';
 import { createMail } from '../src/lib/mail.js';
 
 // The two outside services, played by stand-ins: what we send is what they document.
@@ -88,4 +88,13 @@ test('an address without a name still makes a proper sender', async () => {
   const { sender } = JSON.parse(calls.mock.calls[0].arguments[1].body);
   assert.deepEqual(sender, { name: 'MNNIT Living', email: 'hello@example.org' });
   calls.mock.restore();
+});
+
+test('a live site says which settings it is missing, and a local one needs none', () => {
+  const names = (env) => missing(readConfig(env)).map((line) => line.split(' ')[0]);
+  assert.deepEqual(names({}), []);
+  assert.deepEqual(names({ NODE_ENV: 'production' }), ['CLOUDINARY_URL', 'BREVO_API_KEY']);
+  const live = { NODE_ENV: 'production', CLOUDINARY_URL: 'cloudinary://a:b@c', BREVO_API_KEY: 'k' };
+  assert.deepEqual(names(live), ['MAIL_FROM']);
+  assert.deepEqual(names({ ...live, MAIL_FROM: 'post@example.com' }), []);
 });

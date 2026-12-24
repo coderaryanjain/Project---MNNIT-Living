@@ -1,5 +1,5 @@
 import { createSite } from './app.js';
-import { loadSettings, readConfig } from './config.js';
+import { loadSettings, missing, readConfig } from './config.js';
 import { connect, disconnect } from './db.js';
 
 loadSettings();
@@ -13,6 +13,7 @@ await connect(config.mongo);
 const site = createSite(config);
 await site.listen();
 console.log(`MNNIT Living is up at ${config.url}`);
+for (const warning of missing(config)) console.warn(warning);
 
 async function stop() {
   await site.close();
