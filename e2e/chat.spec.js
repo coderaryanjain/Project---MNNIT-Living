@@ -111,6 +111,46 @@ test('a dropped connection says so, keeps the message and sends it once', async 
   await expect(hers.getByRole('button', { name: 'Send again' })).toHaveCount(0);
 });
 
+test('losing the signal while it is still connecting is noticed too', async ({ site, visit }) => {
+  const { buyer, path } = await meet(site);
+  let asked = 0;
+  // Never answered, so it stays halfway.
+  const before = (tab) => tab.route('**/socket.io/**', () => void (asked += 1));
+  const hers = await visit(path, buyer, { before });
+  await expect.poll(() => asked).toBeGreaterThan(0);
+  await expect(hers.locator('.chat-offline')).toHaveCount(0);
+  await hers.context().setOffline(true);
+  await expect(hers.locator('.chat-offline')).toBeVisible();
+  await hers.unroute('**/socket.io/**');
+  await hers.context().setOffline(false);
+  await expect(hers.locator('.chat-offline')).toHaveCount(0);
+});
+
+for (const [what, act] of [
+  ['"Try now"', (page) => page.getByRole('button', { name: 'Try now' }).click()],
+  ['coming back online', (page) => page.evaluate(() => dispatchEvent(new Event('online')))],
+]) {
+  test(`${what} connects at once instead of waiting for the next try`, async ({ site, visit }) => {
+    const { buyer, path } = await meet(site);
+    let blocked = true;
+    let tries = 0;
+    const hers = await visit(path, buyer, {
+      before: (tab) =>
+        tab.route('**/socket.io/**', (route) => {
+          if (!blocked) return route.continue();
+          tries += 1;
+          return route.abort('connectionfailed');
+        }),
+    });
+    await expect(hers.locator('.chat-offline')).toBeVisible();
+    // By now the next try by itself is at least two seconds away.
+    await expect.poll(() => tries, { timeout: 15_000 }).toBeGreaterThanOrEqual(3);
+    blocked = false;
+    await act(hers);
+    await expect(hers.locator('.chat-offline')).toHaveCount(0, { timeout: 1500 });
+  });
+}
+
 test('an answer lost on the way back does not send the message twice', async ({ site, visit }) => {
   const { seller, buyer, path } = await meet(site);
   const his = await visit(path, seller);

@@ -92,19 +92,28 @@ export function goLive(me) {
     socket.on('changed', () => refresh('chats', 'chat', 'listing'));
   }
 
-  // The script that does all this may not have loaded either. Then it starts from there.
-  begin = () => {
+  const now = () => {
     clearTimeout(retry);
-    if (socket) return socket.connect();
-    return start().catch(() => {
-      lost();
-      retry = setTimeout(begin, 5000);
-    });
+    if (socket?.connected) return found();
+    // Asking it to connect does nothing while it's waiting for its next try, so it starts afresh.
+    if (socket) return socket.disconnect().connect();
+    // The script that does all this may not have loaded either.
+    return start().catch(failed);
   };
-  begin();
+  const failed = () => {
+    lost();
+    retry = setTimeout(now, 5000);
+  };
+  begin = now;
+  now();
+  // The library itself says nothing when the signal goes while it's still connecting.
+  window.addEventListener('offline', lost);
+  window.addEventListener('online', now);
   return () => {
     wanted = false;
     begin = () => {};
+    window.removeEventListener('offline', lost);
+    window.removeEventListener('online', now);
     clearTimeout(slow);
     clearTimeout(retry);
     socket?.disconnect();
