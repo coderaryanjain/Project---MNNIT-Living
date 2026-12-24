@@ -12,8 +12,9 @@ Every listing carries a painted tag for the place you pick it up, the way people
 on trunks and buckets. You message the seller, agree on a price, meet and pay in person. The site
 takes no money.
 
-- Search, and filter by price, condition and pickup spot
-- Live chat, with offers. Accepting one reserves the thing for that person
+- Search with suggestions while you type, and filters for price, condition and pickup spot
+- Photos that open full screen, so you can zoom in and look for the scratches
+- Live chat, with photos and offers. Accepting an offer reserves the thing for that person
 - A wanted board for things nobody has put up yet. You get an email when one turns up
 - Join with an email address or with Google. A confirmed @mnnit.ac.in address gets a "Verified
   student" badge
@@ -21,7 +22,7 @@ takes no money.
 - An A4 notice for the wall, with a QR code on every tear-off strip
 - Dark mode, and an icon for your home screen
 
-![A chat where the buyer has made an offer](docs/chat.jpg)
+![A chat with a close-up of the front brake and an offer to answer](docs/chat.jpg)
 
 ## Run it
 
@@ -48,8 +49,10 @@ npm run samples:remove
 
 All of them are in [.env.example](.env.example), with a line on what each one does. A real site
 needs `APP_URL`, `MONGODB_URI`, `CLOUDINARY_URL`, `BREVO_API_KEY` and `MAIL_FROM`. Without
-`FEEDBACK_EMAIL` and `ADMIN_EMAILS` nobody hears about reports or can act on them. The Google button
-only shows once `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are filled in.
+`FEEDBACK_EMAIL` and `ADMIN_EMAILS` nobody hears about reports or can act on them. Admins find the
+reports at `/admin`, with a few numbers on how the site is doing and a list of what people searched
+for in vain. The Google button only shows once `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are
+filled in.
 
 On [Render](https://render.com), use these:
 
