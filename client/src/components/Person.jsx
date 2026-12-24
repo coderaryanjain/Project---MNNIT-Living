@@ -13,7 +13,7 @@ export function Badge() {
 }
 
 export function PersonLine({ person }) {
-  const { id, name, verified, course, year, joined, gone } = person;
+  const { id, name, verified, course, year, joined, gone, sample } = person;
   if (gone) return <p className="person-name">{name}</p>;
   return (
     <div className="person">
@@ -24,6 +24,7 @@ export function PersonLine({ person }) {
         {verified && <Badge />}
       </p>
       <p className="muted small">
+        {sample && 'Sample person. '}
         {[course, year, `joined ${monthOf(joined)}`].filter(Boolean).join(', ')}
       </p>
     </div>

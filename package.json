@@ -20,6 +20,8 @@
     "dev": "node scripts/dev.js",
     "build": "npm run build --workspace client",
     "start": "npm start --workspace server",
+    "samples:add": "node server/samples/run.js add",
+    "samples:remove": "node server/samples/run.js remove",
     "test": "npm run test:api && npm run test:web",
     "test:api": "node --test \"server/test/*.test.js\"",
     "test:web": "npm run build && playwright test",

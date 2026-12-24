@@ -1,12 +1,8 @@
-import { existsSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { createSite } from './app.js';
-import { readConfig } from './config.js';
+import { loadSettings, readConfig } from './config.js';
 import { connect, disconnect } from './db.js';
 
-const envFile = fileURLToPath(new URL('../../.env', import.meta.url));
-if (existsSync(envFile)) process.loadEnvFile(envFile);
-
+loadSettings();
 const config = readConfig();
 if (!config.mongo) {
   console.error('MONGODB_URI is missing. For a local site with its own database, use: npm run dev');

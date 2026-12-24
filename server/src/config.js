@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -8,6 +9,14 @@ const list = (text = '') =>
     .split(',')
     .map((item) => item.trim().toLowerCase())
     .filter(Boolean);
+
+// The database that `npm run dev` starts when there's no MONGODB_URI.
+export const LOCAL_DATABASE = 'mongodb://127.0.0.1:27027/mnnit-living';
+
+export function loadSettings() {
+  const file = join(root, '.env');
+  if (existsSync(file)) process.loadEnvFile(file);
+}
 
 export function readConfig(env = process.env) {
   const production = env.NODE_ENV === 'production';

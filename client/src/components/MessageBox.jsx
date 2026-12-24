@@ -69,6 +69,7 @@ export function MessageBox({ listing, field }) {
           done={started}
           cancel={() => setOffering(false)}
         />
+        {sample && <p className="muted small">This is a sample, so nobody will reply.</p>}
       </div>
     );
   }

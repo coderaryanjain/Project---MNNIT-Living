@@ -136,8 +136,14 @@ function onDisk(folder) {
 // All three sizes are made here and uploaded as they are, so showing them
 // never uses up the free transformation quota.
 function onCloudinary(address) {
-  const { hostname: cloud, username, password } = new URL(address);
-  cloudinary.config({ cloud_name: cloud, api_key: username, api_secret: password, secure: true });
+  const { hostname: cloud, username, password, searchParams } = new URL(address);
+  cloudinary.config({
+    ...Object.fromEntries(searchParams),
+    cloud_name: cloud,
+    api_key: username,
+    api_secret: password,
+    secure: true,
+  });
   const idOf = (name) => `mnnit-living/${name.replace(/\.\w+$/, '')}`;
   return {
     url: (name) => `https://res.cloudinary.com/${cloud}/image/upload/mnnit-living/${name}`,

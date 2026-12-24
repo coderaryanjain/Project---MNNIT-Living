@@ -39,7 +39,10 @@ export function TileFace({ item, children }) {
       <p className="tile-price">{item.price === null ? '₹' : price(item.price)}</p>
       <h3 className="tile-title">{item.title}</h3>
       {item.goBy ? (
-        <p className="tile-time tile-go">Must go by {plainDay(item.goBy)}</p>
+        <p className="tile-time tile-go">
+          {item.sample && 'Sample, '}
+          {item.sample ? 'must' : 'Must'} go by {plainDay(item.goBy)}
+        </p>
       ) : (
         <p className="tile-time">
           {item.sample && 'Sample, '}
