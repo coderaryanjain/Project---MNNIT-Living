@@ -2,14 +2,16 @@ import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 
 const HOUR = 60;
 
-// A whole hostel can share one IP address, so limits by address are loose.
-// The strict ones are per account.
+// A whole hostel can share one IP address, so limits by address are loose and short.
+// The strict ones are per person.
 export function createLimits(config) {
   const address = (req) =>
     ipKeyGenerator((config.behindCloudflare && req.get('cf-connecting-ip')) || req.ip);
   const person = (req) => (req.user ? String(req.user._id) : address(req));
   const account = (req) =>
     typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : address(req);
+  const failures = { skipSuccessfulRequests: true };
+  const guessed = 'Too many wrong passwords. Wait a while or reset your password.';
 
   const limit = (count, minutes, keyGenerator, message, more) =>
     rateLimit({
@@ -23,20 +25,23 @@ export function createLimits(config) {
     });
 
   return {
-    address: limit(600, HOUR, address, 'Too many tries from this network. Wait a few minutes.'),
-    guesses: limit(
-      10,
-      15,
-      account,
-      'Too many wrong passwords. Wait 15 minutes or reset your password.',
-      { skipSuccessfulRequests: true },
+    address: limit(120, 1, address, 'Too many tries from this network. Wait a minute.', failures),
+    // The first is for whoever is guessing. The second is for guesses from many places at once,
+    // and high enough that one place alone can't use it to lock someone out.
+    guesses: [
+      limit(10, 15, (req) => `${account(req)} ${address(req)}`, guessed, failures),
+      limit(50, HOUR, account, guessed, failures),
+    ],
+    codes: limit(
+      (req) => (req.user ? 10 : 200),
+      HOUR,
+      person,
+      'That’s a lot of codes. Try again in an hour.',
     ),
     posts: limit(100, HOUR, person, 'That’s a lot of posting. Take a break for an hour.'),
     messages: limit(60, 1, person, 'You’re sending messages very fast. Wait a minute.'),
     reports: limit(30, HOUR, person, 'That’s a lot of reports. Try again in an hour.'),
     feedback: limit(30, HOUR, person, 'That’s a lot of feedback. Try again in an hour.'),
-    secrets: limit(20, HOUR, person, 'Too many tries. Wait an hour.', {
-      skipSuccessfulRequests: true,
-    }),
+    secrets: limit(20, HOUR, person, 'Too many tries. Wait an hour.', failures),
   };
 }

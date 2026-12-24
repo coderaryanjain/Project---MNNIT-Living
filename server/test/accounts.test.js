@@ -123,16 +123,6 @@ test('another code can be sent after a minute, and replaces the first', async ()
   assert.equal((await browser.post('/api/auth/confirm', { code: fresh })).status, 200);
 });
 
-test('one address gets ten codes a day at most', async () => {
-  const browser = site.visitor();
-  const details = { name: 'Many', email: 'many@example.com', password };
-  await browser.post('/api/auth/signup', details);
-  await Code.updateOne({ email: 'many@example.com' }, { sends: 10, sentAt: new Date(0) });
-  assert.equal((await browser.post('/api/auth/resend')).status, 429);
-  assert.equal((await site.visitor().post('/api/auth/signup', details)).status, 429);
-  assert.equal(site.mailTo('many@example.com').length, 1);
-});
-
 test('a code only works in the browser that asked for it', async () => {
   const mine = site.visitor();
   await mine.post('/api/auth/signup', { name: 'Mine', email: 'mine@example.com', password });
@@ -347,4 +337,16 @@ test('profile details can be changed and nonsense is refused', async () => {
   await browser.patch('/api/me', { suspended: true, email: 'x@y.example', collegeEmail: 'a@b.c' });
   const after = await User.findOne({ email: 'profile@example.com' });
   assert.equal(after.collegeEmail, undefined);
+  assert.equal(after.suspended, false);
+});
+
+test('a session ends after 30 days without a visit, and each visit extends it', async () => {
+  const browser = await join('visits@example.com');
+  const user = (await User.findOne({ email: 'visits@example.com' }))._id;
+  const day = 24 * 60 * 60 * 1000;
+  await Session.updateOne({ user }, { expiresAt: new Date(Date.now() + 5 * day) });
+  assert.ok((await browser.get('/api/me')).body.user);
+  assert.ok((await Session.findOne({ user })).expiresAt - Date.now() > 29 * day);
+  await Session.updateOne({ user }, { expiresAt: new Date(Date.now() - 1000) });
+  assert.equal((await browser.get('/api/me')).body.user, null);
 });

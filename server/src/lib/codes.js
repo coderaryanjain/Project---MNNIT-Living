@@ -7,46 +7,56 @@ import { hash, newCode, newToken } from './tokens.js';
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
-const DAY = 24 * 60 * MINUTE;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
 const LIFE = 10 * MINUTE;
 const GAP = 60 * SECOND;
 const TRIES = 5;
-const PER_DAY = 10;
+const PER_HOUR = 5;
+const PER_DAY = 20;
 
 // The cookie ties a code to the browser that asked for it. Without that, someone could
 // start a sign-up with your address and their password, and wait for you to type the code.
 export async function startCode(site, res, details) {
-  await checkDay(details);
   const token = newToken();
   const now = Date.now();
-  const record = new Code({
+  const record = await Code.create({
     ...details,
     tokenHash: hash(token),
     sentAt: now,
     expiresAt: now + LIFE,
   });
+  // Counted afterwards, so that many at the same moment can't all slip through.
+  try {
+    await checkFlood(details);
+  } catch (error) {
+    await record.deleteOne();
+    throw error;
+  }
   await deliver(site, record, token);
-  setCookie(res, site.config, 'pending', token, 60 * MINUTE);
+  setCookie(res, site.config, 'pending', token, HOUR);
   return describe(record);
 }
 
 export async function resendCode(site, req) {
   const { record, token } = await findCode(req);
   const wait = secondsLeft(record);
-  if (wait > 0) {
-    throw new Problem(429, `Wait ${wait} seconds, then ask again.`, null, { retryIn: wait });
-  }
-  await checkDay(record);
+  if (wait > 0) throw tooSoon(wait);
+  await checkFlood(record, 1);
   const now = Date.now();
-  Object.assign(record, {
-    sends: record.sends + 1,
-    tries: 0,
-    sentAt: now,
-    expiresAt: now + LIFE,
-  });
-  await deliver(site, record, token);
-  return describe(record);
+  // Of several taps at the same moment, only one gets to send.
+  const claimed = await Code.findOneAndUpdate(
+    { _id: record._id, usedAt: null, sends: record.sends },
+    { $inc: { sends: 1 }, tries: 0, sentAt: now, expiresAt: now + LIFE },
+    { returnDocument: 'after' },
+  );
+  if (!claimed) throw tooSoon(GAP / SECOND);
+  await deliver(site, claimed, token);
+  return describe(claimed);
 }
+
+const tooSoon = (seconds) =>
+  new Problem(429, `Wait ${seconds} seconds, then ask again.`, null, { retryIn: seconds });
 
 export async function findCode(req) {
   const token = readCookie(req.headers.cookie, 'pending');
@@ -114,12 +124,17 @@ async function deliver(site, record, token) {
   }
 }
 
-async function checkDay({ email, purpose }) {
-  const [day] = await Code.aggregate([
-    { $match: { email, purpose, createdAt: { $gt: new Date(Date.now() - DAY) } } },
-    { $group: { _id: null, sends: { $sum: '$sends' } } },
-  ]);
-  if (day?.sends >= PER_DAY) {
+// Keeps people from filling someone's inbox, without letting them keep that person out for long.
+async function checkFlood({ email, purpose }, coming = 0) {
+  const sent = await Code.find({ email, purpose });
+  const within = (span) =>
+    sent
+      .filter(({ sentAt }) => sentAt > Date.now() - span)
+      .reduce((sum, { sends }) => sum + sends, coming);
+  if (within(HOUR) > PER_HOUR) {
+    throw new Problem(429, 'That’s a lot of codes for one address. Try again in an hour.');
+  }
+  if (within(DAY) > PER_DAY) {
     throw new Problem(429, 'That’s a lot of codes for one day. Try again tomorrow.');
   }
 }

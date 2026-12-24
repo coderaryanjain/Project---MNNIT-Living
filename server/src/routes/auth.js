@@ -18,12 +18,18 @@ const signInForm = z.object({
 export function authRoutes(site) {
   const { config, limits } = site;
   const router = Router();
+
+  router.post('/signout', async (req, res) => {
+    await closeSession(site, req, res);
+    res.json({ ok: true });
+  });
+
   router.use((req, res, next) => (req.method === 'GET' ? next() : limits.address(req, res, next)));
 
   // Compared against when there is no such account, so both cases take equally long.
   const nobody = bcrypt.hash('nobody has this password', config.hashRounds);
 
-  router.post('/signup', async (req, res) => {
+  router.post('/signup', limits.codes, async (req, res) => {
     const form = read(joinForm, req.body);
     if (config.studentsOnly && !isCollegeEmail(form.email)) {
       throw new Problem(400, 'Check what you filled in.', {
@@ -49,12 +55,7 @@ export function authRoutes(site) {
     res.json({ user: meView(user, config) });
   });
 
-  router.post('/signout', async (req, res) => {
-    await closeSession(site, req, res);
-    res.json({ ok: true });
-  });
-
-  router.post('/forgot', async (req, res) => {
+  router.post('/forgot', limits.codes, async (req, res) => {
     const form = read(z.object({ email }), req.body);
     res.json({ pending: await startCode(site, res, { purpose: 'reset', email: form.email }) });
   });
@@ -63,7 +64,7 @@ export function authRoutes(site) {
     res.json({ pending: await pendingCode(req) });
   });
 
-  router.post('/resend', async (req, res) => {
+  router.post('/resend', limits.codes, async (req, res) => {
     res.json({ pending: await resendCode(site, req) });
   });
 

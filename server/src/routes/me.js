@@ -81,7 +81,7 @@ export function meRoutes(site) {
     res.json({ user: meView(req.user, config) });
   });
 
-  router.post('/college-email', async (req, res) => {
+  router.post('/college-email', limits.codes, async (req, res) => {
     const form = read(z.object({ email }), req.body);
     if (!isCollegeEmail(form.email)) refuseEmail(`Use your @${COLLEGE_DOMAIN} address.`);
     const taken = await User.exists({ collegeEmail: form.email, _id: { $ne: req.user._id } });
@@ -90,7 +90,7 @@ export function meRoutes(site) {
     res.json({ pending: await startCode(site, res, details) });
   });
 
-  router.post('/email', limits.secrets, async (req, res) => {
+  router.post('/email', limits.secrets, limits.codes, async (req, res) => {
     const form = read(z.object({ email, password: secret }), req.body);
     await checkPassword(req.user, form.password, 'password');
     if (await User.exists({ email: form.email }))
