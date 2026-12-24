@@ -89,6 +89,8 @@ test('a college address opens the account it is on once its owner has said so', 
   const page = await visit('/signin?next=%2Fwanted');
   await goThrough(page, site, { email: college });
   await expect(page.locator('.auth-lead')).toContainText(`${college} is on an account here`);
+  // Someone else may have borrowed it for the badge.
+  await expect(page.getByRole('link', { name: 'tell us' })).toHaveAttribute('href', '/feedback');
   expect(await problems(page)).toEqual([]);
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);

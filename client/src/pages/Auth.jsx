@@ -71,7 +71,8 @@ export function SignIn() {
       {onlyBadge && (
         <p className="auth-lead">
           {college ? <strong>{college}</strong> : 'That address'} is on an account here, but only
-          for its badge. Sign in to that account the way you usually do.
+          for its badge. Sign in to that account the way you usually do. If it isn’t yours,{' '}
+          <Link to="/feedback">tell us</Link>.
         </p>
       )}
       <GoogleButton />
