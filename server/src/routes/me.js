@@ -125,24 +125,34 @@ export function meRoutes(site) {
     res.json({ pending: await startCode(site, req, res, details) });
   });
 
-  const change = async (req, res, details) => {
-    const user = await User.findByIdAndUpdate(req.user._id, details, { returnDocument: 'after' });
+  // Whether Google opens the account with the college address too. The address they were asked about
+  // comes along, because someone may have swapped it for theirs in the meantime.
+  router.post('/google', limits.secrets, limits.codes, async (req, res) => {
+    const { email: address } = read(z.object({ email: z.string().max(300) }), req.body);
+    const theirs = { _id: req.user._id, collegeEmail: address };
+    const other =
+      'That isn’t the address on your account any more. Reload the page and look again.';
+    if (!(await User.exists(theirs))) throw new Problem(409, other);
+    await prove(req, res, 'google');
+    const user = await User.findOneAndUpdate(
+      theirs,
+      { googleEmail: address },
+      { returnDocument: 'after' },
+    );
+    if (!user) throw new Problem(409, other);
+    site.afterwards(site.mail.googleOpens(user.email, address));
+    res.json({ user: meView(user, config) });
+  });
+
+  // Whoever came in through Google that way is out again too.
+  const shut = (fields) => async (req, res) => {
+    const { _id, googleEmail } = req.user;
+    const user = await User.findByIdAndUpdate(_id, { $unset: fields }, { returnDocument: 'after' });
+    if (googleEmail) await closeSessions(site, _id, req.session._id);
     res.json({ user: meView(user, config) });
   };
-
-  // Whether Google opens the account with the college address too.
-  router.post('/google', limits.secrets, async (req, res) => {
-    const { email: usual, collegeEmail } = req.user;
-    if (!collegeEmail) throw new Problem(409, 'Confirm your college address first.');
-    await prove(req, res, 'google');
-    await change(req, res, { googleEmail: collegeEmail });
-    site.afterwards(site.mail.googleOpens(usual, collegeEmail));
-  });
-  router.delete('/google', (req, res) => change(req, res, { $unset: { googleEmail: 1 } }));
-
-  router.delete('/college-email', (req, res) =>
-    change(req, res, { $unset: { collegeEmail: 1, verifiedAt: 1, googleEmail: 1 } }),
-  );
+  router.delete('/google', shut({ googleEmail: 1 }));
+  router.delete('/college-email', shut({ collegeEmail: 1, verifiedAt: 1, googleEmail: 1 }));
 
   router.delete('/', limits.secrets, async (req, res) => {
     await prove(req, res, 'delete');

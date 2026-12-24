@@ -25,9 +25,9 @@ export function authRoutes(site) {
 
   router.post('/signout', async (req, res) => {
     await closeSession(site, req, res);
-    // Nor does whoever comes next see who was about to join.
+    // Nor does whoever comes next see who was about to join, or where a code was sent.
     await Trip.deleteMany(tripsOf(req));
-    clearCookie(res, config, 'trip');
+    for (const name of ['trip', 'pending']) clearCookie(res, config, name);
     res.json({ ok: true });
   });
 

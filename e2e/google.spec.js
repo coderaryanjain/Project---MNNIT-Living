@@ -118,8 +118,15 @@ test('a college address opens the account it is on once that is turned on in Set
   await goThrough(other, site, { email: college });
   await expect(other).toHaveURL('/wanted');
 
+  // It says so when that doesn't work.
+  await page.route('**/api/me/google', (route) => route.abort('connectionfailed'));
+  await part.getByRole('button', { name: 'Turn it off' }).click();
+  await expect(page.locator('.toast')).toContainText('reach the site');
+  await page.unroute('**/api/me/google');
   await part.getByRole('button', { name: 'Turn it off' }).click();
   await expect(part.getByRole('button', { name: 'Turn it on' })).toBeVisible();
+  // Whoever had come in that way is out at once.
+  await expect(other.locator('.top-nav').getByRole('link', { name: 'Sign in' })).toBeVisible();
   await part.getByRole('button', { name: 'Take the address off' }).click();
   await expect(dialog).toContainText('loses the badge');
   await dialog.getByRole('button', { name: 'Take it off' }).click();

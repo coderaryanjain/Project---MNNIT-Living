@@ -126,6 +126,8 @@ async function addCollege(browser, email) {
   await browser.post('/api/me/college-email', { email });
   return browser.post('/api/auth/confirm', { code: site.codeFor(email) });
 }
+const turnOn = (browser, email, proof = { password }) =>
+  browser.post('/api/me/google', { email, ...proof });
 const signIn = (browser, email, more) =>
   browser.post('/api/auth/signin', { email, password, ...more });
 
@@ -157,11 +159,12 @@ test('a college address does too, once its owner has turned that on with the pas
   assert.deepEqual((await browser.get('/api/auth/google/new')).body, { pending: null });
   assert.equal((await browser.post('/api/auth/google/new', { name: 'Someone' })).status, 410);
 
-  for (const body of [{}, { password: 'wrong wrong' }, { code: '123456' }]) {
-    assert.equal((await priya.post('/api/me/google', body)).status, 400, JSON.stringify(body));
+  for (const proof of [{}, { password: 'wrong wrong' }, { code: '123456' }]) {
+    assert.equal((await turnOn(priya, college, proof)).status, 400, JSON.stringify(proof));
   }
+  assert.equal((await priya.post('/api/me/google', { password })).status, 400);
   assert.equal((await come()).user, null);
-  const { status, body } = await priya.post('/api/me/google', { password });
+  const { status, body } = await turnOn(priya, college);
   assert.deepEqual([status, body.user.collegeOpens], [200, true]);
   // The usual address hears about it, and which one it is.
   const told = await until(
@@ -176,26 +179,58 @@ test('a college address does too, once its owner has turned that on with the pas
   const off = await priya.del('/api/me/google');
   assert.deepEqual([off.status, off.body.user.collegeOpens], [200, false]);
   assert.equal((await come()).user, null);
+  // Whoever is in that way already is out as well.
+  assert.equal(await me(opened.browser), null);
+  assert.equal((await me(priya)).id, priya.id);
+});
+
+test('it’s only turned on for the address people were shown', async () => {
+  const [email, hers, his] = [
+    'swapped@example.com',
+    'made.up.hers@mnnit.ac.in',
+    'made.up.his@mnnit.ac.in',
+  ];
+  const priya = await joinByEmail(email);
+  await addCollege(priya, hers);
+  // She has the question about her own address in front of her when someone swaps it for his.
+  await priya.del('/api/me/college-email');
+  await addCollege(priya, his);
+  const { status, body } = await turnOn(priya, hers);
+  assert.equal(status, 409);
+  assert.match(body.error, /Reload/);
+  for (const address of [hers, his]) {
+    assert.equal(await me((await comeAs({ email: address })).browser), null);
+  }
+});
+
+test('turning it on again and again doesn’t use up the emails', async () => {
+  const [email, college] = ['again.and.again@example.com', 'made.up.again@mnnit.ac.in'];
+  const priya = await joinByEmail(email);
+  await addCollege(priya, college);
+  const answers = [];
+  for (let i = 0; i < 12; i += 1) answers.push((await turnOn(priya, college)).status);
+  assert.deepEqual([answers[0], answers.at(-1)], [200, 429]);
+  assert.ok(site.mailTo(email).length < 14);
 });
 
 test('without a password, turning that on takes a code from the inbox', async () => {
   const [email, college] = ['no.pass.yet@example.com', 'made.up.no.pass@mnnit.ac.in'];
   const asha = await joinAs({ email, name: 'Asha' });
   await addCollege(asha, college);
-  for (const body of [{}, { password: '' }, { password }, { code: '123456' }]) {
-    assert.ok((await asha.post('/api/me/google', body)).status >= 400, JSON.stringify(body));
+  for (const proof of [{}, { password: '' }, { password }, { code: '123456' }]) {
+    assert.ok((await turnOn(asha, college, proof)).status >= 400, JSON.stringify(proof));
   }
   // A code for one thing is no good for the other.
   await asha.post('/api/me/code', { purpose: 'delete' });
   const other = { code: site.codeFor(email) };
-  assert.equal((await asha.post('/api/me/google', other)).status, 410);
+  assert.equal((await turnOn(asha, college, other)).status, 410);
   assert.equal((await asha.post('/api/me/code', { purpose: 'signup' })).status, 400);
 
   const asked = await asha.post('/api/me/code', { purpose: 'google' });
   assert.equal(asked.body.pending.email, email);
   const right = { code: site.codeFor(email) };
   assert.equal((await asha.del('/api/me', right)).status, 410);
-  assert.equal((await asha.post('/api/me/google', right)).status, 200);
+  assert.equal((await turnOn(asha, college, right)).status, 200);
   const { browser } = await comeAs({ email: college });
   assert.equal((await me(browser)).id, (await me(asha)).id);
 });
@@ -205,7 +240,7 @@ test('whoever puts their address on someone else’s account doesn’t get into 
   const priya = await joinByEmail('left.open@example.com');
   // A minute at her open session is enough for this, and for nothing more.
   assert.equal((await addCollege(priya, kabirs)).status, 200);
-  assert.equal((await priya.post('/api/me/google', { password: 'a guess' })).status, 400);
+  assert.equal((await turnOn(priya, kabirs, { password: 'a guess' })).status, 400);
   assert.equal((await priya.post('/api/me/code', { purpose: 'google' })).status, 400);
   const { browser, place } = await comeAs({ email: kabirs });
   assert.equal(where(place), '/signin?google=badge');
@@ -231,12 +266,12 @@ test('a new password shuts that way in again', async () => {
   const priya = await joinByEmail(email);
   await addCollege(priya, college);
   const opens = async () => Boolean(await me((await comeAs({ email: college })).browser));
-  await priya.post('/api/me/google', { password });
+  await turnOn(priya, college);
   assert.equal(await opens(), true);
   assert.equal((await priya.post('/api/me/password', { current: password, password })).status, 200);
   assert.equal(await opens(), false);
 
-  await priya.post('/api/me/google', { password });
+  await turnOn(priya, college);
   assert.equal(await opens(), true);
   const browser = site.visitor();
   await browser.post('/api/auth/forgot', { email });
@@ -250,14 +285,16 @@ test('a college address from before works the same way, and can be taken off', a
   const user = await joinByEmail(email);
   await User.collection.updateOne({ email }, { $set: { collegeEmail: college } });
   assert.equal(where((await comeAs({ email: college })).place), '/signin?google=badge');
-  assert.equal((await user.post('/api/me/google', { password })).status, 200);
-  assert.equal((await me((await comeAs({ email: college })).browser)).id, user.id);
+  assert.equal((await turnOn(user, college)).status, 200);
+  const inside = (await comeAs({ email: college })).browser;
+  assert.equal((await me(inside)).id, user.id);
   // It isn't swapped for another by accident. First it has to go.
   const other = { email: 'made.up.swap@mnnit.ac.in' };
   assert.equal((await user.post('/api/me/college-email', other)).status, 409);
 
   const off = await user.del('/api/me/college-email');
   assert.equal(off.status, 200);
+  assert.equal(await me(inside), null);
   const { verified, collegeEmail, collegeOpens } = off.body.user;
   assert.deepEqual([verified, collegeEmail, collegeOpens], [false, '', false]);
   const stored = await User.findOne({ email }).lean();
@@ -288,11 +325,17 @@ test('a cookie planted beforehand shows its planter nothing', async () => {
   assert.equal((await hers.post('/api/auth/google/new', { name: 'Asha' })).status, 200);
 });
 
-test('signing out forgets who was about to join', async () => {
+test('signing out forgets who was about to join, or about to set a password', async () => {
   const { browser } = await comeAs({ email: 'about.to@example.com', name: 'About To' });
   await browser.post('/api/auth/signout');
   assert.equal((await browser.get('/api/auth/google/new')).body.pending, null);
   assert.equal(await Trip.countDocuments({ email: 'about.to@example.com' }), 0);
+
+  const person = await joinByEmail('halfway.out@example.com');
+  await person.post('/api/auth/forgot', { email: 'halfway.out@example.com' });
+  assert.ok((await person.get('/api/auth/pending')).body.pending);
+  await person.post('/api/auth/signout');
+  assert.equal((await person.get('/api/auth/pending')).body.pending, null);
 });
 
 test('an address with unusual characters can join too', async () => {

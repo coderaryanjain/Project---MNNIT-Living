@@ -51,6 +51,8 @@ export default function Settings() {
   );
 }
 
+const othersOut = 'Your other devices have been signed out.';
+
 const Part = ({ name, children }) => (
   <section className="part" aria-label={name}>
     <h2 className="subtitle">{name}</h2>
@@ -190,16 +192,17 @@ function Confirmed({ user }) {
     say(words);
   };
   const turnedOn = changed('Google opens your account with it from now on.');
-  const turnOff = useForm(
-    {},
-    { send: () => del('/me/google'), done: changed('Google doesn’t open it with that any more.') },
-  );
+  const turnOff = useMutation({
+    mutationFn: () => del('/me/google'),
+    onSuccess: changed(`Google doesn’t open it with that any more. ${othersOut}`),
+    onError: (error) => say(error.message),
+  });
   const takeOff = useForm(
     {},
     {
       send: () => del('/me/college-email'),
       done: (answer) => {
-        changed('It’s off.')(answer);
+        changed(collegeOpens ? `It’s off. ${othersOut}` : 'It’s off.')(answer);
         refreshLists();
         cache.invalidateQueries({ queryKey: ['listing'] });
       },
@@ -224,8 +227,8 @@ function Confirmed({ user }) {
               <button
                 type="button"
                 className="plain"
-                disabled={turnOff.busy}
-                onClick={() => (collegeOpens ? turnOff.submit() : setAsking('google'))}
+                disabled={turnOff.isPending}
+                onClick={() => (collegeOpens ? turnOff.mutate() : setAsking('google'))}
               >
                 {collegeOpens ? 'Turn it off' : 'Turn it on'}
               </button>
@@ -245,7 +248,7 @@ function Confirmed({ user }) {
           user={user}
           purpose="google"
           button="Turn it on"
-          send={(proof) => post('/me/google', proof)}
+          send={(proof) => post('/me/google', { ...proof, email: collegeEmail })}
           done={turnedOn}
         />
       </Dialog>
@@ -319,7 +322,7 @@ function ChangePassword() {
       send: (values) => post('/me/password', values),
       done: () => {
         form.reset();
-        say('Password changed. Your other devices have been signed out.');
+        say(`Password changed. ${othersOut}`);
       },
     },
   );
