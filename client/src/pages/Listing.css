@@ -90,15 +90,24 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    margin-inline: calc(-1 * var(--gutter));
+    margin: -40px calc(-1 * var(--gutter)) 0;
     padding: 10px var(--gutter);
     border-top: 1px solid var(--line);
     background: var(--surface);
   }
 
+  /* Not needed while the message box is on the screen. */
+  .listing-bar-away {
+    visibility: hidden;
+  }
+
   .listing-bar .button {
     min-width: 0;
     white-space: normal;
+  }
+
+  .listing-more {
+    margin-top: 28px;
   }
 
   .listing-bar-price {

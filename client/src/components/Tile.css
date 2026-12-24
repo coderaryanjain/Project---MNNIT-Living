@@ -89,6 +89,10 @@
   font-size: 0.94rem;
 }
 
+.tile-time::first-letter {
+  text-transform: uppercase;
+}
+
 .tile-go {
   color: var(--ink);
   font-weight: 600;

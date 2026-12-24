@@ -50,7 +50,15 @@
 
 @media (max-width: 759px) {
   .notice {
+    position: relative;
     grid-template-columns: minmax(0, 1fr);
     padding-block: 22px 18px;
+  }
+
+  /* Level with the button below, instead of on a line of its own. */
+  .notice .report-quiet {
+    position: absolute;
+    right: 0;
+    bottom: 20px;
   }
 }

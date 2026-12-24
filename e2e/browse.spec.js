@@ -106,7 +106,34 @@ test('the headline only changes when asked', async ({ visit }) => {
   await expect(link).not.toHaveAttribute('href', before);
 });
 
-test('a search with no results says what to try', async ({ visit }) => {
+test('a search with no results says what to try, with nothing to sort', async ({ visit }) => {
   const page = await visit('/?q=zephyr+spaceship');
   await expect(page.getByRole('heading', { name: 'Nothing like that right now' })).toBeVisible();
+  await expect(page.locator('.tab')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Newest' })).toHaveCount(0);
+
+  // Filters that hide everything stay, so they can be taken off again.
+  await page.goto('/?q=zephyr&at=raman');
+  await page.getByRole('button', { name: 'Raman' }).click();
+  await page.locator('.spot', { hasText: 'Raman' }).click();
+  await expect(titles(page)).toHaveCount(4);
+});
+
+test('on a phone the chosen category slides into view', async ({ visit }) => {
+  const phone = { viewport: { width: 390, height: 844 } };
+  const page = await visit('/?q=zephyr&category=free', null, phone);
+  const chosen = page.locator('.tab[aria-current]');
+  await expect(chosen).toContainText('Free');
+  await expect(chosen).toBeInViewport({ ratio: 1 });
+});
+
+test('on a phone the message bar makes way for the message box', async ({ visit }) => {
+  const page = await visit('/?q=zephyr+kettle', null, { viewport: { width: 390, height: 700 } });
+  await page.locator('.tile-link').click();
+  const bar = page.locator('.listing-bar');
+  await bar.getByRole('button', { name: 'Message Rohan' }).click();
+  await expect(page.getByRole('textbox', { name: 'Message Rohan' })).toBeFocused();
+  await expect(bar).toBeHidden();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(bar).toBeVisible();
 });

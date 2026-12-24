@@ -57,6 +57,7 @@ test('"I have one" with something already up opens the chat with the person who 
   await notice(his, 'Ukulele').getByRole('button', { name: 'I have one' }).click();
   const dialog = his.getByRole('dialog');
   await expect(dialog.getByRole('heading')).toHaveText('Priya needs: Ukulele, up to ₹900');
+  await expect(dialog.locator('.have-title')).toHaveText(['Blue ukulele', 'Something else']);
   await dialog.getByRole('button', { name: /Blue ukulele/ }).click();
   await expect(his.getByRole('heading', { name: 'Priya Verma' })).toBeVisible();
   await expect(his.locator('.pinned')).toContainText('Blue ukulele');

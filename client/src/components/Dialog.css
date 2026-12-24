@@ -31,6 +31,15 @@
   margin-right: -10px;
 }
 
+/* The marks line up with the text. The highlight behind them sticks out a little. */
+.dialog .choice {
+  margin-inline: -12px;
+}
+
+.dialog fieldset + .field {
+  margin-top: 14px;
+}
+
 .dialog-end {
   display: flex;
   flex-wrap: wrap;

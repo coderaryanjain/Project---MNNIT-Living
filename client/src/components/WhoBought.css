@@ -1,5 +1,7 @@
 .buyers {
-  margin: 12px -12px 0;
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
 }
 
 .buyer {
@@ -9,13 +11,14 @@
   gap: 0 14px;
   width: 100%;
   min-height: 52px;
-  padding: 6px 12px;
+  padding: 6px 14px;
   border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1.5px var(--muted);
   text-align: left;
 }
 
 .buyer:hover {
-  background: var(--ground);
+  box-shadow: inset 0 0 0 2px var(--ink);
 }
 
 .buyer:focus-visible {

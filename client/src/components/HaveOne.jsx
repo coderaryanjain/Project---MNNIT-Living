@@ -5,7 +5,7 @@ import { post } from '../lib/api.js';
 import { cache } from '../lib/cache.js';
 import { firstName } from '../lib/names.js';
 import { useItems } from '../lib/queries.js';
-import { inWords, usePost } from '../lib/wanted.js';
+import { inWords, likeliest, usePost } from '../lib/wanted.js';
 import { Dialog } from './Dialog.jsx';
 import { Trouble } from './Trouble.jsx';
 import './HaveOne.css';
@@ -35,7 +35,10 @@ function Pick({ wanted }) {
   });
   if (!data) return null;
 
-  const ready = data.items.filter((item) => item.status === 'available' && !item.hidden);
+  const ready = likeliest(
+    data.items.filter((item) => item.status === 'available' && !item.hidden),
+    wanted,
+  );
   const fresh = (
     <Link to={`/sell?for=${wanted.id}`} className={ready.length ? 'button line' : 'button'}>
       Put up a new one

@@ -22,17 +22,17 @@ test('a sale to someone from the chats asks both, and the profile says how it we
   await expect(his.locator('.gallery .stamp')).toHaveText('Sold');
 
   const hers = await visit(path, buyer);
-  await expect(hers.locator('.pinned')).toContainText('Sold to you. How did it go with Rohan?');
+  await expect(hers.locator('.pinned')).toContainText('You bought this from Rohan. How did it go?');
   await expect(hers.locator('.row')).toContainText('Rohan marked it as sold');
   await expect(hers.locator('.chat-note')).toHaveText('Rohan marked it as sold');
   await hers.getByRole('button', { name: 'It went well' }).click();
   await hers.getByLabel('Glad to hear it.').fill('Exactly as described, and he pumped the tyres.');
   await hers.getByRole('button', { name: 'Say it went well' }).click();
   await expect(hers.getByText('Thanks. It’s on Rohan’s page now.')).toBeVisible();
-  await expect(hers.locator('.pinned')).toHaveText(/Sold to you\.$/);
+  await expect(hers.locator('.pinned')).toHaveText(/You bought this from Rohan\.$/);
 
   await his.goto(path);
-  await expect(his.locator('.pinned')).toContainText('Sold to Priya. How did it go with Priya?');
+  await expect(his.locator('.pinned')).toContainText('You sold this to Priya. How did it go?');
   await his.getByRole('button', { name: 'It didn’t' }).click();
   await his.getByRole('button', { name: 'Go back' }).click();
   await his.getByRole('button', { name: 'It went well' }).click();
@@ -82,7 +82,16 @@ test('a reserved thing can be marked as sold from the chat', async ({ site, visi
   const his = await visit(path, seller);
   await expect(his.locator('.pinned')).toContainText('Reserved for Priya at ₹2,500');
   await his.getByRole('button', { name: 'Mark as sold' }).click();
-  await expect(his.locator('.pinned')).toContainText('Sold to Priya.');
+  await expect(his.locator('.pinned')).toContainText('You sold this to Priya.');
+});
+
+test('something free was given, not sold', async ({ site, visit }) => {
+  const { seller, buyer, listing, path } = await talk(site, { price: 0 });
+  await seller.post(`/api/listings/${listing.id}/status`, { status: 'sold', buyer: buyer.id });
+  const his = await visit(path, seller);
+  await expect(his.locator('.pinned')).toContainText('You gave this to Priya. How did it go?');
+  const hers = await visit(path, buyer);
+  await expect(hers.locator('.pinned')).toContainText('Rohan gave you this. How did it go?');
 });
 
 test('a review can be reported and removed', async ({ site, visit }) => {

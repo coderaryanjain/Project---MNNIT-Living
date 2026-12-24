@@ -5,6 +5,7 @@ import { CATEGORIES, CONDITIONS } from '../../../shared/categories.js';
 import { LIMITS } from '../../../shared/limits.js';
 import { Blocks } from '../components/Choices.jsx';
 import { Field, FieldGroup } from '../components/Field.jsx';
+import { Icon } from '../components/Icon.jsx';
 import { NotHere } from '../components/NotHere.jsx';
 import { PhotoPicker } from '../components/PhotoPicker.jsx';
 import { RupeeInput } from '../components/RupeeInput.jsx';
@@ -189,6 +190,8 @@ function ListingForm({ title, note, button, name, start, clear, send, done }) {
 
   const [cover] = photos;
   const amount = digits(fields.price);
+  const priced = fields.free || /^\d+$/.test(amount);
+  const missing = [!fields.title.trim() && 'no-title', !priced && 'no-price'].filter(Boolean);
   return (
     <div className="wrap sell">
       <form ref={form} className="sell-form" onSubmit={submit} noValidate>
@@ -303,12 +306,12 @@ function ListingForm({ title, note, button, name, start, clear, send, done }) {
 
       <aside className="sell-preview" aria-hidden="true">
         <p className="muted">In the market it looks like this</p>
-        <div className="tile">
+        <div className={['tile', ...missing].join(' ')}>
           <TileFace
             item={{
               id: 'preview',
               title: fields.title.trim() || 'What it is',
-              price: fields.free ? 0 : /^\d+$/.test(amount) ? Number(amount) : null,
+              price: priced ? Number(fields.free ? 0 : amount) : null,
               spot: fields.spot,
             }}
           >
@@ -316,7 +319,9 @@ function ListingForm({ title, note, button, name, start, clear, send, done }) {
               {cover ? (
                 <img src={cover.url ?? cover.photo.small} alt="" />
               ) : (
-                <div className="sell-no-photo" />
+                <div className="sell-no-photo">
+                  <Icon name="camera" size={36} />
+                </div>
               )}
             </div>
           </TileFace>

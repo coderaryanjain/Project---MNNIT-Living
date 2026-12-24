@@ -10,7 +10,7 @@ import { ShareButton } from '../components/ShareButton.jsx';
 import { Grid } from '../components/Tile.jsx';
 import { Trouble } from '../components/Trouble.jsx';
 import { useMe, usePerson } from '../lib/queries.js';
-import { monthOf } from '../lib/time.js';
+import { aboutPerson } from '../lib/time.js';
 import { useTitle } from '../lib/title.js';
 import './Person.css';
 
@@ -43,11 +43,7 @@ export default function Person() {
           )}
           <p className="profile-facts">
             {person.verified && <Badge />}
-            <span className="muted">
-              {[person.course, person.year, `joined ${monthOf(person.joined)}`]
-                .filter(Boolean)
-                .join(', ')}
-            </span>
+            <span className="muted">{aboutPerson(person)}</span>
           </p>
           {person.sample && (
             <p className="muted">A sample person, here to show how the site works.</p>

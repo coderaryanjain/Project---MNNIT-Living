@@ -24,4 +24,13 @@ export const usePost = (id) =>
     enabled: Boolean(id),
   });
 
+// Things that sound like what was asked for come first.
+export function likeliest(items, { title, category }) {
+  const words = title.toLowerCase().split(/\s+/);
+  const fits = (item) =>
+    2 * words.some((word) => word.length > 2 && item.title.toLowerCase().includes(word)) +
+    (item.category === category);
+  return items.toSorted((a, b) => fits(b) - fits(a));
+}
+
 export const inWords = ({ title, max }) => (max ? `${title}, up to ${price(max)}` : title);

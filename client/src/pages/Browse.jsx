@@ -22,6 +22,7 @@ export default function Browse() {
   const first = market.data?.pages[0];
   const items = market.data?.pages.flatMap((page) => page.items) ?? [];
   const narrowed = Boolean(filters.q || filters.category || countFilters(filters));
+  const none = first?.counts.all === 0 && !countFilters(filters);
 
   const change = (part) => {
     const next = { ...filters, ...part };
@@ -42,8 +43,12 @@ export default function Browse() {
     <>
       {narrowed ? <Results filters={filters} name={name} total={first?.total} /> : <Headline />}
       <div className="wrap market">
-        <CategoryTabs counts={first?.counts} filters={filters} />
-        <FilterRow filters={filters} change={change} total={first?.total} />
+        {!none && (
+          <>
+            <CategoryTabs counts={first?.counts} filters={filters} />
+            <FilterRow filters={filters} change={change} total={first?.total} />
+          </>
+        )}
         {market.isError && <Trouble error={market.error} retry={market.refetch} />}
         {market.isPending && <Waiting />}
         {first && items.length === 0 && <Nothing filters={filters} change={change} />}

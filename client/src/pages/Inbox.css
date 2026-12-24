@@ -16,8 +16,12 @@
   margin-bottom: 12px;
 }
 
-.inbox-empty p {
-  margin-block: 8px 20px;
+.inbox-none {
+  padding-top: clamp(24px, 4vw, 48px);
+}
+
+.inbox-none p {
+  margin-block: 14px 20px;
 }
 
 .inbox-chat {

@@ -40,7 +40,12 @@ export function shortTime(date, now = Date.now()) {
   return days === 1 ? 'Yesterday' : day.format(new Date(date));
 }
 
-export const monthOf = (date) => monthAndYear.format(new Date(date));
+// The line under a name: what they study, if they said, and since when they've been here.
+export function aboutPerson({ course, year, joined }) {
+  const known = [course, year].filter(Boolean);
+  const since = `joined ${monthAndYear.format(new Date(joined))}`;
+  return known.length ? [...known, since].join(', ') : since.replace('j', 'J');
+}
 
 export function dayName(date, now = Date.now()) {
   const days = Math.round((midnight(now) - midnight(date)) / DAY);

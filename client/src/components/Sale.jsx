@@ -10,14 +10,21 @@ import { Trouble } from './Trouble.jsx';
 
 // Shown above the chat once it's sold to this person, until they've each said how it went.
 export function Sale({ chat }) {
-  const { role, other, sale } = chat;
+  const { role, other, sale, listing } = chat;
   const name = firstName(other);
   const canAsk = !sale.reviewed && !other.gone;
+  const free = listing.price === 0;
+  const words =
+    role === 'buyer'
+      ? free
+        ? `${name} gave you this.`
+        : `You bought this from ${name}.`
+      : `You ${free ? 'gave' : 'sold'} this to ${name}.`;
   return (
     <div className="pinned-sale">
       <p>
-        <strong>Sold to {role === 'buyer' ? 'you' : name}.</strong>
-        {canAsk && ` How did it go with ${name}?`}
+        <strong>{words}</strong>
+        {canAsk && ' How did it go?'}
       </p>
       {canAsk && <Ask chat={chat} name={name} />}
     </div>

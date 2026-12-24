@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { firstName } from '../lib/names.js';
 import { conditionLine } from '../../../shared/categories.js';
@@ -51,6 +51,7 @@ function Details({ listing }) {
   const { id, title, description, photos, seller, mine, status, spot, conversation } = listing;
   const [justSold, setJustSold] = useState(false);
   const field = useRef(null);
+  const [box, boxInView] = useInView();
   const place = findSpot(spot);
   // Coming from a tile, the seller and the rest arrive a moment after the photo and price.
   const theirs = Boolean(seller) && !mine;
@@ -82,7 +83,11 @@ function Details({ listing }) {
         {mine && <OwnerTools listing={listing} onSold={() => setJustSold(true)} />}
         {description && <p className="listing-description">{description}</p>}
         {theirs && <PersonLine person={seller} />}
-        {theirs && <MessageBox listing={listing} field={field} />}
+        {theirs && (
+          <div ref={box}>
+            <MessageBox listing={listing} field={field} />
+          </div>
+        )}
         {seller && (
           <div className="listing-actions">
             {theirs && <SaveButton item={listing} label />}
@@ -93,7 +98,7 @@ function Details({ listing }) {
       </div>
 
       {theirs && status !== 'sold' && (
-        <div className="listing-bar">
+        <div className={boxInView ? 'listing-bar listing-bar-away' : 'listing-bar'}>
           <span className="listing-bar-price">{price(listing.price)}</span>
           {conversation ? (
             <Link to={`/inbox/${conversation}`} className="button">
@@ -108,6 +113,20 @@ function Details({ listing }) {
       )}
     </article>
   );
+}
+
+function useInView() {
+  const [element, setElement] = useState(null);
+  const [inView, setInView] = useState(false);
+  useEffect(() => {
+    if (!element) return undefined;
+    const watcher = new IntersectionObserver(([{ isIntersecting }]) => setInView(isIntersecting), {
+      threshold: 0.5,
+    });
+    watcher.observe(element);
+    return () => watcher.disconnect();
+  }, [element]);
+  return [setElement, inView];
 }
 
 function More({ id }) {

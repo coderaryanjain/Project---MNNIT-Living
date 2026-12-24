@@ -67,10 +67,6 @@
   font-weight: 700;
 }
 
-.filter-group .choice {
-  margin-inline: -12px;
-}
-
 .price-filter {
   display: grid;
   gap: 10px;

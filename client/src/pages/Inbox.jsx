@@ -15,21 +15,22 @@ export default function Inbox() {
   const { data, error, refetch } = useChats();
   useTitle('Inbox');
 
+  if (data?.items.length === 0 && !id) {
+    return (
+      <div className="wrap inbox-none">
+        <h1 className="title">Inbox</h1>
+        <p>No chats yet. Message someone about something they’re selling and it shows up here.</p>
+        <Link to="/" className="button">
+          See what’s for sale
+        </Link>
+      </div>
+    );
+  }
   return (
     <div className={id ? 'wrap inbox inbox-open' : 'wrap inbox'}>
       <section className="inbox-list" aria-label="Your chats">
         <h1 className="subtitle">Inbox</h1>
         {error && !data && <Trouble error={error} retry={refetch} />}
-        {data?.items.length === 0 && (
-          <div className="inbox-empty">
-            <p>
-              No chats yet. Message someone about something they’re selling and it shows up here.
-            </p>
-            <Link to="/" className="button">
-              See what’s for sale
-            </Link>
-          </div>
-        )}
         <ul>
           {data?.items.map((chat) => (
             <li key={chat.id}>
@@ -42,7 +43,7 @@ export default function Inbox() {
         {id ? (
           <Chat key={id} id={id} />
         ) : (
-          data?.items.length > 0 && <p className="inbox-pick muted">Pick a chat to read it.</p>
+          data && <p className="inbox-pick muted">Pick a chat to read it.</p>
         )}
       </section>
     </div>

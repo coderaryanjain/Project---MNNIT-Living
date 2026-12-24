@@ -34,7 +34,7 @@ export function TileFace({ item, children }) {
         <Stamp status={item.status} />
         <Tag spot={item.spot} seed={item.id} className="tile-tag" />
       </div>
-      <p className="tile-price">{item.price === null ? '₹' : price(item.price)}</p>
+      <p className="tile-price">{item.price === null ? 'Price' : price(item.price)}</p>
       <h3 className="tile-title">{item.title}</h3>
       {item.goBy ? (
         <p className="tile-time tile-go">
