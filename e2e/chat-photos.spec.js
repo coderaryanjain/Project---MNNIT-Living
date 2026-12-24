@@ -273,6 +273,25 @@ test('on a phone the row with the photo button fits and everything is big enough
   }
 });
 
+test('what the site has to say about them is not in the way of someone typing', async ({
+  site,
+  visit,
+}) => {
+  const { seller, path } = await meet(site);
+  const six = await Promise.all(Array.from({ length: 6 }, () => file('#224466')));
+  for (const width of [320, 768, 1280]) {
+    const page = await visit(path, seller, { viewport: { width, height: 720 } });
+    await picker(page).setInputFiles(six);
+    const news = await page.getByText('Five at a time is the most').boundingBox();
+    await expect(tray(page)).toHaveCount(5);
+    const chat = await page.locator('.composer').boundingBox();
+    const beside = news.x + news.width <= chat.x;
+    const above = news.y + news.height <= chat.y;
+    expect(beside || above, `at ${width}`).toBe(true);
+    expect(Math.min(news.x, news.y), `at ${width}`).toBeGreaterThanOrEqual(16);
+  }
+});
+
 test('a photo stays inside the chat, however narrow that is', async ({ site, visit }) => {
   const { seller, path } = await meet(site);
   for (const [i, [width, height]] of [

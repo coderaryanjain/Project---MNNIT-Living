@@ -15,3 +15,23 @@
   color: var(--ground);
   font-weight: 550;
 }
+
+/* In a chat, people type along the bottom edge. So it goes over the list beside it, and on phones
+   over the listing at the top. */
+.frame-chat .toast-place {
+  inset-inline: max(var(--gutter), calc((100vw - var(--page)) / 2)) auto;
+}
+
+.frame-chat .toast {
+  max-width: 350px;
+}
+
+@media (max-width: 759px) {
+  .frame-chat .toast-place {
+    inset: 60px 16px auto;
+  }
+
+  .frame-chat .toast {
+    max-width: 460px;
+  }
+}
