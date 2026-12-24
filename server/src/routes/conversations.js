@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { canSendPhotos, findPhoto, refusePhotos, sendPhoto } from '../lib/chatPhotos.js';
+import { canSendPhotos, findPhoto, findSent, refusePhotos, sendPhoto } from '../lib/chatPhotos.js';
 import { findChat, history, inbox, markRead, sendMessage, showChats } from '../lib/chats.js';
 import { Problem } from '../lib/errors.js';
 import { checkId } from '../lib/ids.js';
@@ -47,13 +47,17 @@ export function conversationRoutes(site) {
       await refusePhotos(req.chat, req.user);
       next();
     },
-    limits.pictures,
     site.uploads(1, 'Send one photo at a time.'),
+    async (req, res, next) => {
+      req.form = read(photoForm, req.body);
+      if (!req.files.length) throw new Problem(400, 'Pick a photo first.');
+      req.before = await findSent(req.chat, req.user, req.form);
+      next();
+    },
+    limits.pictures,
     async (req, res) => {
-      const form = read(photoForm, req.body);
-      const [file] = req.files;
-      if (!file) throw new Problem(400, 'Pick a photo first.');
-      const message = await sendPhoto(site, req.chat, req.user, file, form);
+      const { chat, user, files, form, before } = req;
+      const message = await sendPhoto(site, chat, user, files[0], form, before);
       res.status(201).json({ message: messageView(site, message) });
     },
   );

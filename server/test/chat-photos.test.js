@@ -1,10 +1,11 @@
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdir, readFile } from 'node:fs/promises';
+import { chmod, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import bcrypt from 'bcrypt';
 import sharp from 'sharp';
-import { pause, photo, startSite, until } from './helpers.js';
+import { listingForm, pause, photo, startSite, until } from './helpers.js';
+import { Conversation } from '../src/models/Conversation.js';
 import { Message } from '../src/models/Message.js';
 
 let site;
@@ -33,13 +34,13 @@ after(() => site.stop());
 let count = 0;
 const next = () => `photo-${(count += 1)}`;
 const write = (who, path, text) => who.post(`${path}/messages`, { text, clientId: next() });
-function send(who, { files = [small], text, clientId = next(), to = chat } = {}) {
+function send(who, { files = [small], text, clientId = next(), to = chat, signal } = {}) {
   const form = new FormData();
   if (clientId) form.set('clientId', clientId);
   if (text !== undefined) form.set('text', text);
   for (const file of files)
     form.append('photos', new Blob([file], { type: 'image/jpeg' }), 'a.jpg');
-  return who.post(`${to}/photos`, form);
+  return who.post(`${to}/photos`, form, undefined, signal);
 }
 const sent = async (who, details) => {
   const { status, body } = await send(who, details);
@@ -204,17 +205,59 @@ test('a closed chat takes none, and one that fails halfway leaves no picture beh
   assert.deepEqual(await kept(), before);
 });
 
-test('thirty an hour is the most, and one that did not go through is not counted', async () => {
-  await send(seller, { files: [Buffer.from('only text')] });
-  for (let i = 0; i < 30; i += 1) await sent(seller);
+test('one that was stored keeps its picture, whatever goes wrong right after', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const update = t.mock.method(Conversation, 'findOneAndUpdate', async () => {
+    throw new Error('Gone for a moment, as the test asked');
+  });
+  const clientId = next();
+  assert.equal((await send(seller, { clientId })).status, 500);
+  update.mock.restore();
+  const message = await sent(seller, { clientId });
+  for (const size of ['medium', 'large']) {
+    assert.equal((await fetch(site.url + message.photo[size])).status, 200);
+  }
+  assert.equal((await open(buyer)).messages.at(-1).id, message.id);
+});
+
+test('thirty an hour is the most, and sending one again doesn’t count', async () => {
+  const clientId = next();
+  const first = await sent(seller, { clientId });
+  for (let i = 0; i < 5; i += 1) assert.deepEqual(await sent(seller, { clientId }), first);
+  for (let i = 0; i < 29; i += 1) await sent(seller);
   const { status, body } = await send(seller);
   assert.equal(status, 429);
   assert.match(body.error, /photos/);
+  // The answer to one of them got lost. It has been sent all the same.
+  assert.deepEqual(await sent(seller, { clientId }), first);
   assert.equal((await write(seller, chat, 'Words still work')).status, 201);
   await sent(buyer);
 });
 
-test('the other one can report it, and an admin sees that photo and nothing else', async () => {
+test('hanging up early doesn’t make room for more', async () => {
+  // Bigger ones are being worked on, so these have to wait in line.
+  const big = await photo(4000, 3000);
+  let ahead = 6;
+  const bigOnes = Array.from({ length: ahead }, async () => {
+    const { status } = await outsider.post('/api/listings', listingForm({}, [big]));
+    ahead -= 1;
+    assert.equal(status, 201);
+  });
+  const waiting = async () => (await readdir(site.uploadDir).catch(() => [])).length;
+  await until(async () => (await waiting()) === 6, 'the big ones to arrive');
+  await pause(50);
+  const calls = Array.from({ length: 30 }, () => new AbortController());
+  const answers = calls.map(({ signal }) => send(seller, { signal }).catch(() => 'hung up'));
+  await until(async () => (await waiting()) >= 30 + ahead, 'the small ones to arrive');
+  await pause(100);
+  for (const call of calls) call.abort();
+  assert.deepEqual(await Promise.all(answers), Array(30).fill('hung up'));
+  await Promise.all(bigOnes);
+  assert.equal((await send(seller)).status, 429);
+  await cleared();
+});
+
+test('the other one can report it, and an admin sees that photo and nothing else', async (t) => {
   const message = await sent(seller, { text: 'Between you and me' });
   const report = (who, id = message.id) =>
     who.post(`${chat}/photos/${id}/report`, { reason: 'rude', details: 'Not a cycle.' });
@@ -222,6 +265,10 @@ test('the other one can report it, and an admin sees that photo and nothing else
   assert.equal((await report(outsider)).status, 404);
   const words = (await open(buyer)).messages[0].id;
   assert.equal((await report(buyer, words)).status, 404);
+  // Knowing its id is no use to anyone in another chat.
+  const other = await write(outsider, `/api/listings/${listing.id}`, 'Me too');
+  const elsewhere = `/api/conversations/${other.body.conversation}/photos/${message.id}/report`;
+  assert.equal((await outsider.post(elsewhere, { reason: 'rude' })).status, 404);
   const remove = (who, id = message.id) => who.del(`/api/admin/photos/${id}`);
   // What nobody has reported is none of an admin's business.
   assert.equal((await remove(admin)).status, 404);
@@ -236,6 +283,16 @@ test('the other one can report it, and an admin sees that photo and nothing else
   assert.equal(JSON.stringify(found).includes('Between you'), false);
 
   assert.equal((await remove(buyer)).status, 404);
+  // While the files can't be deleted it isn't gone, and an admin has to know that.
+  const refused = t.mock.method(console, 'error', () => {});
+  await chmod(site.photoDir, 0o555);
+  const stuck = await remove(admin);
+  await chmod(site.photoDir, 0o755);
+  assert.equal(stuck.status, 502);
+  assert.match(stuck.body.error, /Try again/);
+  assert.equal(refused.mock.callCount(), 2);
+  assert.equal((await open(buyer)).messages.at(-1).photo.key, message.photo.key);
+
   const [his, hers] = [await site.tab(seller), await site.tab(buyer)];
   assert.equal((await remove(admin)).status, 200);
   for (const tab of [his, hers]) await tab.hears('changed');

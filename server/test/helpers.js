@@ -149,10 +149,11 @@ async function buildTinyClient(folder) {
 export function visitor(url) {
   const jar = new Map();
 
-  async function call(method, path, body, headers = {}) {
+  async function call(method, path, body, headers = {}, signal) {
     const isForm = body instanceof FormData;
     const response = await fetch(url + path, {
       method,
+      signal,
       redirect: 'manual',
       headers: {
         ...(jar.size && { cookie: [...jar].map((pair) => pair.join('=')).join('; ') }),
@@ -179,7 +180,7 @@ export function visitor(url) {
   return {
     jar,
     get: (path, headers) => call('GET', path, undefined, headers),
-    post: (path, body, headers) => call('POST', path, body, headers),
+    post: (path, body, headers, signal) => call('POST', path, body, headers, signal),
     patch: (path, body, headers) => call('PATCH', path, body, headers),
     put: (path, body, headers) => call('PUT', path, body, headers),
     del: (path, body, headers) => call('DELETE', path, body, headers),

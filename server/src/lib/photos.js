@@ -72,10 +72,20 @@ const clear = (files = []) =>
 export function createPhotos(config) {
   const store = config.cloudinary ? onCloudinary(config.cloudinary) : onDisk(config.photoDir);
 
+  // Usually it's only a lost connection, so everything gets a second try.
+  const remove = async (name) => {
+    try {
+      await store.remove(name).catch(() => store.remove(name));
+      return true;
+    } catch (error) {
+      console.error(`Couldn’t delete the photo ${name}`, error);
+      return false;
+    }
+  };
+  // Says whether all of it is gone.
   async function drop(photos, kind = 'listing') {
     const names = photos.flatMap(({ key }) => Object.values(fileNames(key, kind)));
-    const results = await Promise.allSettled(names.map((name) => store.remove(name)));
-    for (const { reason } of results) if (reason) console.error(reason);
+    return (await Promise.all(names.map(remove))).every(Boolean);
   }
 
   return {
