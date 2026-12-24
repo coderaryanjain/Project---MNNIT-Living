@@ -10,4 +10,8 @@ export default defineConfig({
   retries: ci ? 1 : 0,
   reporter: ci ? 'github' : 'list',
   use: { channel: 'chrome', trace: 'retain-on-failure' },
+  projects: [
+    { name: 'site', testIgnore: 'speed.spec.js' },
+    { name: 'speed', testMatch: 'speed.spec.js', dependencies: ['site'] },
+  ],
 });

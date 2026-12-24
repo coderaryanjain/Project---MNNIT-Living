@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { isObjectIdOrHexString } from 'mongoose';
 import { conditionLine } from '../../shared/categories.js';
 import { plainDay, price } from '../../shared/format.js';
+import { GALLERY, headlineSize, sources } from '../../shared/photo.js';
 import { spotName } from '../../shared/spots.js';
 import { notFound, Problem } from './lib/errors.js';
 import { escapeHtml } from './lib/html.js';
@@ -82,9 +83,12 @@ async function home(site, req) {
     picks(site, req.user),
   ]);
   const search = new URL(req.originalUrl, site.config.url).search.slice(1);
+  const [pick] = headline.items;
   return {
     title: `${NAME}: buy and sell on campus`,
     description: pitch,
+    // The headline shows the first pick, unless this is a search.
+    main: !search && pick && [pick.photo, headlineSize(pick.photo)],
     first: { market: { search, page }, picks: headline },
   };
 }
@@ -118,6 +122,7 @@ async function listing(site, id, reader) {
     ),
     image: photo.medium,
     type: 'product',
+    main: [photo, GALLERY],
     first: { listing: found },
   };
 }
@@ -147,7 +152,8 @@ function shorten(text) {
   return line.length > 180 ? `${line.slice(0, 177).trimEnd()}...` : line;
 }
 
-function head(config, path, { title, description = pitch, image, type = 'website', noindex }) {
+function head(config, path, about) {
+  const { title, description = pitch, image, type = 'website', noindex, main } = about;
   const url = config.url + path;
   const picture = new URL(image ?? '/share.png', config.url).href;
   const meta = [
@@ -164,10 +170,15 @@ function head(config, path, { title, description = pitch, image, type = 'website
   return [
     `<title>${escapeHtml(title)}</title>`,
     `<link rel="canonical" href="${escapeHtml(url)}">`,
+    // Fetched along with the script instead of after it.
+    main &&
+      `<link rel="preload" as="image" fetchpriority="high" imagesrcset="${escapeHtml(sources(main[0]))}" imagesizes="${escapeHtml(main[1])}">`,
     ...meta.map(
       ([kind, name, content]) => `<meta ${kind}="${name}" content="${escapeHtml(content)}">`,
     ),
-  ].join('\n    ');
+  ]
+    .filter(Boolean)
+    .join('\n    ');
 }
 
 const firstData = (data) =>

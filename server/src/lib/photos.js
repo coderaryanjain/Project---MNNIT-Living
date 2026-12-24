@@ -5,6 +5,7 @@ import { v2 as cloudinary } from 'cloudinary';
 import multer from 'multer';
 import sharp from 'sharp';
 import { LIMITS } from '../../../shared/limits.js';
+import { LARGE, MEDIUM, SMALL } from '../../../shared/photo.js';
 import { Problem } from './errors.js';
 
 const MB = 1024 * 1024;
@@ -93,7 +94,7 @@ async function prepare(buffer) {
     const { data, info } = await sharp(buffer, input)
       .rotate()
       .flatten({ background: '#ffffff' })
-      .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
+      .resize({ width: LARGE, height: LARGE, fit: 'inside', withoutEnlargement: true })
       .raw()
       .toBuffer({ resolveWithObject: true });
     const { width, height, channels } = info;
@@ -105,21 +106,28 @@ async function prepare(buffer) {
       height,
       color: `#${[dominant.r, dominant.g, dominant.b].map((c) => c.toString(16).padStart(2, '0')).join('')}`,
       sizes: {
-        // Big enough to fill a 4:5 tile whichever way the photo was taken.
         small: await drawn()
-          .resize({ width: 540, height: 675, fit: 'outside', withoutEnlargement: true })
-          .webp({ quality: 74 })
+          .resize({ ...SMALL, fit: 'cover' })
+          .webp({ quality: 70 })
           .toBuffer(),
-        medium: await drawn()
-          .resize({ width: 1080, height: 1080, fit: 'inside', withoutEnlargement: true })
-          .jpeg({ quality: 80, mozjpeg: true })
-          .toBuffer(),
-        large: await drawn().webp({ quality: 80 }).toBuffer(),
+        medium: await light(drawn().resize({ width: MEDIUM, withoutEnlargement: true })),
+        large: await drawn().webp({ quality: 78 }).toBuffer(),
       },
     };
   } catch {
     throw refuse("One of those isn't a photo we can read. Use JPG, PNG or WebP.");
   }
+}
+
+// Grass, rust and brickwork make heavy files, so a busy photo gives up some quality
+// to load as fast as the rest.
+async function light(image) {
+  let bytes;
+  for (const quality of [74, 62, 50]) {
+    bytes = await image.clone().jpeg({ quality, mozjpeg: true }).toBuffer();
+    if (bytes.length <= 110 * 1024) break;
+  }
+  return bytes;
 }
 
 function onDisk(folder) {

@@ -92,6 +92,31 @@ test('only the built client is served', async () => {
   }
 });
 
+test('scripts are sent already squeezed to browsers that can open them', async () => {
+  const ask = (accept) =>
+    fetch(`${site.url}/assets/app-1.js`, { headers: { 'accept-encoding': accept } });
+  const squeezed = await ask('gzip, br');
+  assert.equal(squeezed.headers.get('content-encoding'), 'br');
+  assert.match(squeezed.headers.get('content-type'), /^text\/javascript/);
+  assert.match(squeezed.headers.get('cache-control'), /immutable/);
+  const plain = await ask('identity');
+  assert.equal(plain.headers.get('content-encoding'), null);
+  assert.equal(await squeezed.text(), await plain.text());
+});
+
+test('the main photo is asked for before the app starts', async () => {
+  const early = (html) => html.match(/<link rel="preload" as="image"[^>]*>/)?.[0];
+  const shown = await page(`/item/${listing.id}`);
+  const { medium, large } = first(shown.body).listing.listing.photo;
+  assert.ok(early(shown.body).includes(`imagesrcset="${medium} 760w, ${large} 1200w"`));
+
+  const home = await page('/');
+  assert.ok(early(home.body).includes(first(home.body).picks.items[0].photo.medium));
+  for (const path of ['/?q=cycle', '/about']) {
+    assert.equal(early((await page(path)).body), undefined, path);
+  }
+});
+
 test('the front page arrives with its listings and who is signed in', async () => {
   const { body, headers } = await seller.get('/?q=cycle&sort=low');
   const data = first(body);

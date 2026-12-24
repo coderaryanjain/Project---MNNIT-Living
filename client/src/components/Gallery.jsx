@@ -1,8 +1,7 @@
 import { useRef, useState, ViewTransition } from 'react';
+import { GALLERY } from '../../../shared/photo.js';
 import { Photo } from './Photo.jsx';
 import './Gallery.css';
-
-const mainSize = '(min-width: 1000px) min(54vw, 800px), 100vw';
 
 // One strip for everyone: swiped on phones, moved by the thumbnails on bigger screens.
 export function Gallery({ id, photos, title, children }) {
@@ -32,9 +31,10 @@ export function Gallery({ id, photos, title, children }) {
               <Photo
                 key={photo.key}
                 photo={photo}
-                size={mainSize}
+                size={GALLERY}
                 alt={many ? `${title}, photo ${i + 1} of ${photos.length}` : title}
-                eager={i === 0 ? 'first' : false}
+                eager={i === 0}
+                rank={i === 0 ? 'high' : undefined}
               />
             ))}
           </div>
@@ -56,7 +56,7 @@ export function Gallery({ id, photos, title, children }) {
                 aria-current={i === at ? 'true' : undefined}
                 onClick={() => show(i)}
               >
-                <Photo photo={photo} size="72px" crop={0.8} eager />
+                <Photo photo={photo} tile eager />
               </button>
             </li>
           ))}

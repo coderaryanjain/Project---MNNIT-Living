@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { MongoMemoryServer } from 'mongodb-memory-server-core';
 import sharp from 'sharp';
 import { io } from 'socket.io-client';
+import { squeeze } from '../../scripts/squeeze.js';
 import { createSite } from '../src/app.js';
 import { readConfig } from '../src/config.js';
 import { connect, disconnect } from '../src/db.js';
@@ -119,6 +120,7 @@ export async function startSite(overrides = {}) {
 async function buildTinyClient(folder) {
   await mkdir(join(folder, 'assets'), { recursive: true });
   await writeFile(join(folder, 'assets/app-1.js'), 'export {};');
+  squeeze(folder);
   await writeFile(
     join(folder, 'index.html'),
     `<!doctype html><html lang="en"><head><script>document.documentElement.dataset.theme = 'light';</script>

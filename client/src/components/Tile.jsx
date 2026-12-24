@@ -8,16 +8,14 @@ import { Stamp } from './Stamp.jsx';
 import { Tag } from './Tag.jsx';
 import './Tile.css';
 
-const tileSize = '(min-width: 1200px) 18vw, (min-width: 760px) 30vw, 46vw';
-
-export function Tile({ item, eager = false, own = false }) {
+export function Tile({ item, eager = false, rank, own = false }) {
   return (
     <article className="tile">
       <Link to={`/item/${item.id}`} className="tile-link">
         <TileFace item={item}>
           <ViewTransition name={`photo-${item.id}`} share="grow" default="none">
             <div className="tile-frame">
-              <Photo photo={item.photo} size={tileSize} crop={0.8} eager={eager} />
+              <Photo photo={item.photo} tile eager={eager} rank={rank} />
             </div>
           </ViewTransition>
         </TileFace>
@@ -57,12 +55,12 @@ export function TileFace({ item, children }) {
 }
 
 // `after` adds something under a tile, outside its link.
-export function Grid({ items, eager = 0, own, after }) {
+export function Grid({ items, eager = 0, rank, own, after }) {
   return (
     <ul className="grid">
       {items.map((item, i) => (
         <li key={item.id}>
-          <Tile item={item} eager={i < eager} own={own} />
+          <Tile item={item} eager={i < eager} rank={rank} own={own} />
           {after?.(item)}
         </li>
       ))}

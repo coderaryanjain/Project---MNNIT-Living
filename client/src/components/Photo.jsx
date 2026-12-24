@@ -1,23 +1,18 @@
-// The server keeps three sizes. `size` is how wide the photo is drawn, as in the sizes attribute.
-// `crop` is the shape it is cut to: a wide photo in a tall tile is drawn wider than the tile.
-export function Photo({ photo, size, crop, alt = '', eager = false, className }) {
-  const { width, height, small, medium, large, color } = photo;
-  const shape = width / height;
-  const longest = Math.max(width, height);
-  const smallWidth = Math.min(width, Math.round(Math.max(540, 675 * shape)));
-  const mediumWidth = Math.round(width * Math.min(1, 1080 / longest));
-  const stretch = crop && shape > crop ? shape / crop : 1;
+import { SMALL, sources } from '../../../shared/photo.js';
+
+// `size` is how wide the photo is drawn, as in the sizes attribute. A `tile` is always the small one.
+// `rank` is "high" for the main photo of a page and "low" for those that should wait for it.
+export function Photo({ photo, size, tile = false, alt = '', eager = false, rank }) {
+  const { width, height, small, medium, color } = photo;
+  const shown = tile
+    ? { src: small, ...SMALL }
+    : { src: medium, srcSet: sources(photo), sizes: size, width, height };
   return (
     <img
-      className={className}
-      src={medium}
-      srcSet={`${small} ${smallWidth}w, ${medium} ${mediumWidth}w, ${large} ${width}w`}
-      sizes={stretch > 1 ? `calc(${size} * ${stretch.toFixed(2)})` : size}
-      width={width}
-      height={height}
+      {...shown}
       alt={alt}
       loading={eager ? 'eager' : 'lazy'}
-      fetchPriority={eager === 'first' ? 'high' : undefined}
+      fetchPriority={rank}
       decoding="async"
       style={{ backgroundColor: color }}
     />

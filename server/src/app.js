@@ -1,4 +1,6 @@
+import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { join } from 'node:path';
 import compression from 'compression';
 import express from 'express';
 import helmet from 'helmet';
@@ -19,6 +21,8 @@ import { meRoutes } from './routes/me.js';
 import { peopleRoutes } from './routes/people.js';
 import { reviewRoutes } from './routes/reviews.js';
 import { wantedRoutes } from './routes/wanted.js';
+
+const FOREVER = 'public, max-age=31536000, immutable';
 
 export function createSite(config, { mail = createMail(config) } = {}) {
   const app = express();
@@ -57,13 +61,14 @@ export function createSite(config, { mail = createMail(config) } = {}) {
   });
   app.use('/api', api);
 
+  app.use(alreadySqueezed(config.clientDir));
   app.use(
     express.static(config.clientDir, {
       index: false,
       setHeaders: (res, file) => {
         // Built files carry a hash in their name, so they never change.
         const forever = file.includes('/assets/') || file.includes('\\assets\\');
-        res.set('Cache-Control', forever ? 'public, max-age=31536000, immutable' : 'no-cache');
+        res.set('Cache-Control', forever ? FOREVER : 'no-cache');
       },
     }),
   );
@@ -85,6 +90,23 @@ export function createSite(config, { mail = createMail(config) } = {}) {
       server.closeAllConnections();
       await closed;
     },
+  };
+}
+
+// The build leaves a .br file beside each script and stylesheet. Nearly every browser takes those.
+function alreadySqueezed(folder) {
+  const types = { js: 'text/javascript', css: 'text/css' };
+  return (req, res, next) => {
+    const [, name, type] = req.path.match(/^\/assets\/([\w-]+\.(js|css))$/) ?? [];
+    const file = name && join(folder, 'assets', `${name}.br`);
+    if (!file || !/\bbr\b/.test(req.headers['accept-encoding']) || !existsSync(file)) return next();
+    res.set({
+      'Content-Type': `${types[type]}; charset=utf-8`,
+      'Content-Encoding': 'br',
+      'Cache-Control': FOREVER,
+      Vary: 'Accept-Encoding',
+    });
+    return res.sendFile(file, { cacheControl: false });
   };
 }
 

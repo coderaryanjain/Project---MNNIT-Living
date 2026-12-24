@@ -1,14 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { price } from '../../../shared/format.js';
+import { headlineSize } from '../../../shared/photo.js';
 import { useItems } from '../lib/queries.js';
 import { BoardSwitch } from './BoardSwitch.jsx';
 import { Icon } from './Icon.jsx';
 import { Photo } from './Photo.jsx';
 import { Tag } from './Tag.jsx';
 import './Headline.css';
-
-const photoSize = '(min-width: 760px) max(200px, min(25vw, 380px)), 100vw';
 
 // The headline is something that's really for sale. It only changes when someone asks.
 export function Headline() {
@@ -40,11 +39,17 @@ export function Headline() {
           )}
         </div>
         <Link to={`/item/${item.id}`} className="headline-photo" tabIndex={-1} aria-hidden="true">
-          <Photo key={item.id} photo={item.photo} size={photoSize} crop={0.8} eager="first" />
+          <Photo
+            key={item.id}
+            photo={item.photo}
+            size={headlineSize(item.photo)}
+            eager
+            rank="high"
+          />
         </Link>
         {turn > 0 && next !== item && (
           <div hidden>
-            <Photo photo={next.photo} size={photoSize} crop={0.8} eager />
+            <Photo photo={next.photo} size={headlineSize(next.photo)} eager />
           </div>
         )}
       </div>

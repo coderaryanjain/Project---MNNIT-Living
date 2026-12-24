@@ -1,6 +1,6 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdir } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import { listingForm, photo, startSite } from './helpers.js';
 import { Listing } from '../src/models/Listing.js';
@@ -134,6 +134,18 @@ test('a sideways phone photo is stored upright, without its location', async () 
     const top = await sharp(corner).stats();
     assert.ok(top.channels[0].mean > 200, `${size} has red on top`);
   }
+});
+
+test('photos are kept in three sizes, and a busy one stays light enough for a phone', async () => {
+  const lamp = await readFile(new URL('../samples/photos/desk-lamp-1.jpg', import.meta.url));
+  const { photos } = await post({}, [await photo(1200, 1600), lamp]);
+  const sizes = {};
+  for (const size of ['small', 'medium', 'large']) {
+    const { width, height } = await sharp(await stored(photos[0][size])).metadata();
+    sizes[size] = `${width}x${height}`;
+  }
+  assert.deepEqual(sizes, { small: '480x600', medium: '760x1013', large: '1200x1600' });
+  assert.ok((await stored(photos[1].medium)).length <= 110 * 1024);
 });
 
 test('things that are not photos are refused', async () => {

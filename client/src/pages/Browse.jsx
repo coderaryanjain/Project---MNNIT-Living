@@ -49,7 +49,8 @@ export default function Browse() {
         {first && items.length === 0 && <Nothing filters={filters} change={change} />}
         {items.length > 0 && (
           <div className={market.isPlaceholderData ? 'market-stale' : undefined}>
-            <Grid items={items} eager={narrowed ? 6 : 5} />
+            <h2 className="unseen">{name ?? 'Everything for sale'}</h2>
+            <Grid items={items} eager={narrowed ? 6 : 0} rank={narrowed ? undefined : 'low'} />
           </div>
         )}
         {market.hasNextPage && (
