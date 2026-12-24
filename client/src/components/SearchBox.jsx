@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router';
 import { post } from '../lib/api.js';
 import { noFilters, readFilters, writeFilters } from '../lib/filters.js';
 import { forgetRecent, keepSearch } from '../lib/recent.js';
@@ -8,8 +8,18 @@ import { Icon } from './Icon.jsx';
 import { Suggestions } from './Suggestions.jsx';
 import './SearchBox.css';
 
+// Straight from the address bar. The page needs a moment to catch up with it, and people go on
+// typing in the meantime.
+function address() {
+  const { pathname, search } = window.location;
+  const home = pathname === '/';
+  const params = new URLSearchParams(home ? search : '');
+  return { home, params, filters: readFilters(params) };
+}
+
 export function SearchBox() {
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
+  const how = useNavigationType();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const home = pathname === '/';
@@ -30,24 +40,26 @@ export function SearchBox() {
   // Kept by what it is and not by its place, because the list can change under the arrow keys.
   const at = shown ? options.findIndex(({ key }) => key === picked) : -1;
 
-  // The address changed some other way, for example with Back.
+  // The address changed some other way, for example with Back. When it follows what's typed here,
+  // there may be more in the box by now.
   if (seen !== current) {
     setSeen(current);
-    if (text.trim() !== current) setText(current);
+    if (how === 'POP' || !state?.typed) setText(current);
   }
 
   const stop = () => timers.current.forEach(clearTimeout);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
-  // What's typed goes on from the filters that are open, so that a search can be narrowed down.
-  const filters = home ? readFilters(params) : noFilters;
-  function go(next) {
+  function go(next, state) {
+    const { home, params, filters } = address();
     const search = writeFilters(next).toString();
     if (home && search === params.toString()) return;
     // One search is one step in the history.
-    const replace = current !== '' && partial.current === current;
-    navigate({ pathname: '/', search }, { replace });
+    const replace = filters.q !== '' && partial.current === filters.q;
+    navigate({ pathname: '/', search }, { replace, state });
   }
+  // What's typed goes on from the filters that are open, so that a search can be narrowed down.
+  const withFilters = (q) => ({ ...address().filters, q });
 
   function type(value) {
     setText(value);
@@ -59,8 +71,9 @@ export function SearchBox() {
     timers.current = [
       // On the market itself, results follow the typing.
       setTimeout(() => {
-        if (q === current) return;
-        go({ ...filters, q });
+        const { home, filters } = address();
+        if (!home || q === filters.q) return;
+        go(withFilters(q), { typed: true });
         partial.current = q;
       }, 250),
       setTimeout(() => finish(q), 3000),
@@ -122,7 +135,7 @@ export function SearchBox() {
       className="search"
       onSubmit={(event) => {
         event.preventDefault();
-        if (at < 0) search({ ...filters, q: text.trim() });
+        if (at < 0) search(withFilters(text.trim()));
         else pick(options[at]);
       }}
       onBlur={({ currentTarget, relatedTarget }) => {
@@ -161,7 +174,7 @@ export function SearchBox() {
           onClick={() => {
             leaveBox();
             setText('');
-            if (home) go({ ...filters, q: '' });
+            if (home) go(withFilters(''));
           }}
         >
           <Icon name="close" size={20} />
