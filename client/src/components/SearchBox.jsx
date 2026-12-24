@@ -39,14 +39,15 @@ export function SearchBox() {
   const stop = () => timers.current.forEach(clearTimeout);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
-  function go(filters) {
+  // What's typed goes on from the filters that are open, so that a search can be narrowed down.
+  const filters = home ? readFilters(params) : noFilters;
+  function go(next) {
+    const search = writeFilters(next).toString();
+    if (home && search === params.toString()) return;
     // One search is one step in the history.
     const replace = current !== '' && partial.current === current;
-    navigate({ pathname: '/', search: writeFilters(filters).toString() }, { replace });
+    navigate({ pathname: '/', search }, { replace });
   }
-  const goTo = (q) => {
-    if (!home || q !== current) go({ ...(home ? readFilters(params) : noFilters), q });
-  };
 
   function type(value) {
     setText(value);
@@ -59,7 +60,7 @@ export function SearchBox() {
       // On the market itself, results follow the typing.
       setTimeout(() => {
         if (q === current) return;
-        goTo(q);
+        go({ ...filters, q });
         partial.current = q;
       }, 250),
       setTimeout(() => finish(q), 3000),
@@ -88,22 +89,16 @@ export function SearchBox() {
     field.current.blur();
   }
 
-  function search(q) {
+  function search(next) {
     leaveBox();
-    setText(q);
-    goTo(q);
-    finish(q);
+    setText(next.q);
+    go(next);
+    finish(next.q);
   }
 
-  function pick({ category, title, search: q }) {
-    if (category) {
-      leaveBox();
-      setText('');
-      go({ ...noFilters, category });
-    } else {
-      search(title ?? q);
-    }
-  }
+  // It's there, but maybe not with the filters that happen to be open.
+  const pick = ({ category = '', title, search: q }) =>
+    search({ ...noFilters, category, q: title ?? q ?? '' });
 
   function onKeyDown(event) {
     // Some languages are typed with a list of their own, and these keys belong to that.
@@ -127,7 +122,7 @@ export function SearchBox() {
       className="search"
       onSubmit={(event) => {
         event.preventDefault();
-        if (at < 0) search(text.trim());
+        if (at < 0) search({ ...filters, q: text.trim() });
         else pick(options[at]);
       }}
       onBlur={({ currentTarget, relatedTarget }) => {
@@ -166,7 +161,7 @@ export function SearchBox() {
           onClick={() => {
             leaveBox();
             setText('');
-            if (home) goTo('');
+            if (home) go({ ...filters, q: '' });
           }}
         >
           <Icon name="close" size={20} />

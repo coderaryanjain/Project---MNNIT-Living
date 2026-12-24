@@ -94,6 +94,32 @@ test('Back after signing out shows nothing of the last person', async ({ site, p
   await browser.close();
 });
 
+test('Back after signing in with Google shows the site signed in', async ({ site, playwright }) => {
+  const browser = await playwright.chromium.launch({
+    channel: 'chrome',
+    ignoreDefaultArgs: ['--disable-back-forward-cache'],
+  });
+  const email = 'back.from.google@example.com';
+  await member(site, email);
+  const listing = await post(await site.person({ name: 'Rohan' }), { title: 'Kept page' });
+  const page = await (await browser.newContext({ baseURL: site.url })).newPage();
+  await page.goto(`/item/${listing.id}`);
+  await page.getByLabel('Message Rohan').fill('Before I left');
+  await page.goto('/signin');
+  site.google.be({ email });
+  await page.getByRole('link', { name: 'Continue with Google' }).click();
+  await page.getByRole('link', { name: 'Yes, go on' }).click();
+  const account = page.locator('.top-nav').getByRole('button', { name: 'Priya' });
+  await expect(account).toBeVisible();
+
+  // Past Google and the sign-in page, to the one from before.
+  await page.evaluate(() => window.history.go(-3));
+  await expect(page).toHaveURL(`/item/${listing.id}`);
+  await expect(account).toBeVisible();
+  await expect(page.getByLabel('Message Rohan')).toHaveValue('Before I left');
+  await browser.close();
+});
+
 test('a session ended from elsewhere takes the half-written listing off the screen, not away', async ({
   site,
   visit,

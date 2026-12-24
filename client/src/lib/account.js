@@ -1,4 +1,4 @@
-import { post } from './api.js';
+import { api, post } from './api.js';
 import { cache } from './cache.js';
 import { claimDrafts, forgetDrafts } from './draft.js';
 import { claimForms, forgetForms } from './formDrafts.js';
@@ -38,13 +38,15 @@ export async function leave(request) {
 
 // Browsers keep a page they've left, to show it at once when someone goes Back. After signing out
 // that would bring back the last person's. So theirs is covered on the way out, and loaded anew
-// on the way back.
+// on the way back. One from before someone signed in with Google is loaded anew as well.
 export function coverWhenLeft() {
   window.addEventListener('pagehide', ({ persisted }) => {
     if (persisted && cache.getQueryData(['me'])?.user) document.body.hidden = true;
   });
-  window.addEventListener('pageshow', ({ persisted }) => {
-    if (persisted && document.body.hidden) window.location.reload();
+  window.addEventListener('pageshow', async ({ persisted }) => {
+    if (!persisted) return;
+    const isIn = async () => (await api('/me').catch(() => null))?.user;
+    if (document.body.hidden || (await isIn())) window.location.reload();
   });
 }
 

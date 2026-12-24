@@ -57,5 +57,5 @@ export async function removePhoto(site, message) {
     throw new Problem(502, 'The photo couldn’t be deleted just now. Try again in a minute.');
   }
   await Message.updateOne({ _id: message._id }, { $unset: { photo: 1 } });
-  await tellBoth(site, message.conversation);
+  await tellBoth(site, message.conversation, { gone: [String(message._id)] });
 }

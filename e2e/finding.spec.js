@@ -107,6 +107,25 @@ test('a tap on one opens it, a category included', async ({ visit }) => {
   await expect(box(page)).toHaveValue('');
 });
 
+test('one that is picked is found, whatever was being looked at before', async ({ visit }) => {
+  const page = await visit('/?category=books&condition=unused');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Books and notes');
+  await box(page).fill('numbat l');
+  await options(page).filter({ hasText: 'Numbat lamp' }).click();
+  await expect(page).toHaveURL('/?q=Numbat+lamp');
+  await expect(page.locator('.tile-title')).toHaveText(['Numbat lamp']);
+
+  await page.goto('/?category=books');
+  await box(page).click();
+  await options(page).filter({ hasText: 'Numbat lamp' }).click();
+  await expect(page).toHaveURL('/?q=Numbat+lamp');
+  // What's typed goes on from what is open, so that a search can be narrowed down.
+  await page.goto('/?category=books');
+  await box(page).fill('numbat');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL('/?q=numbat&category=books');
+});
+
 test('an empty box offers the last searches, until they are cleared', async ({ visit }) => {
   const page = await visit('/about');
   await box(page).click();

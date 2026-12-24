@@ -1,5 +1,12 @@
 import { cache } from './cache.js';
-import { addMessage, changeConversation, clearUnread, restoreOutbox, setUnread } from './chats.js';
+import {
+  addMessage,
+  changeConversation,
+  clearUnread,
+  losePhotos,
+  restoreOutbox,
+  setUnread,
+} from './chats.js';
 import { createStore, useStore } from './store.js';
 
 const connected = createStore(true);
@@ -89,7 +96,10 @@ export function goLive(me) {
         setTimeout(() => setTyping(id, null), 4000),
       );
     });
-    socket.on('changed', () => refresh('chats', 'chat', 'listing'));
+    socket.on('changed', ({ id, gone }) => {
+      if (gone) losePhotos(id, gone);
+      refresh('chats', 'chat', 'listing');
+    });
   }
 
   const now = () => {

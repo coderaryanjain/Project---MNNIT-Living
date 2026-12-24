@@ -211,14 +211,14 @@ export async function markRead(site, chat, reader) {
 }
 
 // Something about these chats changed, so whoever has one open should look again.
-async function tell(site, where) {
+async function tell(site, where, more) {
   for (const chat of await Conversation.find(where)) {
-    const id = String(chat._id);
-    for (const user of [chat.buyer, chat.seller]) site.live.tell(user, 'changed', { id });
+    const change = { id: String(chat._id), ...more };
+    for (const user of [chat.buyer, chat.seller]) site.live.tell(user, 'changed', change);
   }
 }
 export const tellChats = (site, listing) => tell(site, { listing });
-export const tellBoth = (site, chat) => tell(site, { _id: chat });
+export const tellBoth = (site, chat, more) => tell(site, { _id: chat }, more);
 
 export async function passTyping(site, userId, id) {
   if (!isObjectIdOrHexString(id)) return;

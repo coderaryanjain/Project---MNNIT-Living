@@ -6,6 +6,9 @@
   overflow: hidden;
   border-radius: var(--radius);
   background: var(--line);
+}
+
+button.message-photo {
   cursor: zoom-in;
 }
 

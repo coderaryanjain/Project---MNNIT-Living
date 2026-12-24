@@ -157,6 +157,7 @@ test('by touch: swipe, double tap, pinch, turn the phone, and go Back', async ({
 
   // A double tap opens it too. Its second half would land beside the photo and mustn't close it.
   await page.touchscreen.tap(200, 100);
+  await viewer(page).waitFor();
   await page.touchscreen.tap(200, 100);
   await settled(page);
 

@@ -48,7 +48,7 @@ export async function removePerson(site, person) {
 
   // The other person keeps the chat, without the photos. When both have gone, so does the chat.
   const chats = await Conversation.find({ $or: [{ buyer: id }, { seller: id }] });
-  await removeSentPhotos(site, chats, { from: id });
+  const lost = await removeSentPhotos(site, chats, { from: id });
   const others = chats.map((chat) => chat[other[roleOf(chat, person)]]);
   const staying = new Set((await User.find({ _id: { $in: others } }).distinct('_id')).map(String));
   const empty = chats.filter((chat, i) => !staying.has(String(others[i])));
@@ -61,17 +61,24 @@ export async function removePerson(site, person) {
   if (deletedCount) await countPerson(person);
   // Once more, for whatever was still being sent when this began.
   await removeThings(site, id);
-  chats.forEach((chat, i) => site.live.tell(others[i], 'changed', { id: String(chat._id) }));
+  chats.forEach((chat, i) => {
+    const here = lost.filter(({ conversation }) => conversation.equals(chat._id));
+    const gone = here.map((message) => String(message._id));
+    site.live.tell(others[i], 'changed', { id: String(chat._id), gone });
+  });
 }
 
+// Gives back the messages that had one.
 export async function removeSentPhotos(site, chats, by) {
   const ids = chats.map((chat) => chat._id);
   const sent = { conversation: { $in: ids }, ...by, photo: { $exists: true } };
+  const messages = await Message.find(sent);
   await site.photos.drop(
-    (await Message.find(sent)).map(({ photo }) => photo),
+    messages.map(({ photo }) => photo),
     'chat',
   );
   await Message.updateMany(sent, { $unset: { photo: 1 } });
+  return messages;
 }
 
 async function removeThings(site, person) {

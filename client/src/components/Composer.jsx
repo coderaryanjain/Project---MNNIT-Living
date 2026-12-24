@@ -46,6 +46,8 @@ export function Composer({ chat, waiting, photosToo, onSend }) {
     const room = LIMITS.photos - photos.length;
     if (!chosen.length) return;
     if (chosen.length > room) say('Five at a time is the most, so the rest were left out.');
+    // The picker is out of use until they're ready, and would take the cursor with it.
+    if (!byTouch.matches) field.current.focus();
     setAdding(true);
     for (const file of chosen.slice(0, room)) {
       try {
@@ -67,7 +69,7 @@ export function Composer({ chat, waiting, photosToo, onSend }) {
 
   const send = () => {
     const words = text.trim();
-    if (adding) return undefined;
+    if (adding) return say('One moment, the photos aren’t ready yet.');
     if (!words && !photos.length) return field.current.focus();
     if (photos.length) sendPhotos(chat.id, photos, words);
     else sendMessage(chat.id, words);
@@ -159,7 +161,7 @@ export function Composer({ chat, waiting, photosToo, onSend }) {
             send();
           }}
         />
-        <button className="button composer-send" aria-label="Send">
+        <button className="button composer-send" aria-label="Send" disabled={adding}>
           <Icon name="send" />
         </button>
       </div>

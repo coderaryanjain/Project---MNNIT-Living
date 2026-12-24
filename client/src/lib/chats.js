@@ -49,6 +49,14 @@ export const changeConversation = (id, change) =>
     (now) => now && { ...now, conversation: { ...now.conversation, ...change } },
   );
 
+// These photos have been taken down. Loading the chat again only brings its last page, and they may
+// be further up.
+export const losePhotos = (id, gone) =>
+  cache.setQueryData(['chat', id], (now) => {
+    const lose = (message) => (gone.includes(message.id) ? { ...message, photo: null } : message);
+    return now && { ...now, messages: now.messages.map(lose) };
+  });
+
 // Adds a message once, whether our own request or the live connection brought it first.
 export function addMessage(id, message, me) {
   cache.setQueryData(['chat', id], (now) => {

@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router';
 
 // Which photo is open full screen. That's kept in the history, so that Back closes it.
 export function useViewer() {
-  const { pathname, search, hash, state } = useLocation();
+  const { key, pathname, search, hash, state } = useLocation();
   const navigate = useNavigate();
   const id = state?.photo;
 
@@ -11,7 +11,7 @@ export function useViewer() {
   const going = useRef(false);
   useEffect(() => {
     going.current = false;
-  }, [id]);
+  }, [key]);
   const go = (...where) => {
     if (going.current) return;
     going.current = true;

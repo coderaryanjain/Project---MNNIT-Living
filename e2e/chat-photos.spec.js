@@ -298,3 +298,105 @@ test('a photo stays inside the chat, however narrow that is', async ({ site, vis
     expect(over, `at ${width}`).toBeLessThanOrEqual(0);
   }
 });
+
+test('while photos are still being added it says so, and nothing is lost', async ({
+  site,
+  visit,
+}) => {
+  const { seller, path } = await meet(site);
+  const his = await visit(path, seller, {
+    before: (page) =>
+      page.addInitScript(() => {
+        const open = window.createImageBitmap;
+        window.createImageBitmap = async (...picture) => {
+          await new Promise((resolve) => setTimeout(resolve, 900));
+          return open(...picture);
+        };
+      }),
+  });
+  await picker(his).focus();
+  await picker(his).setInputFiles([await file('#224466')]);
+  // The picker is out of use for now. Whoever chose with the keyboard goes on in the text box.
+  await expect(his.getByText('Adding…')).toBeVisible();
+  await expect(box(his)).toBeFocused();
+  await expect(sendButton(his)).toBeDisabled();
+  await box(his).fill('Just taken');
+  await box(his).press('Enter');
+  await expect(his.getByText('One moment, the photos aren’t ready yet.')).toBeVisible();
+  await expect(box(his)).toHaveValue('Just taken');
+  await expect(tray(his)).toHaveCount(1);
+  await sendButton(his).click();
+  await expect(pictures(his)).toHaveCount(1);
+  await expect(words(his).last()).toHaveText('Just taken');
+});
+
+test('one the browser has lost is no way into the photos, and not in the way of others', async ({
+  site,
+  visit,
+}) => {
+  const { seller, path } = await meet(site);
+  const his = await visit(path, seller);
+  await picker(his).setInputFiles([await file('#224466')]);
+  await sendButton(his).click();
+  await expect(his.getByRole('button', { name: 'Your photo' })).toHaveCount(1);
+  await his.route('**/photos', (route) => route.abort('connectionfailed'));
+  await picker(his).setInputFiles([await file('#446622')]);
+  await sendButton(his).click();
+  await expect(his.locator('.message-failed')).toHaveCount(1);
+  await his.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const opening = indexedDB.open('mnnit-living', 1);
+        opening.onsuccess = () => {
+          const change = opening.result.transaction('drafts', 'readwrite');
+          change.objectStore('drafts').clear();
+          change.oncomplete = () => {
+            opening.result.close();
+            resolve();
+          };
+        };
+      }),
+  );
+  await his.reload();
+  await expect(his.locator('.message-failed')).toHaveCount(1);
+  await expect(his.locator('.message-photo')).toHaveCount(2);
+  await expect(his.getByRole('button', { name: 'Your photo' })).toHaveCount(1);
+  await his.locator('.message-photo').last().click();
+  await his.getByRole('button', { name: 'Your photo' }).click();
+  await expect(his.locator('.viewer-inside')).toBeVisible();
+  await his.goBack();
+  await expect(his.locator('.viewer-inside')).toBeHidden();
+  await expect(his).toHaveURL(path);
+  await his.getByRole('button', { name: 'Send again' }).click();
+  await expect(his.locator('.message-failed')).toContainText('The browser has lost this photo');
+});
+
+test('one that is taken down goes at once, also from further up in an open chat', async ({
+  site,
+  visit,
+}) => {
+  const { seller, buyer, path } = await meet(site);
+  const form = new FormData();
+  form.set('clientId', 'far-up');
+  form.append('photos', new Blob([await photo(900, 1200)]), 'a.jpg');
+  const { body } = await seller.post(`/api/conversations/${path.slice(7)}/photos`, form);
+  await Message.insertMany(
+    Array.from({ length: 60 }, (_, i) => ({
+      conversation: path.slice(7),
+      from: buyer.id,
+      text: `Line ${i}`,
+      clientId: `line-${i}`,
+    })),
+  );
+  const hers = await visit(path, buyer);
+  await hers.getByRole('button', { name: 'Show earlier messages' }).click();
+  await expect(pictures(hers)).toHaveCount(1);
+  await buyer.post(`/api/conversations/${path.slice(7)}/photos/${body.message.id}/report`, {
+    reason: 'rude',
+  });
+  await (await theAdmin(site)).del(`/api/admin/photos/${body.message.id}`);
+  await expect(hers.getByText('Photo removed')).toHaveCount(1);
+  await expect(pictures(hers)).toHaveCount(0);
+  // What had been loaded before is still there.
+  await expect(words(hers).filter({ hasText: 'Is this still available?' })).toHaveCount(1);
+});
