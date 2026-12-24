@@ -149,6 +149,19 @@ test('the tag wipes in when the headline changes, unless motion is off', async (
   }
 });
 
+test('the tag travels with the photo into the listing', async ({ site, visit }) => {
+  await post(await site.person(), { title: 'Travelling thing', status: 'reserved' });
+  const page = await visit('/?q=travelling', null, { reducedMotion: 'no-preference' });
+  const devtools = await page.context().newCDPSession(page);
+  await devtools.send('Animation.enable');
+  await devtools.send('Animation.setPlaybackRate', { playbackRate: 0.05 });
+  await page.locator('.tile-link').click();
+  const moving = () =>
+    page.evaluate(() => document.getAnimations().map((a) => a.effect.pseudoElement ?? ''));
+  await expect.poll(async () => (await moving()).join()).toMatch(/group\(tag-/);
+  expect((await moving()).join()).toMatch(/group\(photo-/);
+});
+
 test('the theme follows the system until someone chooses', async ({ visit }) => {
   const page = await visit('/', null, { colorScheme: 'dark' });
   const theme = () => page.evaluate(() => document.documentElement.dataset.theme);

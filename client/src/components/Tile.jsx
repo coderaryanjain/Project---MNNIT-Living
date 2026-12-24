@@ -31,8 +31,12 @@ export function TileFace({ item, children }) {
     <>
       <div className="tile-photo">
         {children}
-        <Stamp status={item.status} />
-        <Tag spot={item.spot} seed={item.id} className="tile-tag" />
+        <ViewTransition name={`stamp-${item.id}`} share="ride" default="none">
+          <Stamp status={item.status} />
+        </ViewTransition>
+        <ViewTransition name={`tag-${item.id}`} share="ride" default="none">
+          <Tag spot={item.spot} seed={item.id} className="tile-tag" />
+        </ViewTransition>
       </div>
       <p className="tile-price">{item.price === null ? 'Price' : price(item.price)}</p>
       <h3 className="tile-title">{item.title}</h3>

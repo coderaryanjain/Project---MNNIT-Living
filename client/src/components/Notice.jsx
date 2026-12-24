@@ -16,8 +16,11 @@ export function Notice({ post, children }) {
         <div className="notice-facts">
           <Tag spot={spot} seed={id} />
           <p className="muted">
-            {mine ? 'You' : <Link to={`/people/${person.id}`}>{person.name}</Link>}, {ago(at)}
-            {sample && ', sample'}
+            {mine ? 'You' : <Link to={`/people/${person.id}`}>{person.name}</Link>},{' '}
+            <span className="notice-when">
+              {ago(at)}
+              {sample && ', sample'}
+            </span>
           </p>
           {!mine && (
             <ReportButton path={`/wanted/${id}`} what="this post" className="plain report-quiet" />

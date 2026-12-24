@@ -67,4 +67,28 @@
     width: 100%;
     aspect-ratio: 16 / 10;
   }
+
+  /* Cut to a wide strip, a lamp would lose its head. So an upright photo stands to the right,
+     with the button in the space beside it. */
+  .headline-upright {
+    position: relative;
+  }
+
+  .headline-upright .headline-photo {
+    justify-self: end;
+    width: 60%;
+  }
+
+  .headline-upright .headline-photo img {
+    aspect-ratio: 4 / 5;
+  }
+
+  .headline-upright .headline-next {
+    position: absolute;
+    bottom: 12px;
+    left: var(--gutter);
+    max-width: calc(40% - 1.5 * var(--gutter));
+    line-height: 1.2;
+    text-align: left;
+  }
 }

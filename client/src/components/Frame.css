@@ -41,7 +41,8 @@
   transform: none;
 }
 
-/* Only the photo travels between pages. Everything else just changes. */
+/* Only the photo travels between pages, with the tag and stamp that are on it. Everything else
+   just changes. */
 ::view-transition-old(root) {
   display: none;
 }
@@ -51,9 +52,13 @@
   mix-blend-mode: normal;
 }
 
-::view-transition-group(.grow) {
+::view-transition-group(.grow),
+::view-transition-group(.ride) {
   animation-duration: 0.36s;
   animation-timing-function: cubic-bezier(0.3, 0.1, 0.1, 1);
+}
+
+::view-transition-group(.grow) {
   overflow: clip;
 }
 

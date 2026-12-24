@@ -1,3 +1,4 @@
+import { listingForm, photo } from '../server/test/helpers.js';
 import { expect, post, test } from './site.js';
 
 // Prices and titles are unusual on purpose, so other tests on the same site don't get in the way.
@@ -129,9 +130,37 @@ test('the headline only changes when asked', async ({ visit }) => {
   await expect(link).not.toHaveAttribute('href', before);
 });
 
+test('on a phone the headline photo keeps the shape it was taken in', async ({ site, visit }) => {
+  const seller = await site.person();
+  for (const [title, width, height] of [
+    ['Upright picture', 900, 1200],
+    ['Wide picture', 1200, 900],
+  ]) {
+    const form = listingForm({ title }, [await photo(width, height)]);
+    await seller.post('/api/listings', form);
+    const found = await seller.get(`/api/listings?q=${encodeURIComponent(title)}`);
+    // The headline is a random pick, so this makes it the only one there is.
+    const before = (tab) =>
+      tab.route(`${site.url}/`, async (route) => {
+        const response = await route.fetch();
+        const body = (await response.text()).replace(
+          /(id="first">)(.*?)(<\/script>)/s,
+          (all, start, json, end) =>
+            start + JSON.stringify({ ...JSON.parse(json), picks: found.body }) + end,
+        );
+        return route.fulfill({ response, body });
+      });
+    const page = await visit('/', null, { viewport: { width: 390, height: 844 }, before });
+    await expect(page.locator('h1')).toContainText(title);
+    const box = await page.locator('.headline-photo img').boundingBox();
+    expect(box.height > box.width, title).toBe(height > width);
+  }
+});
+
 test('a search with no results says what to try, with nothing to sort', async ({ visit }) => {
   const page = await visit('/?q=zephyr+spaceship');
   await expect(page.getByRole('heading', { name: 'Nothing like that right now' })).toBeVisible();
+  await expect(page.getByText('0 things')).toHaveCount(0);
   await expect(page.locator('.tab')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Newest' })).toHaveCount(0);
 

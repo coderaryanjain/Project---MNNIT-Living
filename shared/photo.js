@@ -11,8 +11,12 @@ export const sources = ({ medium, large, width }) =>
 
 export const GALLERY = '(min-width: 1000px) min(54vw, 800px), 100vw';
 
-// Beside the headline it's cut to 4:5, so a wide photo is drawn wider than its frame.
-export function headlineSize({ width, height }) {
-  const stretch = Math.max(1, width / height / 0.8).toFixed(2);
-  return `(min-width: 760px) calc(max(200px, min(25vw, 380px)) * ${stretch}), 100vw`;
+export const isWide = ({ width, height }) => width > height * 1.15;
+
+// Beside the headline it's cut to 4:5, so a wide photo is drawn wider than its frame. On phones
+// only the others are cut like that, and a wide one goes right across.
+export function headlineSize(photo) {
+  const stretch = Math.max(1, photo.width / photo.height / 0.8).toFixed(2);
+  const phone = isWide(photo) ? '100vw' : `calc(60vw * ${stretch})`;
+  return `(min-width: 760px) calc(max(200px, min(25vw, 380px)) * ${stretch}), ${phone}`;
 }

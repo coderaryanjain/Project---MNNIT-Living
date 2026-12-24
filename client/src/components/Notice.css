@@ -42,6 +42,10 @@
   font-weight: 600;
 }
 
+.notice-when {
+  white-space: nowrap;
+}
+
 .notice-end {
   display: flex;
   flex-wrap: wrap;
@@ -53,6 +57,20 @@
     position: relative;
     grid-template-columns: minmax(0, 1fr);
     padding-block: 22px 18px;
+  }
+
+  /* The name wraps beside the tag, never under it. */
+  .notice-facts {
+    flex-wrap: nowrap;
+  }
+
+  .notice-facts .tag {
+    flex: none;
+  }
+
+  .notice-facts p {
+    min-width: 0;
+    line-height: 1.3;
   }
 
   /* Level with the button below, instead of on a line of its own. */

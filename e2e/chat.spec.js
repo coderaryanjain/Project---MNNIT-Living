@@ -168,6 +168,15 @@ test('a chat someone is looking at stays read', async ({ site, visit }) => {
   await expect(his.locator('.count')).toHaveCount(0);
 });
 
+test('an unread chat never looks as if the last word was mine', async ({ site, visit }) => {
+  const { seller, buyer, listing } = await meet(site);
+  await seller.post(`/api/listings/${listing.id}/status`, { status: 'sold', buyer: buyer.id });
+  const his = await visit('/inbox', seller);
+  await expect(his.locator('.row-text')).toHaveText('New message');
+  await his.locator('.row').click();
+  await expect(his.locator('.row-text')).toHaveText('You marked it as sold');
+});
+
 test('every message says who wrote it, for people who cannot see the sides', async ({
   site,
   visit,

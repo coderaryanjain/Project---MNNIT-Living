@@ -284,4 +284,9 @@
   .composer {
     padding-bottom: calc(12px + env(safe-area-inset-bottom));
   }
+
+  .composer-replies {
+    margin-inline: calc(-1 * var(--gutter));
+    padding-inline: var(--gutter);
+  }
 }

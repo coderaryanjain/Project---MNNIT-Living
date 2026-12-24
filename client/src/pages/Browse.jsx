@@ -86,7 +86,8 @@ function Results({ filters, name, total }) {
         <BoardSwitch />
         <h1 className="title">{filters.q ? `“${filters.q}”${where}` : (name ?? 'Everything')}</h1>
         <p role="status">
-          {total === undefined ? ' ' : total === 1 ? '1 thing' : `${total} things`}
+          {total === 0 && <span className="unseen">Nothing found</span>}
+          {total > 0 && (total === 1 ? '1 thing' : `${total} things`)}
         </p>
       </div>
     </div>

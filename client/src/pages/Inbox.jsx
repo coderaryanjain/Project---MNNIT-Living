@@ -50,7 +50,10 @@ export default function Inbox() {
   );
 }
 
-function lastWords({ kind, text, from }, me, other) {
+function lastWords({ last, unread, other }, me) {
+  const { kind, text, from } = last;
+  // They wrote, and then something of mine was noted after it.
+  if (unread && from === me) return unread === 1 ? 'New message' : `${unread} new messages`;
   if (kind === 'note') return `${from === me ? 'You' : firstName(other)} ${text}`;
   return from === me ? `You: ${text}` : text;
 }
@@ -71,7 +74,7 @@ function Row({ chat, me }) {
         </span>
         <span className="row-title">{listing.title}</span>
         <span className="row-last">
-          <span className="row-text">{lastWords(last, me, other)}</span>
+          <span className="row-text">{lastWords(chat, me)}</span>
           <Count of={unread} what="unread" />
         </span>
       </span>

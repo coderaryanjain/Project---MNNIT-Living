@@ -140,7 +140,8 @@
   flex: none;
   grid-template-columns: repeat(8, minmax(0, 1fr));
   height: calc(62 * var(--mm));
-  margin-inline: calc(-12 * var(--mm));
+  /* Printers can't reach the last few millimetres. */
+  margin-inline: calc(-7 * var(--mm));
   border-top: calc(0.3 * var(--mm)) dashed #51635e;
 }
 
@@ -160,9 +161,8 @@
   display: flex;
   flex: 1;
   flex-direction: column;
+  align-self: center;
   min-height: 0;
-  margin-inline: auto;
-  /* Printers can't reach the last few millimetres. */
   padding-bottom: calc(7 * var(--mm));
   writing-mode: vertical-rl;
   font-size: calc(3.6 * var(--mm));

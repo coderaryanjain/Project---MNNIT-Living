@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, ViewTransition } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useParams } from 'react-router';
 import { firstName } from '../lib/names.js';
@@ -68,8 +68,12 @@ function Details({ listing }) {
   return (
     <article className="wrap listing">
       <Gallery id={id} photos={photos} title={title}>
-        <Stamp status={status} fresh={justSold} />
-        <Tag spot={spot} seed={id} className="gallery-tag" />
+        <ViewTransition name={`stamp-${id}`} share="ride" default="none">
+          <Stamp status={status} fresh={justSold} />
+        </ViewTransition>
+        <ViewTransition name={`tag-${id}`} share="ride" default="none">
+          <Tag spot={spot} seed={id} className="gallery-tag" />
+        </ViewTransition>
       </Gallery>
 
       <div className="listing-words">

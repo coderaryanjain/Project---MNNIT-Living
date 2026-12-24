@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { price } from '../../../shared/format.js';
-import { headlineSize } from '../../../shared/photo.js';
+import { headlineSize, isWide } from '../../../shared/photo.js';
 import { useItems } from '../lib/queries.js';
 import { BoardSwitch } from './BoardSwitch.jsx';
 import { Icon } from './Icon.jsx';
@@ -22,7 +22,7 @@ export function Headline() {
 
   return (
     <div className="paint">
-      <div className="wrap headline">
+      <div className={isWide(item.photo) ? 'wrap headline' : 'wrap headline headline-upright'}>
         <div className="headline-words">
           <BoardSwitch />
           <h1 className={item.title.length > 32 ? 'headline-long' : undefined} aria-live="polite">
@@ -32,7 +32,7 @@ export function Headline() {
             </Link>
           </h1>
           {items.length > 1 && (
-            <button type="button" className="plain" onClick={() => setTurn(turn + 1)}>
+            <button type="button" className="plain headline-next" onClick={() => setTurn(turn + 1)}>
               <Icon name="again" size={20} />
               Show me another
             </button>

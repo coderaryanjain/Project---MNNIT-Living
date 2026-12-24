@@ -110,6 +110,11 @@
     margin-top: 28px;
   }
 
+  /* The bar leaves its own room there. */
+  .listing:has(.listing-bar) + .listing-more {
+    margin-top: 0;
+  }
+
   .listing-bar-price {
     flex: none;
     font-size: 1.75rem;

@@ -36,6 +36,12 @@
   overflow-wrap: anywhere;
 }
 
+@media (max-width: 759px) {
+  .off p {
+    flex-basis: 100%;
+  }
+}
+
 .report-title {
   font-size: 1.2rem;
   overflow-wrap: anywhere;

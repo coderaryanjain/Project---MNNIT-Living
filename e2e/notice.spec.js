@@ -97,6 +97,35 @@ test('nothing on the paper spills out of its place', async ({ site, visit }) => 
   }
 });
 
+test('nothing is so close to the edge of the paper that a printer would miss it', async ({
+  site,
+  visit,
+}) => {
+  const seller = await site.person();
+  const listing = await post(seller, { title: 'Hero Sprint cycle, 21 gears', price: 6500 });
+  const page = await visit(`/item/${listing.id}/notice`, seller);
+  await page.waitForLoadState('networkidle');
+  const { edge, lean } = await page.evaluate(() => {
+    const sheet = document.querySelector('.sheet').getBoundingClientRect();
+    const mm = sheet.width / 210;
+    const box = (element) => element.getBoundingClientRect();
+    const all = [...document.querySelectorAll('.sheet .qr, .sheet p, .strip-words > *')].map(box);
+    const middle = ({ left, right }) => (left + right) / 2;
+    const strips = [...document.querySelectorAll('.sheet-strips li')];
+    return {
+      edge: Math.min(...all.flatMap((b) => [b.left - sheet.left, sheet.right - b.right])) / mm,
+      lean: strips.map((li) => {
+        const words = [...li.querySelectorAll('.strip-words > *')].map(box);
+        const left = Math.min(...words.map((b) => b.left));
+        const right = Math.max(...words.map((b) => b.right));
+        return Math.abs(middle({ left, right }) - middle(box(li))) / mm;
+      }),
+    };
+  });
+  expect(edge).toBeGreaterThanOrEqual(4.9);
+  expect(Math.max(...lean)).toBeLessThan(1);
+});
+
 test('only the owner gets to print one', async ({ site, visit }) => {
   const seller = await site.person();
   const listing = await post(seller, { title: 'Not your notice' });
