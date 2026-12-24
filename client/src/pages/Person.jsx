@@ -1,5 +1,6 @@
 import { Link, useParams } from 'react-router';
 import { firstName } from '../lib/names.js';
+import { Icon } from '../components/Icon.jsx';
 import { NotHere } from '../components/NotHere.jsx';
 import { Badge } from '../components/Person.jsx';
 import { ReportButton } from '../components/ReportButton.jsx';
@@ -46,6 +47,12 @@ export default function Person() {
         )}
         <div className="profile-actions">
           <ShareButton title={`${person.name} on MNNIT Living`} />
+          {mine && selling.length > 0 && (
+            <Link to={`/people/${id}/notice`} className="plain">
+              <Icon name="print" size={20} />
+              Print a notice
+            </Link>
+          )}
           {mine ? (
             <Link to="/me/settings" className="plain">
               Change your details

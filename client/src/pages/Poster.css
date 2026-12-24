@@ -1,0 +1,271 @@
+.poster {
+  min-height: 80vh;
+  padding-top: clamp(24px, 4vw, 48px);
+}
+
+.poster-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px 32px;
+  margin-bottom: 28px;
+}
+
+.poster-tools p {
+  margin-top: 8px;
+}
+
+/* Paper: the same in both themes. Everything on it is sized in --mm, a millimetre at the size
+   it's shown, so the preview on a phone and the print are the same drawing. */
+.sheet {
+  container-type: inline-size;
+  width: min(100%, 210mm);
+  aspect-ratio: 210 / 296;
+  margin-inline: auto;
+  overflow: hidden;
+  background: #ffffff;
+  color: #0e1f1b;
+  outline: 1px solid var(--line);
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.sheet-page {
+  --mm: calc(100cqw / 210);
+
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: calc(11 * var(--mm)) calc(12 * var(--mm)) 0;
+  font-size: calc(5 * var(--mm));
+  line-height: 1.35;
+}
+
+.sheet p,
+.sheet h2 {
+  flex: none;
+}
+
+.sheet .tag {
+  filter: none;
+}
+
+.sheet-price {
+  font-size: calc(var(--size) * var(--mm));
+  font-weight: 800;
+  font-stretch: 80%;
+  line-height: 0.86;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.sheet-title,
+.sheet-name {
+  font-size: calc(var(--size) * var(--mm));
+  font-weight: 750;
+  font-stretch: 85%;
+  line-height: 1;
+  letter-spacing: -0.018em;
+}
+
+.sheet-title {
+  margin-top: calc(3 * var(--mm));
+}
+
+.sheet-middle {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: calc(8 * var(--mm));
+  min-height: 0;
+  padding-block: calc(6 * var(--mm)) calc(12 * var(--mm));
+}
+
+.sheet-photo {
+  position: relative;
+  min-height: 0;
+}
+
+.sheet-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sheet-photo .tag {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  font-size: calc(15 * var(--mm));
+  transform: translateY(45%);
+}
+
+.sheet-side {
+  display: flex;
+  flex-direction: column;
+  gap: calc(4 * var(--mm));
+}
+
+.sheet .qr {
+  flex: none;
+  width: 100%;
+}
+
+/* The white border is already in the code, so it lines up with the text without it. */
+.sheet-side .qr {
+  margin: calc(-6 * var(--mm)) calc(-6 * var(--mm)) calc(-4 * var(--mm));
+  width: calc(100% + 12 * var(--mm));
+}
+
+.sheet-site {
+  display: grid;
+  margin-top: auto;
+  font-size: calc(4 * var(--mm));
+}
+
+.sheet-site .wordmark {
+  font-size: calc(9 * var(--mm));
+}
+
+.sheet-strips {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  height: calc(62 * var(--mm));
+  margin-inline: calc(-12 * var(--mm));
+  border-top: calc(0.3 * var(--mm)) dashed #51635e;
+}
+
+.sheet-strips li {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sheet-strips li + li {
+  border-left: calc(0.3 * var(--mm)) dashed #51635e;
+}
+
+.strip-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  margin-inline: auto;
+  /* Printers can't reach the last few millimetres. */
+  padding-bottom: calc(7 * var(--mm));
+  writing-mode: vertical-rl;
+  font-size: calc(3.6 * var(--mm));
+  line-height: 1.15;
+}
+
+.strip-words strong {
+  font-size: calc(7 * var(--mm));
+  font-weight: 800;
+  font-stretch: 80%;
+  line-height: 1;
+}
+
+.strip-words span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.sheet-goods {
+  display: grid;
+  flex: 1;
+  grid-auto-rows: minmax(0, 1fr);
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: calc(6 * var(--mm)) calc(5 * var(--mm));
+  min-height: 0;
+  padding-top: calc(7 * var(--mm));
+}
+
+.sheet-goods li {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.sheet-goods .sheet-photo {
+  flex: 1;
+  margin-bottom: calc(4 * var(--mm));
+}
+
+.sheet-goods .tag {
+  font-size: calc(5.4 * var(--mm));
+}
+
+.good-price {
+  font-size: calc(9 * var(--mm));
+  font-weight: 800;
+  font-stretch: 80%;
+  line-height: 1;
+}
+
+.good-title {
+  overflow: hidden;
+  font-size: calc(4.2 * var(--mm));
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sheet-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: calc(6 * var(--mm));
+  margin-left: calc(-5 * var(--mm));
+  padding-block: calc(2 * var(--mm)) calc(7 * var(--mm));
+  font-size: calc(6 * var(--mm));
+}
+
+.sheet-foot .qr {
+  width: calc(52 * var(--mm));
+}
+
+.sheet-foot .sheet-site {
+  margin-top: calc(5 * var(--mm));
+}
+
+@page notice {
+  size: A4;
+  margin: 0;
+}
+
+@media print {
+  .sheet {
+    page: notice;
+    width: 210mm;
+    height: 296mm;
+    outline: 0;
+  }
+
+  .skip,
+  .top,
+  .footer,
+  .phone-bar,
+  .toast-place,
+  .poster-tools {
+    display: none;
+  }
+
+  .frame {
+    display: block;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .poster {
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+  }
+}

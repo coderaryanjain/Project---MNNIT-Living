@@ -63,6 +63,7 @@ const titles = [
   [/^\/wanted\/[^/]+\/edit$/, 'Edit your post'],
   [/^\/sell$/, 'Sell something'],
   [/^\/item\/[^/]+\/edit$/, 'Edit your listing'],
+  [/^\/(item|people)\/[^/]+\/notice$/, 'A notice for the wall'],
   [/^\/inbox(\/[^/]+)?$/, 'Inbox'],
   [/^\/me(\/[a-z]+)?$/, 'My things'],
   [/^\/join$/, 'Join'],

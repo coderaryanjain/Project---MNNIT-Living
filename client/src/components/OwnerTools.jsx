@@ -81,6 +81,12 @@ export function OwnerTools({ listing, onSold }) {
           <Icon name="pencil" size={20} />
           Edit
         </Link>
+        {status !== 'sold' && (
+          <Link to={`/item/${id}/notice`} className="plain">
+            <Icon name="print" size={20} />
+            Print a notice
+          </Link>
+        )}
         <button type="button" className="plain" onClick={() => setAsking(true)}>
           <Icon name="trash" size={20} />
           Delete

@@ -13,6 +13,7 @@ const sell = () => import('./pages/Sell.jsx');
 const auth = () => import('./pages/Auth.jsx');
 const me = () => import('./pages/Me.jsx');
 const post = () => import('./pages/WantedForm.jsx');
+const poster = () => import('./pages/Poster.jsx');
 
 export const router = createBrowserRouter([
   {
@@ -25,6 +26,8 @@ export const router = createBrowserRouter([
           { path: '/', element: <Browse /> },
           { path: '/item/:id', element: <Listing /> },
           { path: '/item/:id/edit', ...page(sell, 'Edit') },
+          { path: '/item/:id/notice', ...page(poster, 'ListingPoster') },
+          { path: '/people/:id/notice', ...page(poster, 'PersonPoster') },
           { path: '/sell', ...page(sell, 'Sell') },
           { path: '/wanted', ...page(() => import('./pages/Wanted.jsx')) },
           { path: '/wanted/new', ...page(post, 'NewPost') },

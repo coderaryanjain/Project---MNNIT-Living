@@ -78,6 +78,8 @@ async function setOut(site) {
       `/item/${wide.id}`,
       `/item/${mine.id}`,
       `/item/${mine.id}/edit`,
+      `/item/${mine.id}/notice`,
+      `/people/${admin.id}/notice`,
       '/sell',
       `/sell?for=${theirs.id}`,
       '/wanted',

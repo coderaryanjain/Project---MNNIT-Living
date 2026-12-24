@@ -23,6 +23,7 @@ const paths = {
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6',
   pencil: 'M4 20v-4L16 4l4 4L8 20Z',
   grip: 'M8 5v2M8 11v2M8 17v2M16 5v2M16 11v2M16 17v2',
+  print: 'M7 8V3h10v5M7 17H3V8h18v9h-4M7 13h10v8H7Z',
   again: 'M20 5v6h-6M4 19v-6h6M19 11A7.5 7.5 0 0 0 6 7M5 13a7.5 7.5 0 0 0 13 4',
 };
 
