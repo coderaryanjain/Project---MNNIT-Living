@@ -47,7 +47,13 @@ export default function Admin() {
   );
 }
 
-const names = { listing: 'listing', person: 'person', wanted: 'wanted post', review: 'review' };
+const names = {
+  listing: 'listing',
+  person: 'person',
+  wanted: 'wanted post',
+  review: 'review',
+  photo: 'photo',
+};
 const places = {
   listing: (id) => `/item/${id}`,
   person: (id) => `/people/${id}`,
@@ -92,6 +98,7 @@ function Off({ item: { kind, id, title } }) {
 
 function Report({ report }) {
   const { id, kind, title, reason, details, at, reporter, about, targetId, gone, hidden } = report;
+  const { photo } = report;
   const button = useAct();
   const target = hiding(kind, targetId);
   const person = suspending(about.id);
@@ -111,8 +118,19 @@ function Report({ report }) {
         </span>
       </p>
       {details && <p className="report-details">{details}</p>}
+      {photo && (
+        <img
+          className="report-photo"
+          src={photo.medium}
+          width={photo.width}
+          height={photo.height}
+          alt={`The photo ${about.name} sent`}
+        />
+      )}
       <div className="report-actions">
-        {kind === 'review' && !gone && button('Remove it', del, `/admin/reviews/${targetId}`)}
+        {['review', 'photo'].includes(kind) &&
+          !gone &&
+          button('Remove it', del, `/admin/${kind}s/${targetId}`)}
         {['listing', 'wanted'].includes(kind) &&
           !gone &&
           (hidden ? button('Show it again', del, target) : button('Hide it', put, target))}

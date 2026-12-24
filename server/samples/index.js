@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { removePerson } from '../src/lib/cleanup.js';
+import { removePerson, removeSentPhotos } from '../src/lib/cleanup.js';
 import { Conversation } from '../src/models/Conversation.js';
 import { Listing } from '../src/models/Listing.js';
 import { Message } from '../src/models/Message.js';
@@ -61,9 +61,11 @@ export async function removeSamples(photos) {
   ]);
   const ids = persons.map((person) => person._id);
 
-  const chats = await Conversation.find({
+  const found = await Conversation.find({
     $or: [{ buyer: { $in: ids } }, { seller: { $in: ids } }, { listing: { $in: things } }],
-  }).distinct('_id');
+  });
+  const chats = found.map((chat) => chat._id);
+  await removeSentPhotos({ photos }, found, {});
   await Message.deleteMany({ conversation: { $in: chats } });
   await Review.deleteMany({ conversation: { $in: chats } });
   await Conversation.deleteMany({ _id: { $in: chats } });

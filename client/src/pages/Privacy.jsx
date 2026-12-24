@@ -28,8 +28,9 @@ export default function Privacy() {
             If you have a password, we only keep a scrambled form of it that nobody can read.
           </p>
           <p>
-            A chat is between the two of you. When you report something, whoever looks after the
-            site sees that it was you, and nobody else does.
+            A chat is between the two of you, photos included. When you report something, whoever
+            looks after the site sees it and that it was you, and nobody else does. Of a chat they
+            only see the photo you reported.
           </p>
           <p>
             Aryan runs the site. As with any site, whoever runs it can get at what is stored there.

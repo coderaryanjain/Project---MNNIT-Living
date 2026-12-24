@@ -40,8 +40,9 @@ export async function removePerson(site, person) {
     User.updateMany({ blocked: id }, { $pull: { blocked: id } }),
   ]);
 
-  // The other person keeps the chat. When both have gone, so does it.
+  // The other person keeps the chat, without the photos. When both have gone, so does the chat.
   const chats = await Conversation.find({ $or: [{ buyer: id }, { seller: id }] });
+  await removeSentPhotos(site, chats, { from: id });
   const others = chats.map((chat) => chat[other[roleOf(chat, person)]]);
   const staying = new Set((await User.find({ _id: { $in: others } }).distinct('_id')).map(String));
   const empty = chats.filter((chat, i) => !staying.has(String(others[i]))).map((chat) => chat._id);
@@ -52,6 +53,16 @@ export async function removePerson(site, person) {
   // Once more, for whatever was still being sent when this began.
   await removeThings(site, id);
   chats.forEach((chat, i) => site.live.tell(others[i], 'changed', { id: String(chat._id) }));
+}
+
+export async function removeSentPhotos(site, chats, by) {
+  const ids = chats.map((chat) => chat._id);
+  const sent = { conversation: { $in: ids }, ...by, photo: { $exists: true } };
+  await site.photos.drop(
+    (await Message.find(sent)).map(({ photo }) => photo),
+    'chat',
+  );
+  await Message.updateMany(sent, { $unset: { photo: 1 } });
 }
 
 async function removeThings(site, person) {

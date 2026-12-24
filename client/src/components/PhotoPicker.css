@@ -49,36 +49,6 @@
   outline-offset: 2px;
 }
 
-/* These sit on photos, so they keep their colours in both themes. */
-.photo-tool,
-.photo-cover {
-  position: absolute;
-  background: rgb(14 31 27 / 0.86);
-  color: #ffffff;
-}
-
-.photo-tool {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-}
-
-.photo-tool:hover {
-  background: #0e1f1b;
-}
-
-.photo-tool:focus-visible {
-  outline-color: #ffffff;
-  outline-offset: -4px;
-}
-
-.photo-remove {
-  top: 0;
-  right: 0;
-  border-radius: 0 var(--radius) 0 var(--radius);
-}
-
 .photo-earlier {
   bottom: 0;
   left: 0;
@@ -86,10 +56,13 @@
 }
 
 .photo-cover {
+  position: absolute;
   bottom: 0;
   left: 0;
   padding: 3px 10px;
   border-radius: 0 var(--radius) 0 var(--radius);
+  background: rgb(14 31 27 / 0.86);
+  color: #ffffff;
   font-size: 0.94rem;
   font-weight: 600;
 }

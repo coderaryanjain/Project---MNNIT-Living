@@ -11,7 +11,6 @@ import { checkId } from '../lib/ids.js';
 import { line, messageForm, offerForm, read, spot, text } from '../lib/inputs.js';
 import { browse, moreLike, picks } from '../lib/market.js';
 import { makeOffer, refuseOffers } from '../lib/offers.js';
-import { photoTaker } from '../lib/photos.js';
 import { fileReport } from '../lib/reports.js';
 import { buyersOf, changeStatus } from '../lib/sales.js';
 import { signedIn } from '../lib/sessions.js';
@@ -87,7 +86,7 @@ export async function showListing(site, id, reader) {
 
 export function listingRoutes(site) {
   const { photos, limits } = site;
-  const takePhotos = photoTaker(site.config.uploadDir);
+  const takePhotos = site.uploads(LIMITS.photos, 'Five photos is the most.');
   const router = Router();
   router.param('id', checkId('listing'));
 
@@ -194,7 +193,7 @@ export function listingRoutes(site) {
     await refuseIfClosed(req.user, listing.seller._id);
     const chat = await chatAbout(listing, req.user);
     const message = await send(site, chat, req.user, words);
-    res.status(201).json({ conversation: String(chat._id), message: messageView(message) });
+    res.status(201).json({ conversation: String(chat._id), message: messageView(site, message) });
   };
   const refuseSold = async (listing, buyer) => {
     const known = await Conversation.exists({ listing: listing._id, buyer: buyer._id });

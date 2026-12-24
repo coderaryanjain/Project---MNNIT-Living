@@ -206,6 +206,13 @@
   font-size: 0.85rem;
 }
 
+.message-photo-note {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-block: -4px 0;
+}
+
 .message-failed {
   display: flex;
   flex-wrap: wrap;
@@ -250,6 +257,23 @@
   display: flex;
   align-items: flex-end;
   gap: 10px;
+}
+
+.composer-photo {
+  width: 48px;
+  height: 48px;
+  box-shadow: inset 0 0 0 1.5px var(--muted);
+  cursor: pointer;
+}
+
+.composer-photo:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.composer-photo:has(:disabled) {
+  cursor: default;
+  opacity: 0.55;
 }
 
 .composer .input {

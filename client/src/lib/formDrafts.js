@@ -51,6 +51,30 @@ export const dropDraft = (name) =>
     }),
   );
 
+// Photos on their way in a chat. The rest of the message is kept with the text ones.
+export const keepSending = (id, blob) => keep(`sending/${id}`, blob);
+export const dropSending = (id) =>
+  quietly(() => run('readwrite', (store) => store.delete(`sending/${id}`)));
+export async function loadSending(id) {
+  const kept = await quietly(() => run('readonly', (store) => store.get(`sending/${id}`)));
+  return kept && isOurs(kept) ? kept.value : undefined;
+}
+
+// Those of a tab that was closed before they went out. Nobody will ask for them again.
+export const sweepSending = (maxAge) =>
+  quietly(() =>
+    run('readwrite', (store) => {
+      const walk = store.openCursor(IDBKeyRange.bound('sending/', 'sending/~'));
+      walk.onsuccess = () => {
+        const { result: entry } = walk;
+        if (!entry) return;
+        if (Date.now() - entry.value.at > maxAge) entry.delete();
+        entry.continue();
+      };
+      return walk;
+    }),
+  );
+
 // Whatever was started before signing in is theirs now. Anyone else's goes.
 export const claimForms = (person) =>
   quietly(() =>

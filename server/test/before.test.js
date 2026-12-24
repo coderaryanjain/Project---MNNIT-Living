@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import bcrypt from 'bcrypt';
 import mongoose from 'mongoose';
 import { startGoogle } from './google.js';
-import { DAY, startSite } from './helpers.js';
+import { DAY, photo, startSite } from './helpers.js';
 import { hash } from '../src/lib/tokens.js';
 
 // The live database was filled by the first version of the site. These are records the way that
@@ -169,6 +169,12 @@ test('chats open and go on, offers included', async () => {
   const path = `/api/conversations/${chat}`;
   const answer = await hers.post(`${path}/messages`, { text: 'Hello again', clientId: 'new' });
   assert.equal(answer.status, 201);
+  // He has written in it, so she can send photos now.
+  assert.equal(body.conversation.canSendPhotos, true);
+  const form = new FormData();
+  form.set('clientId', 'photo');
+  form.append('photos', new Blob([await photo(120, 160)]), 'a.jpg');
+  assert.equal((await hers.post(`${path}/photos`, form)).status, 201);
   assert.equal((await his.post(`${path}/offers/${offer._id}/accept`)).status, 200);
   assert.equal((await his.get(`/api/listings/${cycle}`)).body.listing.status, 'reserved');
   assert.equal((await hers.get(`/api/conversations/${oldChat}`)).body.messages.length, 2);

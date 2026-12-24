@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { LIMITS } from '../../../shared/limits.js';
-import { addMessage, sendMessage } from '../lib/chats.js';
+import { addMessage, changeTray, sendMessage, sendPhotos, useTray } from '../lib/chats.js';
 import { keepDraft, readDraft } from '../lib/draft.js';
 import { tellTyping } from '../lib/live.js';
+import { shrink } from '../lib/shrink.js';
+import { say } from '../lib/toast.js';
 import { Icon } from './Icon.jsx';
 import { OfferForm } from './OfferForm.jsx';
+import { PhotoTray } from './PhotoTray.jsx';
 
 const byTouch = window.matchMedia('(pointer: coarse)');
 const replies = [
@@ -14,9 +17,12 @@ const replies = [
 ];
 
 // `waiting` is true for a seller with a message to answer. That's when ready-made replies help.
-export function Composer({ chat, waiting, onSend }) {
+// `photosToo` is true once the other one has written.
+export function Composer({ chat, waiting, photosToo, onSend }) {
   const key = `chat-${chat.id}`;
   const [text, setText] = useState(() => readDraft(key));
+  const photos = useTray(chat.id);
+  const [adding, setAdding] = useState(false);
   const [offering, setOffering] = useState(false);
   const field = useRef(null);
 
@@ -35,10 +41,37 @@ export function Composer({ chat, waiting, onSend }) {
     keepDraft(key, value);
     if (value) tellTyping(chat.id);
   };
+  async function add(files) {
+    const chosen = [...files];
+    const room = LIMITS.photos - photos.length;
+    if (!chosen.length) return;
+    if (chosen.length > room) say('Five at a time is the most, so the rest were left out.');
+    setAdding(true);
+    for (const file of chosen.slice(0, room)) {
+      try {
+        const small = await shrink(file);
+        const photo = { ...small, key: crypto.randomUUID(), url: URL.createObjectURL(small.blob) };
+        changeTray(chat.id, (now) => [...now, photo]);
+      } catch (reason) {
+        say(reason.message);
+      }
+    }
+    setAdding(false);
+  }
+  const takeOut = (photo) => {
+    URL.revokeObjectURL(photo.url);
+    changeTray(chat.id, (now) => now.filter((other) => other !== photo));
+    // Its button has gone, and the cursor with it.
+    if (!byTouch.matches) field.current.focus();
+  };
+
   const send = () => {
     const words = text.trim();
-    if (!words) return field.current.focus();
-    sendMessage(chat.id, words);
+    if (adding) return undefined;
+    if (!words && !photos.length) return field.current.focus();
+    if (photos.length) sendPhotos(chat.id, photos, words);
+    else sendMessage(chat.id, words);
+    changeTray(chat.id, () => []);
     change('');
     return onSend();
   };
@@ -91,7 +124,25 @@ export function Composer({ chat, waiting, onSend }) {
           )}
         </div>
       )}
+      <PhotoTray photos={photos} adding={adding} onRemove={takeOut} />
       <div className="composer-row">
+        {photosToo && (
+          <label className="square composer-photo">
+            <input
+              type="file"
+              className="unseen"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              disabled={adding || photos.length >= LIMITS.photos}
+              onChange={(event) => {
+                add(event.target.files);
+                event.target.value = '';
+              }}
+            />
+            <Icon name="camera" />
+            <span className="unseen">Add photos</span>
+          </label>
+        )}
         <textarea
           ref={field}
           className="input"

@@ -4,7 +4,11 @@ const { ObjectId } = Schema.Types;
 
 const schema = new Schema(
   {
-    kind: { type: String, enum: ['listing', 'person', 'wanted', 'review'], required: true },
+    kind: {
+      type: String,
+      enum: ['listing', 'person', 'wanted', 'review', 'photo'],
+      required: true,
+    },
     target: { type: ObjectId, required: true, index: true },
     // Whoever is responsible for the thing that was reported. A review can outlive its author.
     about: { type: ObjectId, ref: 'User', default: null, index: true },

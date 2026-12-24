@@ -53,6 +53,15 @@
   overflow-wrap: anywhere;
 }
 
+.report-photo {
+  width: auto;
+  max-width: min(100%, 24rem);
+  height: auto;
+  max-height: 24rem;
+  margin-top: 12px;
+  border-radius: var(--radius);
+}
+
 .report-actions {
   display: flex;
   flex-wrap: wrap;

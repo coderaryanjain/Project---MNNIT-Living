@@ -4,6 +4,7 @@ import { shrink } from '../lib/shrink.js';
 import { FieldGroup } from './Field.jsx';
 import { Icon } from './Icon.jsx';
 import './PhotoPicker.css';
+import './PhotoTool.css';
 
 const move = (list, from, to) => {
   const next = [...list];
@@ -37,7 +38,7 @@ export function PhotoPicker({ photos, onChange, adding, onAdding, error }) {
     onAdding(true);
     for (const file of chosen.slice(0, room)) {
       try {
-        const blob = await shrink(file);
+        const { blob } = await shrink(file);
         const item = { key: crypto.randomUUID(), blob, url: URL.createObjectURL(blob) };
         onChange((now) => (now.length < LIMITS.photos ? [...now, item] : now));
       } catch (reason) {

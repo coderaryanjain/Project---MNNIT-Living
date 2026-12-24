@@ -44,13 +44,16 @@ export const cardView = (site, listing, leavingOn) => ({
   goBy: listing.status === 'sold' ? null : stillLeaving(leavingOn),
 });
 
-export const messageView = (message) => ({
+export const messageView = (site, message) => ({
   id: String(message._id),
   from: String(message.from),
   kind: message.kind,
   text: message.text,
   ...(message.kind === 'offer' && {
     offer: { amount: message.offer.amount, status: message.offer.status },
+  }),
+  ...(message.kind === 'photo' && {
+    photo: message.photo ? site.photos.view(message.photo, 'chat') : null,
   }),
   at: message.createdAt,
   clientId: message.clientId,
@@ -105,8 +108,8 @@ export const reviewView = (review) => ({
   from: personView(review.from),
 });
 
-// `target` is the listing, post or review it's about, if that still exists.
-export const reportView = (report, target) => ({
+// `target` is the listing, post, review or message it's about, if that still exists.
+export const reportView = (site, report, target) => ({
   id: String(report._id),
   kind: report.kind,
   title: report.title,
@@ -117,6 +120,10 @@ export const reportView = (report, target) => ({
   about: { ...personView(report.about), suspended: report.about?.suspended },
   targetId: String(report.target),
   gone: report.kind !== 'person' && !target,
+  // Only the picture. What else is in that chat stays between the two of them.
+  ...(report.kind === 'photo' && {
+    photo: target ? site.photos.view(target.photo, 'chat') : null,
+  }),
   hidden: Boolean(target?.hidden),
 });
 
@@ -125,7 +132,7 @@ export const listingView = (site, listing, { reader, saved = false, chat } = {})
   return {
     ...cardView(site, listing, listing.seller.leavingOn),
     description: listing.description,
-    photos: listing.photos.map(site.photos.view),
+    photos: listing.photos.map((photo) => site.photos.view(photo)),
     seller: personView(listing.seller),
     mine,
     saved,

@@ -10,7 +10,7 @@ import { createGoogle } from './lib/google.js';
 import { createLimits } from './lib/limits.js';
 import { createMail } from './lib/mail.js';
 import { refuseOtherSites } from './lib/origin.js';
-import { createPhotos } from './lib/photos.js';
+import { createPhotos, createUploads } from './lib/photos.js';
 import { whoIsThis } from './lib/sessions.js';
 import { createLive } from './live.js';
 import { inlineScripts, readTemplate, sendBrokenPage, sendPage } from './page.js';
@@ -38,6 +38,7 @@ export function createSite(config, { mail = createMail(config) } = {}) {
     google: createGoogle(config),
     limits: createLimits(config),
     photos: createPhotos(config),
+    uploads: createUploads(config.uploadDir),
     afterwards: createAfterwards(),
   };
   site.live = createLive(server, site);

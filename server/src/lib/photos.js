@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import { v2 as cloudinary } from 'cloudinary';
 import multer from 'multer';
 import sharp from 'sharp';
-import { LIMITS } from '../../../shared/limits.js';
 import { LARGE, MEDIUM, SMALL } from '../../../shared/photo.js';
 import { Problem } from './errors.js';
 
@@ -37,39 +36,44 @@ const jpeg = {
 
 const refuse = (message) => new Problem(400, 'Check the photos.', { photos: message });
 
-// Uploads wait their turn on disk. A few big ones at once would fill the memory.
-export function photoTaker(folder) {
+// Uploads wait their turn on disk. A few big ones at once would fill the memory. The result takes
+// a form with at most `files` photos.
+export function createUploads(folder) {
   // Whatever was there when the server last stopped.
   rmSync(folder, { recursive: true, force: true });
-  const upload = multer({
-    dest: folder,
-    // The text is kept in memory while the photos wait, so there's only room for what a form sends.
-    limits: { files: LIMITS.photos, fileSize: 12 * MB, fields: 12, fieldSize: 64 * 1024 },
-  }).array('photos');
+  return (files, tooMany) => {
+    const upload = multer({
+      dest: folder,
+      // The text is kept in memory while the photos wait, so there's only room for what a form
+      // sends.
+      limits: { files, fileSize: 12 * MB, fields: 12, fieldSize: 64 * 1024 },
+    }).array('photos');
 
-  return (req, res, next) => {
-    res.once('close', () => clear(req.files));
-    upload(req, res, (error) => {
-      // They've gone, and what they sent arrived after that.
-      if (res.closed) return clear(req.files);
-      if (!error) return next();
-      if (error.code === 'LIMIT_FILE_SIZE') {
-        return next(refuse('Each photo has to be under 12 MB.'));
-      }
-      if (error.code === 'LIMIT_FILE_COUNT') return next(refuse('Five photos is the most.'));
-      return next(new Problem(400, 'That form didn’t arrive properly. Try sending it again.'));
-    });
+    return (req, res, next) => {
+      res.once('close', () => clear(req.files));
+      upload(req, res, (error) => {
+        // They've gone, and what they sent arrived after that.
+        if (res.closed) return clear(req.files);
+        if (!error) return next();
+        if (error.code === 'LIMIT_FILE_SIZE') {
+          return next(refuse('Each photo has to be under 12 MB.'));
+        }
+        if (error.code === 'LIMIT_FILE_COUNT') return next(refuse(tooMany));
+        return next(new Problem(400, 'That form didn’t arrive properly. Try sending it again.'));
+      });
+    };
   };
 }
 
 const clear = (files = []) =>
   Promise.all(files.map(({ path }) => path && rm(path, { force: true }))).catch(console.error);
 
+// `kind` is what a photo is for: a listing, unless it says otherwise, or a chat.
 export function createPhotos(config) {
   const store = config.cloudinary ? onCloudinary(config.cloudinary) : onDisk(config.photoDir);
 
-  async function drop(photos) {
-    const names = photos.flatMap(({ key }) => Object.values(fileNames(key)));
+  async function drop(photos, kind = 'listing') {
+    const names = photos.flatMap(({ key }) => Object.values(fileNames(key, kind)));
     const results = await Promise.allSettled(names.map((name) => store.remove(name)));
     for (const { reason } of results) if (reason) console.error(reason);
   }
@@ -77,16 +81,16 @@ export function createPhotos(config) {
   return {
     drop,
 
-    async add(files) {
+    async add(files, kind = 'listing') {
       const added = [];
       try {
         for (const { path } of files) {
-          const { sizes, ...about } = await inTurn(() => prepare(path));
+          const { sizes, ...about } = await inTurn(() => prepare(path, kind));
           const photo = { key: randomBytes(9).toString('hex'), ...about };
           added.push(photo);
           // Even when one fails the others are waited for, or they would arrive after the clean-up.
           const saved = await Promise.allSettled(
-            Object.entries(fileNames(photo.key)).map(([size, name]) =>
+            Object.entries(fileNames(photo.key, kind)).map(([size, name]) =>
               store.save(name, sizes[size]),
             ),
           );
@@ -94,37 +98,34 @@ export function createPhotos(config) {
           if (failed) throw failed.reason;
         }
       } catch (error) {
-        await drop(added);
+        await drop(added, kind);
         throw error;
       }
       return added;
     },
 
-    view({ key, width, height, color }) {
-      const { small, medium, large } = fileNames(key);
-      return {
-        key,
-        small: store.url(small),
-        medium: store.url(medium),
-        large: store.url(large),
-        width,
-        height,
-        color,
-      };
+    view({ key, width, height, color }, kind = 'listing') {
+      const urls = Object.entries(fileNames(key, kind)).map(([size, name]) => [
+        size,
+        store.url(name),
+      ]);
+      return { key, ...Object.fromEntries(urls), width, height, color };
     },
   };
 }
 
 // The middle one is a JPEG because chat apps show it in link previews.
-const fileNames = (key) => ({
-  small: `${key}-s.webp`,
-  medium: `${key}-m.jpg`,
-  large: `${key}-l.webp`,
-});
+const endings = { small: 's.webp', medium: 'm.jpg', large: 'l.webp' };
+// A photo in a chat is never shown as a tile.
+const kinds = { listing: ['small', 'medium', 'large'], chat: ['medium', 'large'] };
+const fileNames = (key, kind) =>
+  Object.fromEntries(kinds[kind].map((size) => [size, `${key}-${endings[size]}`]));
 
 // The type comes from the bytes, never from the file name. Everything is drawn again,
 // which turns it upright and leaves out where and when it was taken.
-async function prepare(path) {
+async function prepare(path, kind) {
+  // People wait for a photo in a chat, so there quick matters more than small.
+  const inChat = kind === 'chat';
   try {
     const { width: across, height: down, channels: layers, depth } = await peek(path);
     if (across * down * layers * (depth === 'uchar' ? 1 : 2) > ROOM) {
@@ -136,17 +137,23 @@ async function prepare(path) {
       sharp(path, { failOn: 'error' }).rotate().flatten({ background: '#ffffff' });
     const { data: large, info } = await upright()
       .resize({ width: LARGE, height: LARGE, fit: 'inside', withoutEnlargement: true })
-      .webp({ ...webp, quality: 78 })
+      .webp({ effort: inChat ? 0 : webp.effort, quality: 78 })
       .toBuffer({ resolveWithObject: true });
     const { width, height } = info;
-    const medium = await light(upright().resize({ width: Math.min(width, MEDIUM) }));
-    const small = await upright()
-      .resize({ ...SMALL, fit: 'cover' })
-      .webp({ ...webp, quality: 70 })
-      .toBuffer();
-    const { dominant } = await sharp(small).stats();
+    const middle = upright().resize({ width: Math.min(width, MEDIUM) });
+    const sizes = { large };
+    if (inChat) {
+      sizes.medium = await middle.jpeg({ quality: 74 }).toBuffer();
+    } else {
+      sizes.medium = await light(middle);
+      sizes.small = await upright()
+        .resize({ ...SMALL, fit: 'cover' })
+        .webp({ ...webp, quality: 70 })
+        .toBuffer();
+    }
+    const { dominant } = await sharp(sizes.small ?? sizes.medium).stats();
     const hex = [dominant.r, dominant.g, dominant.b].map((c) => c.toString(16).padStart(2, '0'));
-    return { width, height, color: `#${hex.join('')}`, sizes: { small, medium, large } };
+    return { width, height, color: `#${hex.join('')}`, sizes };
   } catch (error) {
     if (error instanceof Problem) throw error;
     throw refuse('One of those isn’t a photo we can read. Use JPG, PNG or WebP.');

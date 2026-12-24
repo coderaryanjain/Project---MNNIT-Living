@@ -3,11 +3,13 @@ import { useEffect } from 'react';
 import { price } from '../../../shared/format.js';
 import { post } from '../lib/api.js';
 import { cache } from '../lib/cache.js';
-import { dropArrived, sendAgain, useOutbox } from '../lib/chats.js';
+import { dropArrived, sendAgain, throwAway, useOutbox } from '../lib/chats.js';
 import { firstName } from '../lib/names.js';
 import { clockTime, dayName } from '../lib/time.js';
 import { say } from '../lib/toast.js';
+import { ChatPhoto } from './ChatPhoto.jsx';
 import { PriceTag } from './PriceTag.jsx';
+import { ReportButton } from './ReportButton.jsx';
 
 const MINUTE = 60_000;
 
@@ -23,7 +25,13 @@ export function ChatLines({ chat, messages, me }) {
   const arrived = new Set(messages.map((message) => message.clientId));
   const waiting = outbox
     .filter((item) => !arrived.has(item.clientId))
-    .map((item) => ({ ...item, id: item.clientId, from: me, waiting: true }));
+    .map((item) => ({
+      ...item,
+      kind: item.photo ? 'photo' : 'text',
+      id: item.clientId,
+      from: me,
+      waiting: true,
+    }));
   const all = [...messages, ...waiting];
   const lastMine = messages.findLast(({ from, kind }) => from === me && kind !== 'note');
   const newestOffer = messages.findLast(({ kind }) => kind === 'offer');
@@ -61,14 +69,19 @@ export function ChatLines({ chat, messages, me }) {
 }
 
 function Line({ chat, message, mine, ends, seen, newest }) {
+  const { kind, text, photo } = message;
+  const first = firstName(chat.other);
+  const reportable = Boolean(photo) && !mine && !chat.other.gone;
   return (
     <div className={mine ? 'message message-mine' : 'message'}>
-      {message.kind === 'offer' ? (
-        <Offer chat={chat} message={message} mine={mine} newest={newest} />
-      ) : (
+      {kind === 'offer' && <Offer chat={chat} message={message} mine={mine} newest={newest} />}
+      {kind === 'photo' && (
+        <ChatPhoto message={message} alt={mine ? 'Your photo' : `Photo from ${first}`} />
+      )}
+      {kind !== 'offer' && text && (
         <>
-          <span className="unseen">{mine ? 'You' : firstName(chat.other)}: </span>
-          <p className="message-text">{message.text}</p>
+          <span className="unseen">{mine ? 'You' : first}: </span>
+          <p className="message-text">{text}</p>
         </>
       )}
       {message.problem ? (
@@ -77,13 +90,23 @@ function Line({ chat, message, mine, ends, seen, newest }) {
           <button type="button" className="plain" onClick={() => sendAgain(message)}>
             Send again
           </button>
+          <button type="button" className="plain" onClick={() => throwAway(message)}>
+            Throw it away
+          </button>
         </p>
       ) : (
-        (ends || seen) && (
-          <p className="message-note">
+        (ends || seen || reportable) && (
+          <div className={reportable ? 'message-note message-photo-note' : 'message-note'}>
             {message.waiting ? 'Sending…' : clockTime(message.at)}
             {seen && ', seen'}
-          </p>
+            {reportable && (
+              <ReportButton
+                path={`/conversations/${chat.id}/photos/${message.id}`}
+                what="this photo"
+                className="plain report-quiet"
+              />
+            )}
+          </div>
         )
       )}
     </div>
