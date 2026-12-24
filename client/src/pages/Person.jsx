@@ -3,6 +3,7 @@ import { firstName } from '../lib/names.js';
 import { NotHere } from '../components/NotHere.jsx';
 import { Badge } from '../components/Person.jsx';
 import { ReportButton } from '../components/ReportButton.jsx';
+import { Reviews } from '../components/Reviews.jsx';
 import { ShareButton } from '../components/ShareButton.jsx';
 import { Grid } from '../components/Tile.jsx';
 import { Trouble } from '../components/Trouble.jsx';
@@ -25,7 +26,7 @@ export default function Person() {
     );
   }
 
-  const { person, selling, sold } = data;
+  const { person, selling, sold, reviews } = data;
   const mine = user?.id === id;
   const first = firstName(person);
   return (
@@ -54,6 +55,8 @@ export default function Person() {
           )}
         </div>
       </header>
+
+      <Reviews reviews={reviews} me={user?.id} />
 
       <section aria-labelledby="selling">
         <h2 id="selling" className="subtitle">

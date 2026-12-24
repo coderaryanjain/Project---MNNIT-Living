@@ -32,6 +32,23 @@ async function setOut(site) {
   await seller.post(`/api/listings/${mine.id}/report`, { reason: 'other', details: long });
   await seller.put(`/api/me/blocked/${(await site.person()).id}`);
 
+  // A sale that both still have to talk about, and one that has been.
+  const sold = await post(seller, { title: long });
+  const talk = await admin.post(`/api/listings/${sold.id}/messages`, {
+    text: 'Hi',
+    clientId: 'tour sale',
+  });
+  await seller.post(`/api/listings/${sold.id}/status`, { status: 'sold', buyer: admin.id });
+  const review = { good: true, text: 'W'.repeat(140) };
+  await admin.post(`/api/conversations/${talk.body.conversation}/review`, review);
+  await seller.post(`/api/conversations/${talk.body.conversation}/review`, review);
+  const asked = await post(seller, { title: long });
+  const asking = await admin.post(`/api/listings/${asked.id}/messages`, {
+    text: 'Hi',
+    clientId: 'tour ask',
+  });
+  await seller.post(`/api/listings/${asked.id}/status`, { status: 'sold', buyer: admin.id });
+
   const need = async (person) => {
     const post = { title: long, max: 500000, note: long.repeat(3), category: 'lab', spot: 'ih' };
     return (await person.post('/api/wanted', post)).body.post;
@@ -68,6 +85,8 @@ async function setOut(site) {
       `/wanted/${own.id}/edit`,
       '/inbox',
       `/inbox/${body.conversation}`,
+      `/inbox/${asking.body.conversation}`,
+      `/people/${seller.id}`,
       '/me/listings',
       '/me/saved',
       '/me/settings',

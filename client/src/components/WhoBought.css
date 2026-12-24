@@ -1,0 +1,28 @@
+.buyers {
+  margin: 12px -12px 0;
+}
+
+.buyer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  text-align: left;
+}
+
+.buyer:hover {
+  background: var(--ground);
+}
+
+.buyer:focus-visible {
+  outline-offset: -2px;
+}
+
+.buyer-name {
+  font-size: 1.12rem;
+  font-weight: 650;
+}

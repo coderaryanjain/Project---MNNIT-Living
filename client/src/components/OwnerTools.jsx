@@ -1,11 +1,13 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { del, post } from '../lib/api.js';
+import { api, del } from '../lib/api.js';
 import { cache, refreshLists } from '../lib/cache.js';
+import { useMark } from '../lib/sales.js';
 import { say } from '../lib/toast.js';
 import { Dialog } from './Dialog.jsx';
 import { Icon } from './Icon.jsx';
+import { WhoBought } from './WhoBought.jsx';
 import './OwnerTools.css';
 
 export function OwnerTools({ listing, onSold }) {
@@ -14,15 +16,21 @@ export function OwnerTools({ listing, onSold }) {
   const navigate = useNavigate();
   const oops = (error) => say(error.message);
 
-  const mark = useMutation({
-    mutationFn: (next) => post(`/listings/${id}/status`, { status: next }),
-    onSuccess: (answer, next) => {
-      if (next === 'sold') onSold();
-      cache.setQueryData(['listing', id], answer);
-      refreshLists();
+  const [people, setPeople] = useState(null);
+  const mark = useMark(id, (next) => {
+    setPeople(null);
+    if (next === 'sold') onSold();
+  });
+  // Nobody has written about it, so there's nobody to ask about.
+  const sell = useMutation({
+    mutationFn: () => api(`/listings/${id}/buyers`),
+    onSuccess: (answer) => {
+      if (answer.people.length) setPeople(answer.people);
+      else mark.mutate({ status: 'sold' });
     },
     onError: oops,
   });
+  const busy = mark.isPending || sell.isPending;
   const remove = useMutation({
     mutationFn: () => del(`/listings/${id}`),
     onSuccess: () => {
@@ -44,12 +52,7 @@ export function OwnerTools({ listing, onSold }) {
       )}
       <div className="owner-main">
         {status !== 'sold' && (
-          <button
-            type="button"
-            className="button"
-            disabled={mark.isPending}
-            onClick={() => mark.mutate('sold')}
-          >
+          <button type="button" className="button" disabled={busy} onClick={() => sell.mutate()}>
             Mark as sold
           </button>
         )}
@@ -57,8 +60,8 @@ export function OwnerTools({ listing, onSold }) {
           <button
             type="button"
             className="button line"
-            disabled={mark.isPending}
-            onClick={() => mark.mutate('reserved')}
+            disabled={busy}
+            onClick={() => mark.mutate({ status: 'reserved' })}
           >
             Mark as reserved
           </button>
@@ -66,8 +69,8 @@ export function OwnerTools({ listing, onSold }) {
           <button
             type="button"
             className="button line"
-            disabled={mark.isPending}
-            onClick={() => mark.mutate('available')}
+            disabled={busy}
+            onClick={() => mark.mutate({ status: 'available' })}
           >
             Put it back up
           </button>
@@ -83,6 +86,12 @@ export function OwnerTools({ listing, onSold }) {
           Delete
         </button>
       </div>
+      <WhoBought
+        people={people}
+        busy={busy}
+        onPick={(buyer) => mark.mutate({ status: 'sold', buyer })}
+        onClose={() => setPeople(null)}
+      />
       <Dialog open={asking} onClose={() => setAsking(false)} title="Delete this listing?">
         <p>It disappears for everyone, photos included. Chats about it stay in your inbox.</p>
         <div className="dialog-end">

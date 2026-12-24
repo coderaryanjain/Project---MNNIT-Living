@@ -58,7 +58,12 @@ export const chatView = (site, chat, { role, person, listing, closed, reviewed }
   role,
   other: personView(person),
   listing: listing ? cardView(site, listing) : { title: chat.title, gone: true },
-  last: chat.last?.at && { text: chat.last.text, from: String(chat.last.from), at: chat.last.at },
+  last: chat.last?.at && {
+    kind: chat.last.kind,
+    text: chat.last.text,
+    from: String(chat.last.from),
+    at: chat.last.at,
+  },
   unread: chat.unread[role],
   seenAt: chat.readAt[role === 'buyer' ? 'seller' : 'buyer'],
   closed,

@@ -62,6 +62,31 @@
   margin-top: 8px;
 }
 
+.pinned-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+
+.pinned-sale {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.sale-answers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+}
+
+.pinned-sale form {
+  display: grid;
+  gap: 12px;
+  max-width: 34rem;
+}
+
 .pinned img {
   flex: none;
   width: 44px;

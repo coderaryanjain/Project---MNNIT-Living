@@ -33,7 +33,7 @@ export default function Admin() {
   );
 }
 
-const names = { listing: 'listing', person: 'person', wanted: 'wanted post' };
+const names = { listing: 'listing', person: 'person', wanted: 'wanted post', review: 'review' };
 const places = {
   listing: (id) => `/item/${id}`,
   person: (id) => `/people/${id}`,
@@ -63,7 +63,7 @@ function Report({ report }) {
   return (
     <article className="report">
       <h2 className="report-title">
-        {gone ? title : <Link to={places[kind](targetId)}>{title}</Link>}
+        {gone || !places[kind] ? title : <Link to={places[kind](targetId)}>{title}</Link>}
         {gone && ' (deleted)'}
         {hidden && ' (hidden)'}
         {about.suspended && ' (suspended)'}
@@ -76,7 +76,8 @@ function Report({ report }) {
       </p>
       {details && <p className="report-details">{details}</p>}
       <div className="report-actions">
-        {kind !== 'person' &&
+        {kind === 'review' && !gone && button('Remove it', del, `/admin/reviews/${targetId}`)}
+        {['listing', 'wanted'].includes(kind) &&
           !gone &&
           (hidden ? button('Show it again', del, target) : button('Hide it', put, target))}
         {about.id &&

@@ -134,7 +134,7 @@ export async function sendMessage(site, chat, sender, { says, ...content }) {
     { _id: chat._id },
     {
       ...(kind === 'offer' && { openOffer: message._id }),
-      last: { text, from: sender._id, at },
+      last: { kind: message.kind, text, from: sender._id, at },
       [`unread.${from}`]: 0,
       [`readAt.${from}`]: at,
       [`alerted.${from}`]: false,

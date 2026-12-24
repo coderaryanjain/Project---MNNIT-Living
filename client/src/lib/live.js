@@ -34,10 +34,15 @@ export function goLive(me) {
   let wanted = true;
   let slow;
 
-  // Short drops are normal on phones and not worth mentioning.
+  // Short drops are normal on phones and not worth mentioning. Counted from the first sign of
+  // trouble, or every failed try to reconnect would put the notice off again.
   const lost = () => {
+    slow ??= setTimeout(() => connected.set(false), 1500);
+  };
+  const found = () => {
     clearTimeout(slow);
-    slow = setTimeout(() => connected.set(false), 1500);
+    slow = undefined;
+    connected.set(true);
   };
 
   async function start() {
@@ -46,8 +51,7 @@ export function goLive(me) {
     socket = io();
 
     socket.on('connect', () => {
-      clearTimeout(slow);
-      connected.set(true);
+      found();
       // Anything may have happened while we were away.
       refresh('me', 'chats', 'chat');
     });

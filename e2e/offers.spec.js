@@ -31,8 +31,8 @@ test('an offer from the listing is declined, a better one is accepted, then undo
 
   const his = await visit(new URL(hers.url()).pathname, seller);
   await his.getByRole('button', { name: 'Decline' }).click();
-  await expect(his.getByText('You declined ₹2,000')).toBeVisible();
-  await expect(hers.getByText('Rohan declined ₹2,000')).toBeVisible();
+  await expect(his.locator('.chat-note', { hasText: 'You declined ₹2,000' })).toBeVisible();
+  await expect(hers.locator('.chat-note', { hasText: 'Rohan declined ₹2,000' })).toBeVisible();
   await expect(his.getByRole('button', { name: 'Accept ₹2,000' })).toHaveCount(0);
 
   await offer(hers, '2600');
@@ -47,7 +47,9 @@ test('an offer from the listing is declined, a better one is accepted, then undo
   for (const secret of ['2,600', '2600', 'Priya']) expect(everything).not.toContain(secret);
 
   await his.getByRole('button', { name: 'Put it back up' }).click();
-  await expect(hers.getByText('Rohan put it back up for sale')).toBeVisible();
+  await expect(
+    hers.locator('.chat-note', { hasText: 'Rohan put it back up for sale' }),
+  ).toBeVisible();
   await expect(hers.locator('.pinned')).not.toContainText('Reserved');
   await expect(hers.getByRole('button', { name: 'Make an offer' })).toBeVisible();
 });
@@ -71,7 +73,7 @@ test('the seller can answer with a price of their own', async ({ site, visit }) 
   await expect(hers.getByText('Replaced by a newer offer')).toBeVisible();
   await expect(his.getByRole('button', { name: /^Accept/ })).toHaveCount(0);
   await hers.getByRole('button', { name: 'Accept ₹2,650' }).click();
-  await expect(his.getByText('Priya accepted ₹2,650')).toBeVisible();
+  await expect(his.locator('.chat-note', { hasText: 'Priya accepted ₹2,650' })).toBeVisible();
   await expect(his.locator('.pinned')).toContainText('Reserved for Priya at ₹2,650');
 });
 

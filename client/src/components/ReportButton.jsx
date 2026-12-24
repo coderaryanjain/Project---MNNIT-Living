@@ -10,6 +10,7 @@ import { Dialog } from './Dialog.jsx';
 import { Field, FieldError } from './Field.jsx';
 import { Icon } from './Icon.jsx';
 import { Trouble } from './Trouble.jsx';
+import './ReportButton.css';
 
 export function ReportButton({ path, what, className = 'plain' }) {
   const [open, setOpen] = useState(false);

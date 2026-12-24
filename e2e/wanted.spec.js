@@ -60,11 +60,15 @@ test('"I have one" with something already up opens the chat with the person who 
   await dialog.getByRole('button', { name: /Blue ukulele/ }).click();
   await expect(his.getByRole('heading', { name: 'Priya Verma' })).toBeVisible();
   await expect(his.locator('.pinned')).toContainText('Blue ukulele');
-  await expect(his.getByText('You answered the wanted post “Ukulele”')).toBeVisible();
+  await expect(
+    his.locator('.chat-note', { hasText: 'You answered the wanted post “Ukulele”' }),
+  ).toBeVisible();
 
   const hers = await visit('/inbox', asker);
   await hers.locator('.row', { hasText: 'Blue ukulele' }).click();
-  await expect(hers.getByText('Rohan answered the wanted post “Ukulele”')).toBeVisible();
+  await expect(
+    hers.locator('.chat-note', { hasText: 'Rohan answered the wanted post “Ukulele”' }),
+  ).toBeVisible();
   await expect(hers.getByRole('button', { name: 'Make an offer' })).toBeVisible();
 });
 
@@ -92,7 +96,9 @@ test('"I have one" with nothing up yet leads to a filled-in form and then the ch
   await page.locator('.block', { hasText: 'Good' }).click();
   await page.getByRole('button', { name: 'Put it up' }).click();
   await expect(page.locator('.pinned')).toContainText('₹4,500');
-  await expect(page.getByText('You answered the wanted post “Sitar”')).toBeVisible();
+  await expect(
+    page.locator('.chat-note', { hasText: 'You answered the wanted post “Sitar”' }),
+  ).toBeVisible();
 
   // The ordinary form has a draft of its own and starts empty.
   await page.goto('/sell');

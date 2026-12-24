@@ -3,6 +3,7 @@ import { Chat } from '../components/Chat.jsx';
 import { Count } from '../components/Count.jsx';
 import { Trouble } from '../components/Trouble.jsx';
 import { useChats } from '../lib/chats.js';
+import { firstName } from '../lib/names.js';
 import { useMe } from '../lib/queries.js';
 import { shortTime } from '../lib/time.js';
 import { useTitle } from '../lib/title.js';
@@ -48,6 +49,11 @@ export default function Inbox() {
   );
 }
 
+function lastWords({ kind, text, from }, me, other) {
+  if (kind === 'note') return `${from === me ? 'You' : firstName(other)} ${text}`;
+  return from === me ? `You: ${text}` : text;
+}
+
 function Row({ chat, me }) {
   const { id, other, listing, last, unread } = chat;
   return (
@@ -64,10 +70,7 @@ function Row({ chat, me }) {
         </span>
         <span className="row-title">{listing.title}</span>
         <span className="row-last">
-          <span className="row-text">
-            {last.from === me && 'You: '}
-            {last.text}
-          </span>
+          <span className="row-text">{lastWords(last, me, other)}</span>
           <Count of={unread} what="unread" />
         </span>
       </span>

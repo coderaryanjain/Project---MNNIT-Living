@@ -20,7 +20,7 @@ export function Notice({ post, children }) {
             {sample && ', sample'}
           </p>
           {!mine && (
-            <ReportButton path={`/wanted/${id}`} what="this post" className="plain notice-report" />
+            <ReportButton path={`/wanted/${id}`} what="this post" className="plain report-quiet" />
           )}
         </div>
       </div>

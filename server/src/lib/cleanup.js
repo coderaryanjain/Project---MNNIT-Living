@@ -31,7 +31,7 @@ export async function removePerson(site, person) {
     Code.deleteMany({ email: { $in: [person.email, person.collegeEmail].filter(Boolean) } }),
     Wanted.deleteMany({ person: id }),
     Report.deleteMany({ about: id, kind: { $ne: 'review' } }),
-    Report.updateMany({ about: id }, { about: null }),
+    Report.updateMany({ about: id, kind: 'review' }, { about: null }),
     // Reviews of them go. The ones they wrote stay, without a name.
     Review.deleteMany({ about: id }),
     Review.updateMany({ from: id }, { from: null }),

@@ -10,7 +10,7 @@ const schema = new Schema(
     title: { type: String, required: true },
     buyer: { type: ObjectId, ref: 'User', required: true, index: true },
     seller: { type: ObjectId, ref: 'User', required: true, index: true },
-    last: { text: String, from: ObjectId, at: Date },
+    last: { kind: String, text: String, from: ObjectId, at: Date },
     // The newest offer. Older ones can't be accepted, whatever their status says.
     openOffer: { type: ObjectId, default: null },
     // Set when the seller says this buyer got it. Then both are asked how it went.

@@ -42,16 +42,6 @@
   font-weight: 600;
 }
 
-/* Thirty flags in a row would shout, so here it's only the word. */
-.notice-report {
-  color: var(--muted);
-  font-weight: 500;
-}
-
-.notice-report svg {
-  display: none;
-}
-
 .notice-end {
   display: flex;
   flex-wrap: wrap;
