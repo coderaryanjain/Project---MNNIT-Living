@@ -153,8 +153,11 @@ export function meRoutes(site) {
   });
 
   router.delete('/blocked/:id', async (req, res) => {
-    await User.updateOne({ _id: req.user._id }, { $pull: { blocked: req.params.id } });
+    const { id } = req.params;
+    const lifted = await User.updateOne({ _id: req.user._id }, { $pull: { blocked: id } });
     site.live.tell(req.user._id, 'changed', {});
+    // Nobody is told that they've been blocked, but afterwards they can write again.
+    if (lifted.modifiedCount) site.live.tell(id, 'changed', {});
     res.json({ blocked: false });
   });
 

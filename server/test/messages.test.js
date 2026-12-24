@@ -264,7 +264,9 @@ test('blocking stops messages both ways until it is lifted', async () => {
     ['Priya'],
   );
 
+  assert.deepEqual(buyersTab.heard, []);
   await seller.del(`/api/me/blocked/${buyer.id}`);
+  await buyersTab.hears('changed');
   assert.equal((await buyer.post(`${path}/messages`, words('Sorry'))).status, 201);
 });
 

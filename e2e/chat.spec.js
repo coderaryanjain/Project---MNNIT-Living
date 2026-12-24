@@ -21,6 +21,20 @@ async function meet(site) {
   return { seller, buyer, listing, path: `/inbox/${body.conversation}` };
 }
 
+// Opens a chat and waits until it's live. That's when a page fetches its chat for a second time,
+// and anything that happened before would be in there.
+async function visitLive(visit, path, person) {
+  let fetched = 0;
+  const page = await visit(path, person, {
+    before: (tab) =>
+      tab.on('requestfinished', (request) => {
+        if (request.url().endsWith(`/api/conversations${path.slice(6)}`)) fetched += 1;
+      }),
+  });
+  await expect.poll(() => fetched).toBeGreaterThan(1);
+  return page;
+}
+
 test('a first message shows up in the other inbox without a reload', async ({ site, visit }) => {
   const seller = await site.person({ name: 'Rohan Mishra' });
   const listing = await post(seller, { title: 'Atlas roadster' });
@@ -312,7 +326,7 @@ test('after a first message the cursor goes to the chat once, not again and agai
 test('blocking closes the chat both ways until it is lifted', async ({ site, visit }) => {
   const { seller, buyer, path } = await meet(site);
   const his = await visit(path, seller);
-  const hers = await visit(path, buyer);
+  const hers = await visitLive(visit, path, buyer);
   await his.getByRole('button', { name: 'More' }).click();
   await his.getByRole('button', { name: 'Block', exact: true }).click();
   await expect(his.getByText('You’ve blocked this person.')).toBeVisible();
@@ -324,6 +338,16 @@ test('blocking closes the chat both ways until it is lifted', async ({ site, vis
   await expect(line(his, 'Are you there?')).toHaveCount(0);
   await hers.getByRole('button', { name: 'Send again' }).click();
   await expect(line(his, 'Are you there?')).toBeVisible();
+});
+
+test('someone who was blocked can write again as soon as it is lifted', async ({ site, visit }) => {
+  const { seller, buyer, path } = await meet(site);
+  await seller.put(`/api/me/blocked/${buyer.id}`);
+  const hers = await visitLive(visit, path, buyer);
+  await expect(hers.getByText('You can’t send messages in this chat.')).toBeVisible();
+  await seller.del(`/api/me/blocked/${buyer.id}`);
+  await write(hers, 'Sorry about that');
+  await expect(line(hers, 'Sorry about that')).toContainText(/\d (am|pm)/);
 });
 
 test('the pinned item follows the listing', async ({ site, visit }) => {
