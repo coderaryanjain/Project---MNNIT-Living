@@ -31,6 +31,10 @@ async function setOut(site) {
     amount: 499999,
     clientId: 'tour offer',
   });
+  await seller.post(`/api/listings/${mine.id}/messages`, {
+    text: long.repeat(3),
+    clientId: 'tour long',
+  });
   await seller.post(`/api/listings/${mine.id}/report`, { reason: 'other', details: long });
   await seller.put(`/api/me/blocked/${(await site.person()).id}`);
 
