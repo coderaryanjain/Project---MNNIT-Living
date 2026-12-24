@@ -134,6 +134,34 @@ test('an answer lost on the way back does not send the message twice', async ({ 
   await expect(line(hers, 'Did this arrive?')).toHaveCount(1);
 });
 
+test('a message that did arrive never asks to be sent again later on', async ({ site, visit }) => {
+  const { seller, buyer, path } = await meet(site);
+  const hers = await visit(path, buyer);
+  let lose;
+  const lost = new Promise((resolve) => (lose = resolve));
+  await hers.route('**/messages', async (route) => {
+    await route.fetch();
+    await route.abort('connectionfailed');
+    lose();
+  });
+  await write(hers, 'Long since read');
+  await lost;
+  await hers.unroute('**/messages');
+  await hers.reload();
+  await expect(line(hers, 'Long since read')).toBeVisible();
+  for (let i = 0; i < 44; i += 1) {
+    const text = `Line ${i}`;
+    await (i % 2 ? seller : buyer).post(`/api/conversations${path.slice(6)}/messages`, {
+      text,
+      clientId: text,
+    });
+  }
+  await hers.reload();
+  await expect(line(hers, 'Line 43')).toBeVisible();
+  await expect(line(hers, 'Long since read')).toHaveCount(0);
+  await expect(hers.getByRole('button', { name: 'Send again' })).toHaveCount(0);
+});
+
 test('a message that failed is still there after a reload', async ({ site, visit }) => {
   const { seller, buyer, path } = await meet(site);
   const his = await visit(path, seller);
@@ -190,12 +218,55 @@ test('every message says who wrote it, for people who cannot see the sides', asy
   await expect(line(hers, 'Yes it is.')).toContainText('Rohan: Yes it is.');
 });
 
-test('opening a chat puts the cursor in its text box', async ({ site, visit }) => {
+test('opening a chat puts the cursor in its text box, after what is there', async ({
+  site,
+  visit,
+}) => {
   const { seller } = await meet(site);
   const his = await visit('/inbox', seller);
+  const box = his.locator('.composer textarea');
   await his.locator('.row').focus();
   await his.keyboard.press('Enter');
-  await expect(his.locator('.composer textarea')).toBeFocused();
+  await expect(box).toBeFocused();
+  await his.keyboard.type('I can come');
+  await his.locator('.top-nav').getByRole('link', { name: 'Inbox' }).click();
+  await his.locator('.row').click();
+  await expect(box).toBeFocused();
+  await his.keyboard.type(' at five');
+  await expect(box).toHaveValue('I can come at five');
+});
+
+test('a chat that opens late leaves the cursor where someone is typing', async ({
+  site,
+  visit,
+}) => {
+  const { seller, path } = await meet(site);
+  const his = await visit('/about', seller);
+  await his.route(`**/api/conversations/${path.slice(7)}`, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    return route.continue();
+  });
+  await his.goto(path);
+  await his.getByRole('searchbox').click();
+  await his.keyboard.type('kettle');
+  await expect(his.locator('.composer textarea')).toBeVisible();
+  await expect(his.getByRole('searchbox')).toBeFocused();
+});
+
+test('after a first message the cursor goes to the chat once, not again and again', async ({
+  site,
+  visit,
+}) => {
+  const seller = await site.person({ name: 'Rohan' });
+  const listing = await post(seller, { title: 'Jumping cursor' });
+  const page = await visit(`/item/${listing.id}`, await site.person());
+  await page.getByLabel('Message Rohan').fill('Hi');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Open the chat' })).toBeFocused();
+  await page.getByRole('searchbox').click();
+  await seller.post(`/api/listings/${listing.id}/status`, { status: 'reserved' });
+  await expect(page.locator('.gallery .stamp')).toHaveText('Reserved');
+  await expect(page.getByRole('searchbox')).toBeFocused();
 });
 
 test('blocking closes the chat both ways until it is lifted', async ({ site, visit }) => {

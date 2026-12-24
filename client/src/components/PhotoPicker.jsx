@@ -17,17 +17,17 @@ export function PhotoPicker({ photos, onChange, adding, onAdding, error }) {
   const [news, setNews] = useState('');
   const dragged = useRef('');
   const list = useRef(null);
-  const place = useRef(null);
+  const cursor = useRef(null);
   const room = LIMITS.photos - photos.length;
 
-  // The button that was pressed can go along with its photo. Then the cursor goes to whatever has
-  // taken its place.
+  // The button that was pressed can go along with its photo. Then the cursor goes to another one:
+  // which place, and which button there.
   useEffect(() => {
-    if (place.current === null) return;
+    if (!cursor.current) return;
+    const [at, button] = cursor.current;
     const { children } = list.current;
-    const next = children[Math.min(place.current, children.length - 1)];
-    next.querySelector('.photo-remove, input').focus();
-    place.current = null;
+    children[Math.min(at, children.length - 1)].querySelector(button).focus();
+    cursor.current = null;
   }, [photos]);
 
   async function add(files) {
@@ -49,14 +49,14 @@ export function PhotoPicker({ photos, onChange, adding, onAdding, error }) {
 
   function remove(item, i) {
     if (item.url) URL.revokeObjectURL(item.url);
-    place.current = i;
+    cursor.current = [i, '.photo-remove, input'];
     onChange((now) => now.filter((other) => other.key !== item.key));
     setProblem('');
   }
 
   function earlier(i) {
-    // The cover has no arrow.
-    if (i === 1) place.current = 0;
+    // The cover has no arrow. The one it swapped places with has, and pressing that swaps them back.
+    if (i === 1) cursor.current = [1, '.photo-earlier'];
     onChange((now) => move(now, i, i - 1));
     setNews(`Photo moved to place ${i} of ${photos.length}.`);
   }

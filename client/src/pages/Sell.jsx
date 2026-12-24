@@ -25,7 +25,8 @@ import { say } from '../lib/toast.js';
 import { inWords, usePost } from '../lib/wanted.js';
 import './Sell.css';
 
-const HOUR = 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
 const blank = {
   title: '',
   price: '',
@@ -66,14 +67,15 @@ export function Sell() {
         if (wanted) form.set('answering', wanted.id);
         const answer = await api('/listings', { method: 'POST', body: form });
         if (!answer.already) return answer;
-        if (!tried) {
-          // Another tab started from the same draft and has used its key. This is something else.
-          form.set('postKey', crypto.randomUUID());
-          return api('/listings', { method: 'POST', body: form });
+        const { id, title } = answer.listing;
+        const recent = Date.now() - tried < 10 * MINUTE;
+        if (tried && (recent || title === form.get('title').trim())) {
+          // An earlier try did arrive, only its answer got lost. What it says now goes in as an edit.
+          return { ...answer, ...(await api(`/listings/${id}`, { method: 'PATCH', body: form })) };
         }
-        // An earlier try did arrive, only its answer got lost. What it says now goes in as an edit.
-        const { id } = answer.listing;
-        return { ...answer, ...(await api(`/listings/${id}`, { method: 'PATCH', body: form })) };
+        // Something else, written over what was there, or in another tab with the same draft.
+        form.set('postKey', crypto.randomUUID());
+        return api('/listings', { method: 'POST', body: form });
       }}
       done={wanted ? `It’s up, and ${firstName(wanted.person)} can see it.` : 'It’s up.'}
     />
@@ -225,7 +227,7 @@ function ListingForm({ title, note, button, name, start, clear, send, done }) {
   });
   const put = () => {
     // Kept with the draft, because an answer can get lost along with the whole page.
-    change({ tried: true });
+    change({ tried: Date.now() });
     post.mutate(fields.tried, {
       // Someone who has gone elsewhere by now stays there.
       onSuccess: ({ listing, conversation }) =>

@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { LIMITS } from '../../../shared/limits.js';
 import { post } from '../lib/api.js';
@@ -25,7 +25,12 @@ export function MessageBox({ listing, field, offering, setOffering }) {
   const [text, setText] = useState(() => readDraft(key));
   const [sent, setSent] = useState(false);
   const attempt = useRef({});
+  const link = useRef(null);
   const gate = useGate();
+  // The form it was sent from has gone by then, and the cursor with it.
+  useEffect(() => {
+    if (sent && conversation) link.current?.focus({ preventScroll: true });
+  }, [sent, conversation]);
   const started = (answer) => {
     keepDraft(key, '');
     setSent(true);
@@ -45,12 +50,7 @@ export function MessageBox({ listing, field, offering, setOffering }) {
             ? `Sent. The answer will be in your inbox.`
             : `You’re already talking to ${first} about this.`}
         </p>
-        <Link
-          // The form it was sent from has gone, and the cursor with it.
-          ref={sent ? (link) => link?.focus({ preventScroll: true }) : undefined}
-          to={`/inbox/${conversation}`}
-          className="button"
-        >
+        <Link ref={link} to={`/inbox/${conversation}`} className="button">
           Open the chat
         </Link>
       </div>

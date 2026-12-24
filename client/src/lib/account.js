@@ -33,5 +33,17 @@ export async function leave(request) {
   window.location.assign('/');
 }
 
+// Browsers keep a page they've left, to show it at once when someone goes Back. After signing out
+// that would bring back the last person's. So theirs is covered on the way out, and loaded anew
+// on the way back.
+export function coverWhenLeft() {
+  window.addEventListener('pagehide', ({ persisted }) => {
+    if (persisted && cache.getQueryData(['me'])?.user) document.body.hidden = true;
+  });
+  window.addEventListener('pageshow', ({ persisted }) => {
+    if (persisted && document.body.hidden) window.location.reload();
+  });
+}
+
 export const signOut = () =>
   leave(() => post('/auth/signout')).catch((error) => say(error.message));

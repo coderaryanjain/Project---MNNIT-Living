@@ -27,7 +27,7 @@ export function NewPost() {
   const [params] = useSearchParams();
   const { user } = useMe();
   const gate = useGate();
-  // Signing in halfway comes back to this same address, with everything still filled in.
+  // A reload or signing in halfway comes back to this same address, with everything filled in.
   const search = params.toString();
   const start = readLater(search) ?? {
     // Stays the same however often it's sent, so a lost connection doesn't make two of it.
@@ -43,9 +43,9 @@ export function NewPost() {
       title="Post what you need"
       button="Post it"
       start={start}
-      check={(values) => {
+      keep={(values) => keepDraft('wanted', JSON.stringify({ search, values }))}
+      check={() => {
         if (user) return true;
-        keepDraft('wanted', JSON.stringify({ search, values }));
         gate();
         return false;
       }}
@@ -85,7 +85,7 @@ export function EditPost() {
   );
 }
 
-function PostForm({ title, button, start, check, send, done }) {
+function PostForm({ title, button, start, keep, check, send, done }) {
   useTitle(title);
   const navigate = useNavigate();
   const form = useForm(start, {
@@ -97,17 +97,21 @@ function PostForm({ title, button, start, check, send, done }) {
     },
     go: () => navigate('/wanted'),
   });
-  const { values, fields, change } = form;
+  const { values, fields } = form;
+  const change = (part) => {
+    form.change(part);
+    keep?.({ ...values, ...part });
+  };
   const submit = (event) => {
     event.preventDefault();
-    if (check(values)) form.submit();
+    if (check()) form.submit();
   };
   return (
     <div className="wrap wanted-form">
       <h1 className="title">{title}</h1>
       <Form form={{ ...form, submit }} button={button}>
         <TextField
-          form={form}
+          form={{ ...form, change }}
           name="title"
           label="What do you need?"
           hint="Short works best, the way you’d search for it: drafter, table fan, first year books."

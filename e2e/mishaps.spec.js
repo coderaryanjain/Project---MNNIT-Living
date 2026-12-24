@@ -65,6 +65,35 @@ test('on a shared computer the next person finds nothing of the last one', async
   await nothingLeft();
 });
 
+test('Back after signing out shows nothing of the last person', async ({ site, playwright }) => {
+  // Browsers keep a page for a while after leaving it. The one the tests use has that switched off.
+  const browser = await playwright.chromium.launch({
+    channel: 'chrome',
+    ignoreDefaultArgs: ['--disable-back-forward-cache'],
+  });
+  const email = 'went.back@example.com';
+  const person = await member(site, email);
+  const context = await browser.newContext({ baseURL: site.url });
+  await context.addCookies([{ name: 'sid', value: person.jar.get('sid'), url: site.url }]);
+  const page = await context.newPage();
+  await page.goto('/me/listings');
+  await page.goto('/me/settings');
+  await expect(page.getByText(email)).toBeVisible();
+  await page.getByRole('button', { name: 'Sign out' }).last().click();
+  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+
+  for (let i = 0; i < 2; i += 1) {
+    await page.evaluate(() => window.history.back());
+    for (let look = 0; look < 10; look += 1) {
+      await page.waitForTimeout(80);
+      expect(await page.getByText(email).isVisible()).toBe(false);
+      expect(await page.getByRole('button', { name: 'Priya' }).isVisible()).toBe(false);
+    }
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  }
+  await browser.close();
+});
+
 test('a session ended from elsewhere takes the half-written listing off the screen, not away', async ({
   site,
   visit,
@@ -76,14 +105,23 @@ test('a session ended from elsewhere takes the half-written listing off the scre
   const elsewhere = site.visitor();
   await elsewhere.post('/api/auth/signin', { email, password });
   await elsewhere.post('/api/me/password', { current: password, password: 'a new one for now' });
-  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
-  await expect(title(page)).toHaveValue('');
+  await expect(page).toHaveURL('/signin?next=%2Fsell');
 
   await elsewhere.post('/api/me/password', { current: 'a new one for now', password });
-  await signIn(page, email);
-  await page.goto('/sell');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(title(page)).toHaveValue('Only for her');
   await expect(thumbs(page)).toHaveCount(1);
+});
+
+test('a half-typed wanted post survives a reload', async ({ site, visit }) => {
+  const page = await visit('/wanted/new', await site.person());
+  await page.getByLabel('What do you need?').fill('A sitar, any size');
+  await page.locator('.block', { hasText: 'Music' }).click();
+  await page.reload();
+  await expect(page.getByLabel('What do you need?')).toHaveValue('A sitar, any size');
+  await expect(page.locator('.block:has(:checked)')).toHaveText('Music');
 });
 
 test('deleting an account takes its drafts along', async ({ site, visit }) => {
@@ -164,6 +202,29 @@ test('a correction made after a lost answer still counts', async ({ site, visit 
   expect(await Listing.countDocuments({ seller: seller.id })).toBe(1);
 });
 
+test('something else written over it much later is something else', async ({ site, visit }) => {
+  const seller = await site.person();
+  const page = await visit('/about', seller);
+  await page.clock.install();
+  await page.goto('/sell');
+  await fillIn(page, 'Air cooler');
+  let lost = false;
+  await page.route('**/api/listings', async (route) => {
+    if (lost || route.request().method() !== 'POST') return route.continue();
+    lost = true;
+    await route.fetch();
+    return route.abort('connectionfailed');
+  });
+  await putItUp(page).click();
+  await expect(page.getByText('Can’t reach the site.')).toBeVisible();
+  await page.clock.fastForward('20:00');
+  await title(page).fill('Mattress');
+  await putItUp(page).click();
+  await expect(page.locator('.listing-title')).toHaveText('Mattress');
+  const titles = (await Listing.find({ seller: seller.id })).map((item) => item.title);
+  expect(titles.sort()).toEqual(['Air cooler', 'Mattress']);
+});
+
 test('bad wifi does not throw an edit away', async ({ site, visit }) => {
   const seller = await site.person();
   const listing = await post(seller, { title: 'Before the edit' });
@@ -218,9 +279,9 @@ test('a page that cannot be fetched says so and can be asked for again', async (
   visit,
 }) => {
   const asker = await site.person({ name: 'Priya Verma' });
-  const { body } = await asker.post('/api/wanted', { title: 'Harmonium' });
+  const { body } = await asker.post('/api/wanted', { title: 'Tanpura' });
   const seller = await site.person();
-  await post(seller, { title: 'Old harmonium' });
+  await post(seller, { title: 'Old tanpura' });
   const page = await visit('/about', seller);
   await page.clock.install();
   await lose(page, '**/api/me/listings');
@@ -231,7 +292,7 @@ test('a page that cannot be fetched says so and can be asked for again', async (
   await expect(dialog.getByText('Can’t reach the site.')).toBeVisible();
   await page.unroute('**/api/me/listings');
   await dialog.getByRole('button', { name: 'Try again' }).click();
-  await expect(dialog.getByRole('button', { name: /harmonium/ })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /tanpura/ })).toBeVisible();
 
   await lose(page, '**/api/auth/pending');
   await page.goto('/code');

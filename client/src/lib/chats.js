@@ -94,6 +94,13 @@ export function restoreOutbox() {
     JSON.parse(kept).map((item) => ({ ...item, problem: item.problem || 'This wasn’t sent.' })),
   );
 }
+// The answer to a message can get lost although the message itself has arrived. Called once the
+// real ones are on the screen, so nothing blinks.
+export function dropArrived(messages) {
+  const ids = new Set(messages.map((message) => message.clientId));
+  const left = outbox.get().filter((item) => !ids.has(item.clientId));
+  if (left.length < outbox.get().length) outbox.set(left);
+}
 export const useOutbox = (chat) => useStore(outbox).filter((item) => item.chat === chat);
 
 const note = (clientId, change) =>
@@ -109,7 +116,7 @@ function deliver({ chat, text, clientId }) {
     try {
       const { message } = await post(`/conversations/${chat}/messages`, { text, clientId });
       addMessage(chat, message, message.from);
-      outbox.set(outbox.get().filter((item) => item.clientId !== clientId));
+      dropArrived([message]);
       cache.invalidateQueries({ queryKey: ['chats'] });
     } catch (error) {
       note(clientId, { problem: error.message });

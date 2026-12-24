@@ -87,16 +87,18 @@ test('someone can find, ask about and discuss a thing by keyboard alone', async 
   await tabTo(page.locator('.tile-link'));
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(`/item/${listing.id}`);
+  // A new page starts at its top. Until then a Tab could still count on the old one.
+  await expect(page.locator('main')).toBeFocused();
   await tabTo(page.getByRole('button', { name: 'Is this still available?' }));
   await page.keyboard.press('Enter');
   await expect(page.getByLabel('Message Rohan')).toBeFocused();
   await tabTo(page.getByRole('button', { name: 'Send', exact: true }));
   await page.keyboard.press('Enter');
   await expect(page.getByText('Sent.')).toBeVisible();
-  await tabTo(page.getByRole('link', { name: 'Open the chat' }));
+  await expect(page.getByRole('link', { name: 'Open the chat' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('.message-text')).toHaveText('Is this still available?');
-  await tabTo(page.locator('.composer textarea'));
+  await expect(page.locator('.composer textarea')).toBeFocused();
   await page.keyboard.type('I can come at five.');
   await page.keyboard.press('Enter');
   await expect(page.locator('.message-text').last()).toHaveText('I can come at five.');
@@ -149,17 +151,38 @@ test('the tag wipes in when the headline changes, unless motion is off', async (
   }
 });
 
-test('the tag travels with the photo into the listing', async ({ site, visit }) => {
-  await post(await site.person(), { title: 'Travelling thing', status: 'reserved' });
-  const page = await visit('/?q=travelling', null, { reducedMotion: 'no-preference' });
-  const devtools = await page.context().newCDPSession(page);
-  await devtools.send('Animation.enable');
-  await devtools.send('Animation.setPlaybackRate', { playbackRate: 0.05 });
-  await page.locator('.tile-link').click();
-  const moving = () =>
-    page.evaluate(() => document.getAnimations().map((a) => a.effect.pseudoElement ?? ''));
-  await expect.poll(async () => (await moving()).join()).toMatch(/group\(tag-/);
-  expect((await moving()).join()).toMatch(/group\(photo-/);
+test('the tag travels with the photo into the listing, unless motion is off', async ({
+  site,
+  visit,
+}) => {
+  await post(await site.person(), { title: 'Travelling thing' });
+  const open = async (reducedMotion) => {
+    const page = await visit('/?q=travelling', null, { reducedMotion });
+    const devtools = await page.context().newCDPSession(page);
+    await devtools.send('Animation.enable');
+    await devtools.send('Animation.setPlaybackRate', { playbackRate: 0.05 });
+    // Writes down everything that ever moves, because without motion it's over at once.
+    await page.evaluate(() => {
+      window.moved = new Set();
+      const look = () => {
+        for (const { effect } of document.getAnimations()) {
+          window.moved.add(effect.pseudoElement ?? '');
+        }
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await page.locator('.tile-link').click();
+    await expect(page.locator('.listing-title')).toHaveText('Travelling thing');
+    return () => page.evaluate(() => [...window.moved].join());
+  };
+  const moved = await open('no-preference');
+  await expect.poll(moved).toMatch(/group\(tag-/);
+  expect(await moved()).toMatch(/group\(photo-/);
+
+  const still = await open('reduce');
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  expect(await still()).not.toMatch(/tag-|photo-|stamp-/);
 });
 
 test('the theme follows the system until someone chooses', async ({ visit }) => {

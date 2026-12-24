@@ -13,8 +13,14 @@ async function askWho() {
   const answer = await api('/me');
   if (!before || before === answer.user?.id) return answer;
   // The session ended in another tab or on another device. A full page load leaves nothing of
-  // theirs on the screen, unless this tab is about to do one anyway.
-  if (!leaving) window.location.reload();
+  // theirs on the screen, unless this tab is about to do one anyway. From a half-filled form it
+  // leads to signing in, because that brings back what they had written.
+  if (!leaving) {
+    const { pathname, search } = window.location;
+    const writing = !answer.user && ['/sell', '/wanted/new'].includes(pathname);
+    if (writing) window.location.assign(`/signin?next=${encodeURIComponent(pathname + search)}`);
+    else window.location.reload();
+  }
   return new Promise(() => {});
 }
 

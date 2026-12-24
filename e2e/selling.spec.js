@@ -107,8 +107,12 @@ test('photos can be moved with the arrow, dragged and removed', async ({ site, v
   const [a, b, c] = await sources(page);
   await page.getByRole('button', { name: 'Move photo 2 earlier' }).click();
   await expect.poll(() => sources(page)).toEqual([b, a, c]);
-  // The arrow is gone from the cover, so the cursor goes to what's left on that photo.
-  await expect(page.getByRole('button', { name: 'Remove photo 1' })).toBeFocused();
+  // The cover has no arrow, so the cursor goes to the one that swaps them back. Pressing on and on
+  // must never end up removing something.
+  const arrow = page.getByRole('button', { name: 'Move photo 2 earlier' });
+  await expect(arrow).toBeFocused();
+  for (let i = 0; i < 4; i += 1) await page.keyboard.press('Enter');
+  await expect.poll(() => sources(page)).toEqual([b, a, c]);
   await page.locator('.photos li').nth(2).dragTo(page.locator('.photos li').nth(0));
   await expect.poll(() => sources(page)).toEqual([c, b, a]);
   await page.getByRole('button', { name: 'Remove photo 1' }).click();
@@ -122,7 +126,7 @@ test('the seller can edit, reserve, sell, put back and delete', async ({ site, v
   const seller = await site.person();
   const listing = await post(seller, { title: 'Study lamp', price: 300 }, 3);
   const page = await visit(`/item/${listing.id}`, seller);
-  await page.getByRole('link', { name: 'Edit' }).click();
+  await page.getByRole('link', { name: 'Edit', exact: true }).click();
   await expect(page.getByLabel('What is it?')).toHaveValue('Study lamp');
   await page.getByRole('button', { name: 'Remove photo 1' }).click();
   await page.getByLabel('Giving it away').check();

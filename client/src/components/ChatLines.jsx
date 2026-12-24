@@ -1,8 +1,9 @@
 import { useMutation } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { price } from '../../../shared/format.js';
 import { post } from '../lib/api.js';
 import { cache } from '../lib/cache.js';
-import { sendAgain, useOutbox } from '../lib/chats.js';
+import { dropArrived, sendAgain, useOutbox } from '../lib/chats.js';
 import { firstName } from '../lib/names.js';
 import { clockTime, dayName } from '../lib/time.js';
 import { say } from '../lib/toast.js';
@@ -18,6 +19,7 @@ const sameRun = (one, next) =>
 
 export function ChatLines({ chat, messages, me }) {
   const outbox = useOutbox(chat.id);
+  useEffect(() => dropArrived(messages), [messages]);
   const arrived = new Set(messages.map((message) => message.clientId));
   const waiting = outbox
     .filter((item) => !arrived.has(item.clientId))

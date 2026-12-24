@@ -20,9 +20,14 @@ export function Composer({ chat, waiting, onSend }) {
   const [offering, setOffering] = useState(false);
   const field = useRef(null);
 
-  // On a phone this would bring the keyboard up over the messages.
+  // On a phone this would bring the keyboard up over the messages, and on a slow line someone may
+  // be typing in the search by now.
   useEffect(() => {
-    if (!offering && !byTouch.matches) field.current?.focus({ preventScroll: true });
+    const box = field.current;
+    const busy = document.activeElement?.matches('input, textarea, select');
+    if (!box || busy || byTouch.matches) return;
+    box.focus({ preventScroll: true });
+    box.setSelectionRange(box.value.length, box.value.length);
   }, [offering]);
 
   const change = (value) => {
