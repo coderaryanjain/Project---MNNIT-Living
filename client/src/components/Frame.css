@@ -63,6 +63,22 @@
   object-fit: cover;
 }
 
+/* The full photo covers the cut one early on, so there are never two of a thing on the way. */
+::view-transition-old(.grow) {
+  animation: none;
+}
+
+::view-transition-new(.grow) {
+  animation: appear 0.1s both;
+  mix-blend-mode: normal;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),
