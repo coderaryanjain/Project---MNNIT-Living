@@ -28,6 +28,9 @@ const FOREVER = 'public, max-age=31536000, immutable';
 export function createSite(config, { mail = createMail(config) } = {}) {
   const app = express();
   const server = createServer(app);
+  // The proxy in front of a hosted site uses its connections again. If this end has just closed
+  // one, someone gets an error page.
+  server.keepAliveTimeout = 120_000;
   const site = {
     config,
     mail,

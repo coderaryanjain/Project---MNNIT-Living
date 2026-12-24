@@ -147,6 +147,12 @@ test('with the database away people still get the site, which says what is wrong
   }
 });
 
+test('a quiet connection stays open for as long as a proxy may still use it', async () => {
+  const { headers } = await page('/healthz');
+  const [, seconds] = headers.get('keep-alive').match(/timeout=(\d+)/);
+  assert.ok(seconds > 100, `closed after ${seconds} seconds`);
+});
+
 test('private pages ask not to be indexed, public ones do not', async () => {
   for (const path of ['/inbox', '/me/listings', '/signin', '/admin']) {
     assert.equal(tag((await page(path)).body, 'robots'), 'noindex', path);
