@@ -1,6 +1,6 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { startSite } from './helpers.js';
+import { startSite, until } from './helpers.js';
 import { Code } from '../src/models/Code.js';
 import { Session } from '../src/models/Session.js';
 import { User } from '../src/models/User.js';
@@ -198,12 +198,21 @@ test('resetting a password signs out every other device', async () => {
   assert.equal(old.status, 401);
 });
 
-test('resetting it while signed in keeps that browser signed in', async () => {
-  const browser = await join('still.here@example.com');
-  await browser.post('/api/auth/forgot', { email: 'still.here@example.com' });
-  const code = site.codeFor('still.here@example.com');
-  await browser.post('/api/auth/confirm', { code, password: 'a brand new one' });
-  assert.equal((await browser.get('/api/me')).body.user.email, 'still.here@example.com');
+test('resetting it while signed in ends every other session, but not for a moment this one', async () => {
+  const email = 'reset.here@example.com';
+  const browser = await join(email);
+  const elsewhere = site.visitor();
+  await elsewhere.post('/api/auth/signin', { email, password });
+  const [here, there] = [await site.tab(browser), await site.tab(elsewhere)];
+  await browser.post('/api/auth/forgot', { email });
+  const code = await until(() => site.codeFor(email), 'the code');
+  const answer = await browser.post('/api/auth/confirm', { code, password: 'another good one' });
+  assert.equal(answer.status, 200);
+  await until(() => there.socket.disconnected, 'the other browser to be cut off');
+  // A page that hears its session has ended loads itself again, in the middle of everything.
+  assert.equal(here.socket.connected, true);
+  assert.equal((await browser.get('/api/me')).body.user.email, email);
+  assert.equal((await elsewhere.get('/api/me')).body.user, null);
 });
 
 test('a name has to be something people can see', async () => {

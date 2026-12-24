@@ -77,9 +77,8 @@ export function authRoutes(site) {
       req.body,
     );
     await spendCode(site, res, found, form.code);
-    const user = await finish[purpose](site, found.record, form);
-    // The other two are for someone who is signed in already.
-    if (['signup', 'reset'].includes(purpose)) await openSession(site, res, user);
+    const user = await finish[purpose](site, found.record, form, req);
+    if (!req.user?._id.equals(user._id)) await openSession(site, res, user);
     res.json({ purpose, user: meView(user, config) });
   });
 
@@ -97,7 +96,7 @@ const finish = {
       }),
     ),
 
-  async reset(site, { email }, { password }) {
+  async reset(site, { email }, { password }, { user: reader, session }) {
     const passwordHash = await bcrypt.hash(password, site.config.hashRounds);
     const user = await User.findOneAndUpdate(
       { email },
@@ -105,7 +104,8 @@ const finish = {
       { returnDocument: 'after' },
     );
     if (!user || user.suspended) throw new Problem(403, 'That account can’t be used right now.');
-    await closeSessions(site, user._id);
+    // Not this browser's own. Its page would think it had been signed out from elsewhere.
+    await closeSessions(site, user._id, reader?._id.equals(user._id) ? session._id : undefined);
     return user;
   },
 
