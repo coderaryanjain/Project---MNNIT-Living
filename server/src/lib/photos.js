@@ -198,8 +198,8 @@ function onDisk(folder) {
   };
 }
 
-// All three sizes are made here and uploaded as they are, so showing them
-// never uses up the free transformation quota.
+// Every size is made here and uploaded as it is, so showing it never uses up the free
+// transformation quota.
 function onCloudinary(address) {
   const { hostname: cloud, username, password, searchParams } = new URL(address);
   cloudinary.config({

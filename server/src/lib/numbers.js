@@ -78,8 +78,9 @@ export async function numbers() {
 // person and not about a thing.
 export async function countMiss(typed) {
   const words = typed.trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 80);
-  const digits = words.replace(/\D/g, '').length;
-  if (words.length < 2 || words.includes('@') || /\d{5}/.test(words) || digits > 6) return;
+  // Hindi has digits of its own.
+  const digits = words.replace(/\P{Nd}/gu, '').length;
+  if (words.length < 2 || words.includes('@') || /\p{Nd}{5}/u.test(words) || digits > 6) return;
   const tests = matching(words);
   if (!tests.length || (await Listing.exists({ ...onSale(), ...real, $and: tests }))) return;
   const today = { day: dayInIndia(), words };

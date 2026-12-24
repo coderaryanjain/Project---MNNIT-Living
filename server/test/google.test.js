@@ -312,6 +312,10 @@ test('the way back works once, in time, and only in the browser that set out', a
   assert.equal(await me(his), null);
   assert.equal(where(await land(hers, answer)), '/welcome?next=%2F');
   assert.equal(where(await land(hers, answer)), failed);
+  // Google would take this one, because it's a new code. We don't, because the trip is over.
+  const asked = await press(hers);
+  assert.equal(where(await land(hers, google.sayYes(asked))), '/welcome?next=%2F');
+  assert.equal(where(await land(hers, google.sayYes(asked))), failed);
 
   const slow = google.sayYes(await press(hers));
   await Trip.updateMany({}, { expiresAt: new Date(Date.now() - 1000) });
@@ -331,6 +335,16 @@ test('two tabs can be on their way at once', async () => {
   for (const next of ['/one', '/two']) answers.push(google.sayYes(await press(browser, next)));
   assert.equal(where(await land(browser, answers[0])), '/welcome?next=%2Fone');
   assert.equal(where(await land(browser, answers[1])), '/welcome?next=%2Ftwo');
+});
+
+test('with two of them in one browser, people join with the address they were shown', async () => {
+  const browser = site.visitor();
+  const own = { email: 'two.of.them@example.com', name: 'Asha' };
+  await comeAs(own, { browser });
+  await comeAs({ email: 'made.up.two@mnnit.ac.in', name: 'Asha' }, { browser });
+  const { status, body } = await browser.post('/api/auth/google/new', own);
+  assert.deepEqual([status, body.user.email], [200, own.email]);
+  assert.equal(await User.countDocuments({ email: 'made.up.two@mnnit.ac.in' }), 0);
 });
 
 test('it never leads on to another site', async () => {
@@ -453,5 +467,5 @@ test('nobody can fill the database by pressing the button', async () => {
   for (let i = 0; i < 130 && !place.startsWith('/signin'); i += 1) {
     place = (await browser.get('/api/auth/google?next=/sell')).headers.get('location');
   }
-  assert.equal(place, '/signin?google=busy');
+  assert.equal(place, '/signin?google=busy&next=%2Fsell');
 });

@@ -69,7 +69,7 @@ function NameForm({ pending }) {
   const form = useForm(
     { name: pending.name },
     {
-      send: (values) => post('/auth/google/new', values),
+      send: (values) => post('/auth/google/new', { ...values, email: pending.email }),
       done: async (answer) => {
         await enter(answer.user);
         say('You’re in.');

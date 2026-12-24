@@ -1,5 +1,6 @@
 import { Code } from '../models/Code.js';
 import { Conversation } from '../models/Conversation.js';
+import { Day } from '../models/Day.js';
 import { Feedback } from '../models/Feedback.js';
 import { Listing } from '../models/Listing.js';
 import { Message } from '../models/Message.js';
@@ -31,7 +32,10 @@ export async function removePerson(site, person) {
   await Listing.updateMany({ 'deal.buyer': id }, { $unset: { deal: 1 } });
   await Promise.all([
     Save.deleteMany({ user: id }),
-    Code.deleteMany({ email: { $in: [person.email, person.collegeEmail].filter(Boolean) } }),
+    Code.deleteMany({
+      $or: [{ user: id }, { email: { $in: [person.email, person.collegeEmail].filter(Boolean) } }],
+    }),
+    Day.deleteMany({ by: String(id) }),
     Report.deleteMany({ about: id, kind: { $ne: 'review' } }),
     Report.updateMany({ about: id, kind: 'review' }, { about: null }),
     // Reviews of them go. The ones they wrote stay, without a name.

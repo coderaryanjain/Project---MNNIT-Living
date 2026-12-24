@@ -1,5 +1,5 @@
-// The three sizes every photo is kept in. The small one is cut to the 4:5 of a tile, the middle one
-// goes by its width and the large one by its longest side.
+// The sizes a photo is kept in. The small one is cut to the 4:5 of a tile, the middle one goes by
+// its width and the large one by its longest side. Photos in a chat have no small one.
 export const SMALL = { width: 480, height: 600 };
 export const MEDIUM = 760;
 export const LARGE = 1600;

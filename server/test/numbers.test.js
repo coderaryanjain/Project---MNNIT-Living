@@ -178,6 +178,18 @@ test('a sale counts with what was really paid, until it’s undone', async () =>
   assert.equal((await table()).sold, '1/0 for 2800/0');
 });
 
+test('an offer counts from the day it was accepted, not from when it was made', async () => {
+  const seller = await site.person({ createdAt: ago(90) });
+  const buyer = await site.person({ createdAt: ago(90) });
+  const listing = await site.listing(seller, { price: 700, createdAt: ago(40) });
+  const old = await chat(listing, buyer, seller, ago(30));
+  const made = await offer(old, buyer, 'open', ago(30));
+  await Conversation.updateOne({ _id: old._id }, { openOffer: made._id });
+  const { status } = await seller.post(`/api/conversations/${old._id}/offers/${made._id}/accept`);
+  assert.equal(status, 200);
+  assert.equal((await table()).offers, '1/1');
+});
+
 test('an old sale stays an old one when its buyer is named later', async () => {
   const seller = await site.person({ createdAt: ago(90) });
   const buyer = await site.person({ createdAt: ago(90) });
@@ -232,6 +244,8 @@ test('searches that found nothing are counted by the day, and never with who sea
     '98765 43210',
     '987-654-3210',
     'ask for 20214123',
+    '९८७६५४३२१०',
+    '९८७६५ ४३२१०',
     'x',
     '',
   ]) {

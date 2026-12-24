@@ -1,4 +1,5 @@
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
+import { safeNext } from '../../../shared/next.js';
 
 const HOUR = 60;
 
@@ -44,7 +45,11 @@ export function createLimits(config) {
     ],
     // Pressed on the way to Google, so the answer is a page and not a message.
     trips: limit(120, 5, address, '', {
-      handler: (req, res) => res.redirect('/signin?google=busy'),
+      handler: (req, res) => {
+        const next = safeNext(req.query.next);
+        const query = { google: 'busy', ...(next !== '/' && { next }) };
+        res.redirect(`/signin?${new URLSearchParams(query)}`);
+      },
     }),
     searches: limit(120, 1, address, 'Too many searches from this network. Wait a minute.'),
     posts: limit(100, HOUR, person, 'That’s a lot of posting. Take a break for an hour.'),

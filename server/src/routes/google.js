@@ -5,7 +5,7 @@ import { safeNext } from '../../../shared/next.js';
 import { addAccount, opensWith, ownerOf, tripsOf } from '../lib/accounts.js';
 import { clearCookie, readCookie, setCookie } from '../lib/cookies.js';
 import { Problem } from '../lib/errors.js';
-import { name, read } from '../lib/inputs.js';
+import { email, name, read } from '../lib/inputs.js';
 import { openSession } from '../lib/sessions.js';
 import { hash, newToken } from '../lib/tokens.js';
 import { meView } from '../lib/views.js';
@@ -63,31 +63,33 @@ export function googleRoutes(site) {
       if (typeof state !== 'string') return 'failed';
       const found = await Trip.findOneAndDelete({ ...tripsOf(req), state: hash(state) });
       if (!found) return 'failed';
-      const { browser, nonce, next } = Object.assign(trip, found.toObject());
+      const { browser, nonce } = Object.assign(trip, found.toObject());
       if (error) return error === 'access_denied' ? 'cancelled' : 'failed';
 
-      const { email, checked, ...person } = await google.whoIs(code, nonce);
+      const { checked, ...person } = await google.whoIs(code, nonce);
       if (!checked) return 'unverified';
-      const user = await ownerOf(email);
-      if (user && !opensWith(user, email)) {
-        await Trip.create({ browser, email, account: user._id, expiresAt: Date.now() + LIFE });
+      const user = await ownerOf(person.email);
+      const back = { browser, ...person, expiresAt: Date.now() + LIFE };
+      if (user && !opensWith(user, person.email)) {
+        await Trip.create({ ...back, account: user._id });
         return 'badge';
       }
       if (user?.suspended) return 'suspended';
       if (user) await openSession(site, res, user);
-      else if (config.studentsOnly && !isCollegeEmail(email)) return 'students';
-      else await Trip.create({ browser, email, next, ...person, expiresAt: Date.now() + LIFE });
+      else if (config.studentsOnly && !isCollegeEmail(person.email)) return 'students';
+      else await Trip.create(back);
       return '';
     }),
   );
 
-  // The last one this browser came back from Google with, who has no account yet or has the address
-  // only for the badge.
-  const last = (req, account) =>
-    Trip.findOne({ ...tripsOf(req), email: { $ne: null }, account }).sort({ _id: -1 });
+  // Who this browser came back from Google with last: someone new, unless `which` says otherwise.
+  const last = (req, which) => {
+    const back = { ...tripsOf(req), email: { $ne: null }, account: null, ...which };
+    return Trip.findOne(back).sort({ _id: -1 });
+  };
 
   router.get('/new', async (req, res) => {
-    const [trip, known] = await Promise.all([last(req, null), last(req, { $ne: null })]);
+    const [trip, known] = await Promise.all([last(req), last(req, { account: { $ne: null } })]);
     res.json({
       pending: trip && { name: trip.name, email: trip.email },
       ...(known && { badge: { email: known.email } }),
@@ -95,9 +97,11 @@ export function googleRoutes(site) {
   });
 
   router.post('/new', async (req, res) => {
-    const trip = await last(req, null);
+    const form = read(z.object({ name, email: email.optional() }), req.body);
+    // The address they were shown, because another tab may have come back with another one since.
+    const trip = await last(req, form.email && { email: form.email });
     if (!trip) throw new Problem(410, 'That took too long. Start again with the Google button.');
-    const user = await join({ ...read(z.object({ name }), req.body), email: trip.email });
+    const user = await join({ name: form.name, email: trip.email });
     if (user.suspended) throw new Problem(403, 'That account can’t be used right now.');
     await openSession(site, res, user);
     await Trip.deleteMany({ browser: trip.browser });
@@ -109,14 +113,14 @@ export function googleRoutes(site) {
 }
 
 // They may have joined some other way since, or pressed the button twice.
-async function join(details) {
-  const { email } = details;
-  const user = (await ownerOf(email)) ?? (await addAccount(details).catch(ownerAfterAll(email)));
-  if (user && opensWith(user, email)) return user;
+async function join(person) {
+  let user = await ownerOf(person.email);
+  try {
+    user ??= await addAccount(person);
+  } catch (error) {
+    if (error.code !== 11000) throw error;
+    user = await ownerOf(person.email);
+  }
+  if (user && opensWith(user, person.email)) return user;
   throw new Problem(409, 'That address has been added to another account in the meantime.');
 }
-
-const ownerAfterAll = (email) => (error) => {
-  if (error.code !== 11000) throw error;
-  return ownerOf(email);
-};

@@ -13,8 +13,8 @@ export function isDaytime(date = new Date()) {
 }
 
 // Render's free server falls asleep after 15 minutes without a visit, and the next visitor waits a
-// minute for it. So in the daytime the site visits itself. Doing that at night as well would use up
-// the free hours, and then it would be off for the rest of the month.
+// minute for it. So in the daytime the site visits itself. At night it may sleep: an account has 750
+// free hours a month for everything in it, and once they're gone it's all off until the next month.
 export function stayAwake({ keepAwake, url }, ask = fetch) {
   if (!keepAwake) return () => {};
   const timer = setInterval(async () => {
