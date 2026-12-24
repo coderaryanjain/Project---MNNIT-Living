@@ -16,7 +16,7 @@ const form = z.object({
 export async function fileReport(site, req, { kind, target, about, title }) {
   const { reason, details } = read(form, req.body);
   const reporter = req.user._id;
-  if (reporter.equals(about)) throw new Problem(400, "You can't report yourself.");
+  if (about && reporter.equals(about)) throw new Problem(400, "You can't report yourself.");
   if (await Report.exists({ reporter, target, status: 'open' })) return;
 
   await Report.create({ kind, target, about, title, reporter, reason, details });

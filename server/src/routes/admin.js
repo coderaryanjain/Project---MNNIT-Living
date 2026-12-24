@@ -7,6 +7,7 @@ import { closeSessions } from '../lib/sessions.js';
 import { reportView } from '../lib/views.js';
 import { Listing } from '../models/Listing.js';
 import { Report } from '../models/Report.js';
+import { Review } from '../models/Review.js';
 import { User } from '../models/User.js';
 import { Wanted } from '../models/Wanted.js';
 
@@ -26,7 +27,11 @@ export function adminRoutes(site) {
       .limit(200)
       .populate(['reporter', 'about']);
     const about = { _id: { $in: reports.map((report) => report.target) } };
-    const targets = [...(await Listing.find(about)), ...(await Wanted.find(about))];
+    const targets = [
+      ...(await Listing.find(about)),
+      ...(await Wanted.find(about)),
+      ...(await Review.find({ ...about, removed: false })),
+    ];
     const byId = new Map(targets.map((target) => [String(target._id), target]));
     res.json({
       items: reports.map((report) => reportView(report, byId.get(String(report.target)))),
@@ -44,6 +49,12 @@ export function adminRoutes(site) {
     await tellChats(site, id);
     res.json({ hidden });
   };
+  router.delete('/reviews/:id', async (req, res) => {
+    const review = await Review.findByIdAndUpdate(req.params.id, { removed: true });
+    if (!review) throw notFound('review');
+    res.json({ removed: true });
+  });
+
   const setPostHidden = (hidden) => async (req, res) => {
     if (!(await Wanted.findByIdAndUpdate(req.params.id, { hidden }))) throw notFound('post');
     res.json({ hidden });

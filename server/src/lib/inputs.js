@@ -76,6 +76,11 @@ export const offerForm = z.object({
   clientId: z.string().min(1).max(80),
 });
 
+export const reviewForm = z.object({
+  good: z.boolean('Say how it went.'),
+  text: line(LIMITS.review).default(''),
+});
+
 export function read(schema, input) {
   const result = schema.safeParse(input ?? {});
   if (result.success) return result.data;

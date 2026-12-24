@@ -4,6 +4,7 @@ import { Feedback } from '../models/Feedback.js';
 import { Listing } from '../models/Listing.js';
 import { Message } from '../models/Message.js';
 import { Report } from '../models/Report.js';
+import { Review } from '../models/Review.js';
 import { Save } from '../models/Save.js';
 import { User } from '../models/User.js';
 import { Wanted } from '../models/Wanted.js';
@@ -29,7 +30,11 @@ export async function removePerson(site, person) {
     Save.deleteMany({ user: id }),
     Code.deleteMany({ email: { $in: [person.email, person.collegeEmail].filter(Boolean) } }),
     Wanted.deleteMany({ person: id }),
-    Report.deleteMany({ about: id }),
+    Report.deleteMany({ about: id, kind: { $ne: 'review' } }),
+    Report.updateMany({ about: id }, { about: null }),
+    // Reviews of them go. The ones they wrote stay, without a name.
+    Review.deleteMany({ about: id }),
+    Review.updateMany({ from: id }, { from: null }),
     Report.updateMany({ reporter: id }, { reporter: null }),
     Feedback.updateMany({ user: id }, { $unset: { user: 1, email: 1 } }),
     User.updateMany({ blocked: id }, { $pull: { blocked: id } }),

@@ -2,6 +2,7 @@ import { isObjectIdOrHexString } from 'mongoose';
 import { Conversation } from '../models/Conversation.js';
 import { Listing } from '../models/Listing.js';
 import { Message } from '../models/Message.js';
+import { Review } from '../models/Review.js';
 import { User } from '../models/User.js';
 import { notFound, Problem } from './errors.js';
 import { visible } from './market.js';
@@ -37,16 +38,27 @@ export async function findChat(id, reader) {
 }
 
 export async function showChats(site, chats, reader) {
-  const [people, listings] = await Promise.all([
+  const sold = chats.filter((chat) => chat.soldAt).map((chat) => chat._id);
+  const [people, listings, reviewed] = await Promise.all([
     User.find({ _id: { $in: chats.map((chat) => chat[other[roleOf(chat, reader)]]) } }),
     Listing.find({ _id: { $in: chats.map((chat) => chat.listing) }, ...visible }),
+    sold.length
+      ? Review.find({ conversation: { $in: sold }, from: reader._id }).distinct('conversation')
+      : [],
   ]);
+  const done = new Set(reviewed.map(String));
   const byId = new Map([...people, ...listings].map((item) => [String(item._id), item]));
   return chats.map((chat) => {
     const role = roleOf(chat, reader);
     const person = byId.get(String(chat[other[role]]));
     const listing = byId.get(String(chat.listing));
-    return chatView(site, chat, { role, person, listing, closed: closedFor(reader, person) });
+    return chatView(site, chat, {
+      role,
+      person,
+      listing,
+      closed: closedFor(reader, person),
+      reviewed: done.has(String(chat._id)),
+    });
   });
 }
 

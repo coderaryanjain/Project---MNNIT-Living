@@ -13,6 +13,8 @@ const schema = new Schema(
     last: { text: String, from: ObjectId, at: Date },
     // The newest offer. Older ones can't be accepted, whatever their status says.
     openOffer: { type: ObjectId, default: null },
+    // Set when the seller says this buyer got it. Then both are asked how it went.
+    soldAt: { type: Date, default: null },
     unread: each({ type: Number, default: 0 }),
     readAt: each({ type: Date, default: null }),
     // Whether they've already had an email about this chat since they last read it.

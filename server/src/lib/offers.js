@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { isObjectIdOrHexString } from 'mongoose';
 import { price } from '../../../shared/format.js';
 import { Conversation } from '../models/Conversation.js';
@@ -8,6 +7,7 @@ import { refuseIfClosed, sendMessage, tellChats } from './chats.js';
 import { whyNoOffers } from './deals.js';
 import { notFound, Problem } from './errors.js';
 import { visible } from './market.js';
+import { leaveNote } from './notes.js';
 
 export async function refuseOffers(listingId) {
   const reason = whyNoOffers(await Listing.findById(listingId));
@@ -61,22 +61,4 @@ export async function answerOffer(site, chat, reader, id, status) {
   await tellChats(site, chat.listing);
 }
 
-// The seller put it back up, so whoever it was reserved for should hear about it.
-export async function endDeal(site, listing, buyer, seller) {
-  const chat = await Conversation.findOne({ listing: listing._id, buyer });
-  if (!chat) return;
-  try {
-    await leaveNote(site, chat, seller, {
-      text: 'put it back up for sale',
-      says: `${seller.name} put ${chat.title} back up for sale.`,
-    });
-  } catch (error) {
-    // Blocked or suspended since: then there's nobody to tell.
-    if (!(error instanceof Problem)) throw error;
-  }
-}
-
 const setStatus = (status) => ({ 'offer.status': status });
-
-const leaveNote = (site, chat, from, note) =>
-  sendMessage(site, chat, from, { kind: 'note', clientId: randomUUID(), ...note });

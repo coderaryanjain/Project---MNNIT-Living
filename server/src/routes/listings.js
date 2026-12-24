@@ -9,9 +9,10 @@ import { notFound, Problem } from '../lib/errors.js';
 import { checkId } from '../lib/ids.js';
 import { line, messageForm, offerForm, read, spot, text } from '../lib/inputs.js';
 import { browse, moreLike, picks } from '../lib/market.js';
-import { endDeal, makeOffer, refuseOffers } from '../lib/offers.js';
+import { makeOffer, refuseOffers } from '../lib/offers.js';
 import { takePhotos } from '../lib/photos.js';
 import { fileReport } from '../lib/reports.js';
+import { buyersOf, changeStatus } from '../lib/sales.js';
 import { signedIn } from '../lib/sessions.js';
 import { listingView, messageView } from '../lib/views.js';
 import { tellSeekers, tryAnswer } from '../lib/wanted.js';
@@ -52,6 +53,11 @@ const newListing = z.object({
   photos: atLeastOne,
 });
 const editedListing = z.object({ ...form, photos: atLeastOne });
+
+const newStatus = z.object({
+  status: z.enum(['available', 'reserved', 'sold'], 'Pick what happened to it.'),
+  buyer: z.string('Pick someone who wrote to you about it.').nullable().optional(),
+});
 
 const order = z
   .string()
@@ -148,18 +154,14 @@ export function listingRoutes(site) {
     return show(req, res, listing._id);
   });
 
+  router.get('/:id/buyers', async (req, res) => {
+    res.json({ people: await buyersOf(await own(req)) });
+  });
+
   router.post('/:id/status', async (req, res) => {
     const listing = await own(req);
-    const { status } = read(
-      z.object({ status: z.enum(['available', 'reserved', 'sold'], 'Pick what happened to it.') }),
-      req.body,
-    );
-    const buyer = listing.deal?.buyer;
-    listing.status = status;
-    if (status === 'available') listing.deal = undefined;
-    await listing.save();
-    if (status === 'available' && buyer) await endDeal(site, listing, buyer, req.user);
-    await tellChats(site, listing._id);
+    const { status, buyer } = read(newStatus, req.body);
+    await changeStatus(site, listing, req.user, status, buyer);
     return show(req, res, listing._id);
   });
 

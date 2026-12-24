@@ -53,7 +53,7 @@ export const messageView = (message) => ({
   clientId: message.clientId,
 });
 
-export const chatView = (site, chat, { role, person, listing, closed }) => ({
+export const chatView = (site, chat, { role, person, listing, closed, reviewed }) => ({
   id: String(chat._id),
   role,
   other: personView(person),
@@ -64,6 +64,7 @@ export const chatView = (site, chat, { role, person, listing, closed }) => ({
   closed,
   canOffer: !closed && takesOffers(listing),
   deal: dealFor(chat, listing),
+  sale: chat.soldAt ? { reviewed } : null,
 });
 
 // Shown only in the chat of the person it's reserved for.
@@ -89,7 +90,15 @@ export const wantedView = (post, reader) => {
   };
 };
 
-// `target` is the listing or wanted post it's about, if that still exists.
+export const reviewView = (review) => ({
+  id: String(review._id),
+  good: review.good,
+  text: review.text,
+  at: review.createdAt,
+  from: personView(review.from),
+});
+
+// `target` is the listing, post or review it's about, if that still exists.
 export const reportView = (report, target) => ({
   id: String(report._id),
   kind: report.kind,

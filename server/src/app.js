@@ -17,6 +17,7 @@ import { feedbackRoutes } from './routes/feedback.js';
 import { listingRoutes } from './routes/listings.js';
 import { meRoutes } from './routes/me.js';
 import { peopleRoutes } from './routes/people.js';
+import { reviewRoutes } from './routes/reviews.js';
 import { wantedRoutes } from './routes/wanted.js';
 
 export function createSite(config, { mail = createMail(config) } = {}) {
@@ -48,6 +49,7 @@ export function createSite(config, { mail = createMail(config) } = {}) {
   api.use('/people', peopleRoutes(site));
   api.use('/conversations', conversationRoutes(site));
   api.use('/wanted', wantedRoutes(site));
+  api.use('/reviews', reviewRoutes(site));
   api.use('/feedback', feedbackRoutes(site));
   api.use('/admin', adminRoutes(site));
   api.use(() => {

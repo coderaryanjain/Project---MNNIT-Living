@@ -3,6 +3,7 @@ import { notFound } from '../lib/errors.js';
 import { checkId } from '../lib/ids.js';
 import { cards, onSale, visible } from '../lib/market.js';
 import { fileReport } from '../lib/reports.js';
+import { reviewsOf } from '../lib/sales.js';
 import { signedIn } from '../lib/sessions.js';
 import { personView } from '../lib/views.js';
 import { Listing } from '../models/Listing.js';
@@ -24,6 +25,7 @@ export async function showPerson(site, id, reader) {
     person: personView(person),
     selling: await cards(site, selling, reader),
     sold: await cards(site, sold, reader),
+    reviews: await reviewsOf(id),
   };
 }
 
