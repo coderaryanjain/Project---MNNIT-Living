@@ -7,7 +7,7 @@ export function Footer() {
       <p>
         Made by{' '}
         <a href="https://linkedin.com/in/aryansanjeevjain/" rel="noopener" target="_blank">
-          Aryan Jain
+          Aryan
         </a>{' '}
         and Devansh. Not an official MNNIT site.
       </p>

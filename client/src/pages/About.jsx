@@ -59,7 +59,7 @@ export default function About() {
           <h2 className="subtitle">Who made it</h2>
           <p>
             <a href="https://linkedin.com/in/aryansanjeevjain/" rel="noopener" target="_blank">
-              Aryan Jain
+              Aryan
             </a>{' '}
             and Devansh, starting as a student project in 2023. It isn’t an official MNNIT site, and
             the institute doesn’t run it.

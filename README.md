@@ -74,7 +74,7 @@ The tests run against a real MongoDB, and in Google Chrome for everything you ca
 
 ## Who made it
 
-[Aryan Jain](https://linkedin.com/in/aryansanjeevjain/) and Devansh. This is not an official MNNIT
+[Aryan](https://linkedin.com/in/aryansanjeevjain/) and Devansh. This is not an official MNNIT
 site.
 
 The sample photos are free to use, and [this list](server/samples/photos/SOURCES.md) says where each
