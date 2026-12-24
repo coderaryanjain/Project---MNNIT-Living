@@ -28,7 +28,7 @@ export async function until(check, what = 'something') {
 
 // A whole site on its own port with its own empty database. Emails land in `outbox`.
 export async function startSite(overrides = {}) {
-  const mongo = await MongoMemoryServer.create();
+  const mongo = await MongoMemoryServer.create({ instance: { launchTimeout: 60_000 } });
   await connect(mongo.getUri('test'));
   const folder = await mkdtemp(join(tmpdir(), 'mnnit-living-'));
   const photoDir = join(folder, 'photos');

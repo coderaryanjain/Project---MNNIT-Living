@@ -112,26 +112,25 @@ test('signing in halfway comes back to the same post and to a filled-in form', a
 }) => {
   await member(site, 'halfway@example.com');
   const wanted = await need(await site.person({ name: 'Asha' }), { title: 'Harmonium' });
-  const page = await visit('/wanted');
-  const signIn = async () => {
+  const signIn = async (page) => {
     await page.getByLabel('Email').fill('halfway@example.com');
     await page.getByLabel('Password', { exact: true }).fill(password);
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   };
-  await notice(page, 'Harmonium').getByRole('button', { name: 'I have one' }).click();
-  await signIn();
-  await expect(page).toHaveURL(`/wanted?answer=${wanted.id}`);
-  await expect(page.getByRole('dialog')).toContainText('Asha needs: Harmonium');
+  const board = await visit('/wanted');
+  await notice(board, 'Harmonium').getByRole('button', { name: 'I have one' }).click();
+  await signIn(board);
+  await expect(board).toHaveURL(`/wanted?answer=${wanted.id}`);
+  await expect(board.getByRole('dialog')).toContainText('Asha needs: Harmonium');
 
-  await page.context().clearCookies();
-  await page.goto('/wanted/new');
-  await page.getByLabel('What do you need?').fill('Tabla');
-  await page.getByLabel('Anything else? (optional)').fill('Even a worn one.');
-  await page.getByRole('button', { name: 'Post it' }).click();
-  await signIn();
-  await expect(page.getByLabel('Anything else? (optional)')).toHaveValue('Even a worn one.');
-  await page.getByRole('button', { name: 'Post it' }).click();
-  await expect(notice(page, 'Tabla')).toContainText('Even a worn one.');
+  const form = await visit('/wanted/new');
+  await form.getByLabel('What do you need?').fill('Tabla');
+  await form.getByLabel('Anything else? (optional)').fill('Even a worn one.');
+  await form.getByRole('button', { name: 'Post it' }).click();
+  await signIn(form);
+  await expect(form.getByLabel('Anything else? (optional)')).toHaveValue('Even a worn one.');
+  await form.getByRole('button', { name: 'Post it' }).click();
+  await expect(notice(form, 'Tabla')).toContainText('Even a worn one.');
 });
 
 test('your own posts can be edited and taken down, and nobody else’s can', async ({

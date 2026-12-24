@@ -34,6 +34,8 @@ if (!uri) {
       port: Number(new URL(LOCAL_DATABASE).port),
       dbPath: '.data/db',
       storageEngine: 'wiredTiger',
+      // The first start on an older laptop can take a while.
+      launchTimeout: 60_000,
     },
   });
   uri = LOCAL_DATABASE;
