@@ -44,9 +44,9 @@ function findWide() {
   const swiped = '.tabs, .gallery-strip, .tray, .composer-replies, .looked-row';
   return [...document.querySelectorAll('html, body *')].flatMap((element) => {
     const over = element.scrollWidth - element.clientWidth;
-    const scrolls =
-      element.matches('html') || /auto|scroll/.test(getComputedStyle(element).overflowX);
-    if (over <= 0 || !scrolls || element.matches(swiped)) return [];
+    if (over <= 0 || element.matches(swiped)) return [];
+    const { overflowX } = getComputedStyle(element);
+    if (!element.matches('html') && !/auto|scroll/.test(overflowX)) return [];
     return [`${element.className || element.tagName} by ${over}px`];
   });
 }
