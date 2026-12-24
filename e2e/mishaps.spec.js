@@ -65,60 +65,77 @@ test('on a shared computer the next person finds nothing of the last one', async
   await nothingLeft();
 });
 
-test('Back after signing out shows nothing of the last person', async ({ site, playwright }) => {
-  // Browsers keep a page for a while after leaving it. The one the tests use has that switched off.
-  const browser = await playwright.chromium.launch({
-    channel: 'chrome',
-    ignoreDefaultArgs: ['--disable-back-forward-cache'],
-  });
-  const email = 'went.back@example.com';
-  const person = await member(site, email);
-  const context = await browser.newContext({ baseURL: site.url });
-  await context.addCookies([{ name: 'sid', value: person.jar.get('sid'), url: site.url }]);
-  const page = await context.newPage();
-  await page.goto('/me/listings');
-  await page.goto('/me/settings');
-  await expect(page.getByText(email)).toBeVisible();
-  await page.getByRole('button', { name: 'Sign out' }).last().click();
-  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+// Browsers keep a page as it was for a while after leaving it, and when that's gone they may still
+// have what the server sent. The browser the tests use has the first switched off.
+for (const [kept, ignoreDefaultArgs] of [
+  ['as they were', ['--disable-back-forward-cache']],
+  ['only as they were sent', []],
+]) {
+  const open = (playwright) => playwright.chromium.launch({ channel: 'chrome', ignoreDefaultArgs });
 
-  for (let i = 0; i < 2; i += 1) {
-    await page.evaluate(() => window.history.back());
-    for (let look = 0; look < 10; look += 1) {
-      await page.waitForTimeout(80);
-      expect(await page.getByText(email).isVisible()).toBe(false);
-      expect(await page.getByRole('button', { name: 'Priya' }).isVisible()).toBe(false);
+  test(`Back after signing out shows nothing of the last person, with pages kept ${kept}`, async ({
+    site,
+    playwright,
+  }) => {
+    const browser = await open(playwright);
+    const email = `went.back.${ignoreDefaultArgs.length}@example.com`;
+    const person = await member(site, email);
+    const context = await browser.newContext({ baseURL: site.url });
+    await context.addCookies([{ name: 'sid', value: person.jar.get('sid'), url: site.url }]);
+    const page = await context.newPage();
+    // Looks at every frame, because it may only be there for a moment.
+    const seen = [];
+    await page.exposeFunction('saw', (what) => seen.push(what));
+    await page.addInitScript(() => {
+      const look = () => {
+        const text = document.body?.innerText ?? '';
+        if (document.body?.checkVisibility() && /Priya|went\.back/.test(text)) window.saw(text);
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await page.goto('/me/listings');
+    await page.goto('/me/settings');
+    await expect(page.getByText(email).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Sign out' }).last().click();
+    await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+
+    for (let i = 0; i < 2; i += 1) {
+      seen.length = 0;
+      await page.evaluate(() => window.history.back());
+      await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+      await page.waitForTimeout(400);
+      expect(seen).toEqual([]);
     }
-    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
-  }
-  await browser.close();
-});
-
-test('Back after signing in with Google shows the site signed in', async ({ site, playwright }) => {
-  const browser = await playwright.chromium.launch({
-    channel: 'chrome',
-    ignoreDefaultArgs: ['--disable-back-forward-cache'],
+    await browser.close();
   });
-  const email = 'back.from.google@example.com';
-  await member(site, email);
-  const listing = await post(await site.person({ name: 'Rohan' }), { title: 'Kept page' });
-  const page = await (await browser.newContext({ baseURL: site.url })).newPage();
-  await page.goto(`/item/${listing.id}`);
-  await page.getByLabel('Message Rohan').fill('Before I left');
-  await page.goto('/signin');
-  site.google.be({ email });
-  await page.getByRole('link', { name: 'Continue with Google' }).click();
-  await page.getByRole('link', { name: 'Yes, go on' }).click();
-  const account = page.locator('.top-nav').getByRole('button', { name: 'Priya' });
-  await expect(account).toBeVisible();
 
-  // Past Google and the sign-in page, to the one from before.
-  await page.evaluate(() => window.history.go(-3));
-  await expect(page).toHaveURL(`/item/${listing.id}`);
-  await expect(account).toBeVisible();
-  await expect(page.getByLabel('Message Rohan')).toHaveValue('Before I left');
-  await browser.close();
-});
+  test(`Back after signing in with Google shows the site signed in, with pages kept ${kept}`, async ({
+    site,
+    playwright,
+  }) => {
+    const browser = await open(playwright);
+    const email = `back.from.google.${ignoreDefaultArgs.length}@example.com`;
+    await member(site, email);
+    const listing = await post(await site.person({ name: 'Rohan' }), { title: 'Kept page' });
+    const page = await (await browser.newContext({ baseURL: site.url })).newPage();
+    await page.goto(`/item/${listing.id}`);
+    await page.getByLabel('Message Rohan').fill('Before I left');
+    await page.goto('/signin');
+    site.google.be({ email });
+    await page.getByRole('link', { name: 'Continue with Google' }).click();
+    await page.getByRole('link', { name: 'Yes, go on' }).click();
+    const account = page.locator('.top-nav').getByRole('button', { name: 'Priya' });
+    await expect(account).toBeVisible();
+
+    // Past Google and the sign-in page, to the one from before.
+    await page.evaluate(() => window.history.go(-3));
+    await expect(page).toHaveURL(`/item/${listing.id}`);
+    await expect(account).toBeVisible();
+    await expect(page.getByLabel('Message Rohan')).toHaveValue('Before I left');
+    await browser.close();
+  });
+}
 
 test('a session ended from elsewhere takes the half-written listing off the screen, not away', async ({
   site,

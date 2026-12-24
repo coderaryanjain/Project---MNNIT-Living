@@ -38,7 +38,9 @@ export function sendPage(site, template) {
     const html = template
       .replace(/<!--page-->[\s\S]*<!--\/page-->/, () => head(site.config, req.path, tags))
       .replace('<!--first-->', () => firstData({ me, ...first }));
-    res.status(status).set('Cache-Control', 'private, no-cache').type('html').send(html);
+    // It says who is signed in, and with anything milder than this browsers show it again when
+    // someone goes Back, without asking whether that's still so.
+    res.status(status).set('Cache-Control', 'no-store').type('html').send(html);
   };
 }
 
