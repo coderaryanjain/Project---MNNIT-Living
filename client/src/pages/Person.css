@@ -4,6 +4,23 @@
   padding-top: clamp(24px, 4vw, 48px);
 }
 
+.leaving {
+  padding-block: clamp(16px, 3vw, 40px) clamp(24px, 4vw, 48px);
+}
+
+.leaving h1 {
+  max-width: 15ch;
+  font-size: clamp(2.75rem, 7.2vw, 7rem);
+  font-weight: 750;
+  font-stretch: 88%;
+  line-height: 0.9;
+  letter-spacing: -0.024em;
+}
+
+.profile header .subtitle {
+  margin-bottom: 0;
+}
+
 .profile-wait {
   min-height: 70vh;
 }

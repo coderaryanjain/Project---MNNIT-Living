@@ -41,6 +41,12 @@
   overflow-wrap: anywhere;
 }
 
+.listing-go {
+  margin-top: 8px;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
 .listing-facts {
   margin-top: 8px;
   color: var(--muted);

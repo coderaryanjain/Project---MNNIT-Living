@@ -7,6 +7,7 @@ import { useMark } from '../lib/sales.js';
 import { say } from '../lib/toast.js';
 import { Dialog } from './Dialog.jsx';
 import { Icon } from './Icon.jsx';
+import { StillThere } from './StillThere.jsx';
 import { WhoBought } from './WhoBought.jsx';
 import './OwnerTools.css';
 
@@ -50,6 +51,7 @@ export function OwnerTools({ listing, onSold }) {
           An admin has hidden this, so only you can see it. Ask about it on the feedback page.
         </p>
       )}
+      <StillThere item={listing} />
       <div className="owner-main">
         {status !== 'sold' && (
           <button type="button" className="button" disabled={busy} onClick={() => sell.mutate()}>

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { firstName } from '../lib/names.js';
 import { conditionLine } from '../../../shared/categories.js';
-import { price } from '../../../shared/format.js';
+import { plainDay, price } from '../../../shared/format.js';
 import { findSpot } from '../../../shared/spots.js';
 import { Gallery } from '../components/Gallery.jsx';
 import { MessageBox } from '../components/MessageBox.jsx';
@@ -71,6 +71,7 @@ function Details({ listing }) {
         <div>
           <p className="listing-price">{price(listing.price)}</p>
           <h1 className="listing-title">{title}</h1>
+          {listing.goBy && <p className="listing-go">Must go by {plainDay(listing.goBy)}</p>}
           <p className="listing-facts">
             {conditionLine(listing.condition)}. Pick up at{' '}
             {place.hostel ? place.name : `the ${place.name.toLowerCase()}`}. Posted{' '}

@@ -1,0 +1,15 @@
+.still {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.still p {
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.still .button {
+  white-space: normal;
+}

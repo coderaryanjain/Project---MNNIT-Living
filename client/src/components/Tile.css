@@ -89,6 +89,11 @@
   font-size: 0.94rem;
 }
 
+.tile-go {
+  color: var(--ink);
+  font-weight: 600;
+}
+
 /* On the price line but outside the link. The photo above is 4:5, so it is 125% as tall as it is wide. */
 .tile .save {
   position: absolute;

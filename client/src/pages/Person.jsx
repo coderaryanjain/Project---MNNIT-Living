@@ -1,5 +1,6 @@
 import { Link, useParams } from 'react-router';
 import { firstName } from '../lib/names.js';
+import { plainDay } from '../../../shared/format.js';
 import { Icon } from '../components/Icon.jsx';
 import { NotHere } from '../components/NotHere.jsx';
 import { Badge } from '../components/Person.jsx';
@@ -31,59 +32,79 @@ export default function Person() {
   const mine = user?.id === id;
   const first = firstName(person);
   return (
-    <div className="wrap profile">
-      <header>
-        <h1 className="title">{person.name}</h1>
-        <p className="profile-facts">
-          {person.verified && <Badge />}
-          <span className="muted">
-            {[person.course, person.year, `joined ${monthOf(person.joined)}`]
-              .filter(Boolean)
-              .join(', ')}
-          </span>
-        </p>
-        {person.sample && (
-          <p className="muted">A sample person, here to show how the site works.</p>
-        )}
-        <div className="profile-actions">
-          <ShareButton title={`${person.name} on MNNIT Living`} />
-          {mine && selling.length > 0 && (
-            <Link to={`/people/${id}/notice`} className="plain">
-              <Icon name="print" size={20} />
-              Print a notice
-            </Link>
-          )}
-          {mine ? (
-            <Link to="/me/settings" className="plain">
-              Change your details
-            </Link>
+    <>
+      {person.leavingOn && <Leaving name={first} on={person.leavingOn} left={selling.length} />}
+      <div className="wrap profile">
+        <header>
+          {person.leavingOn ? (
+            <p className="subtitle">{person.name}</p>
           ) : (
-            <ReportButton path={`/people/${id}`} what={first} />
+            <h1 className="title">{person.name}</h1>
           )}
-        </div>
-      </header>
+          <p className="profile-facts">
+            {person.verified && <Badge />}
+            <span className="muted">
+              {[person.course, person.year, `joined ${monthOf(person.joined)}`]
+                .filter(Boolean)
+                .join(', ')}
+            </span>
+          </p>
+          {person.sample && (
+            <p className="muted">A sample person, here to show how the site works.</p>
+          )}
+          <div className="profile-actions">
+            <ShareButton title={`${person.name} on MNNIT Living`} />
+            {mine && selling.length > 0 && (
+              <Link to={`/people/${id}/notice`} className="plain">
+                <Icon name="print" size={20} />
+                Print a notice
+              </Link>
+            )}
+            {mine ? (
+              <Link to="/me/settings" className="plain">
+                Change your details
+              </Link>
+            ) : (
+              <ReportButton path={`/people/${id}`} what={first} />
+            )}
+          </div>
+        </header>
 
-      <Reviews reviews={reviews} me={user?.id} />
+        <Reviews reviews={reviews} me={user?.id} />
 
-      <section aria-labelledby="selling">
-        <h2 id="selling" className="subtitle">
-          {selling.length ? 'For sale' : `${mine ? 'You have' : `${first} has`} nothing for sale`}
-        </h2>
-        {selling.length > 0 && <Grid items={selling} eager={5} own={mine} />}
-        {mine && !selling.length && (
-          <Link to="/sell" className="button">
-            Sell something
-          </Link>
-        )}
-      </section>
-      {sold.length > 0 && (
-        <section aria-labelledby="sold">
-          <h2 id="sold" className="subtitle">
-            Sold
+        <section aria-labelledby="selling">
+          <h2 id="selling" className="subtitle">
+            {selling.length ? 'For sale' : `${mine ? 'You have' : `${first} has`} nothing for sale`}
           </h2>
-          <Grid items={sold} own={mine} />
+          {selling.length > 0 && <Grid items={selling} eager={5} own={mine} />}
+          {mine && !selling.length && (
+            <Link to="/sell" className="button">
+              Sell something
+            </Link>
+          )}
         </section>
-      )}
+        {sold.length > 0 && (
+          <section aria-labelledby="sold">
+            <h2 id="sold" className="subtitle">
+              Sold
+            </h2>
+            <Grid items={sold} own={mine} />
+          </section>
+        )}
+      </div>
+    </>
+  );
+}
+
+function Leaving({ name, on, left }) {
+  return (
+    <div className="paint">
+      <div className="wrap leaving">
+        <h1>
+          {name} is leaving on {plainDay(on)}.
+          {left > 0 && ` ${left} ${left === 1 ? 'thing' : 'things'} to go`}
+        </h1>
+      </div>
     </div>
   );
 }

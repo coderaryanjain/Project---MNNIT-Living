@@ -1,6 +1,6 @@
 import { useParams } from 'react-router';
 import { conditionLine } from '../../../shared/categories.js';
-import { price } from '../../../shared/format.js';
+import { plainDay, price } from '../../../shared/format.js';
 import { findSpot } from '../../../shared/spots.js';
 import { NotHere } from '../components/NotHere.jsx';
 import { Qr } from '../components/Qr.jsx';
@@ -22,7 +22,7 @@ export function ListingPoster() {
   const { listing } = data;
   if (!listing.mine) return <NotHere title="Only the seller can print this" />;
 
-  const { title, photos, seller, spot, condition } = listing;
+  const { title, photos, seller, spot, condition, goBy } = listing;
   const address = `${origin}/item/${id}`;
   const amount = price(listing.price);
   const place = findSpot(spot);
@@ -47,6 +47,7 @@ export function ListingPoster() {
             {others > 0 &&
               ` There ${others === 1 ? 'is another photo' : `are ${others} more photos`} there.`}
           </p>
+          {goBy && <p className="sheet-go">Must go by {plainDay(goBy)}.</p>}
           <p>
             {conditionLine(condition)}. Pick it up at{' '}
             {place.hostel ? place.name : `the ${place.name.toLowerCase()}`}.
@@ -83,11 +84,15 @@ export function PersonPoster() {
   const shown = ready.slice(0, MOST);
   const more = ready.length - shown.length;
   const name = firstName(person);
+  const things = ready.length === 1 ? '1 thing' : `${ready.length} things`;
+  const heading = person.leavingOn
+    ? `${name} is leaving on ${plainDay(person.leavingOn)}. ${things} to go`
+    : `${name} is selling ${ready.length === 1 ? 'this' : things}`;
   const columns = [1, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4][shown.length - 1];
   return (
     <Sheet>
-      <h2 className="sheet-name" style={{ '--size': Math.min(24, 340 / (name.length + 11)) }}>
-        {name} is selling {ready.length === 1 ? 'this' : `${ready.length} things`}
+      <h2 className="sheet-name" style={{ '--size': Math.min(24, 400 / heading.length) }}>
+        {heading}
       </h2>
       <ul className="sheet-goods" style={{ '--columns': columns }}>
         {shown.map((item) => (

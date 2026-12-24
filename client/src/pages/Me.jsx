@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet } from 'react-router';
+import { StillThere } from '../components/StillThere.jsx';
 import { Grid } from '../components/Tile.jsx';
 import { Trouble } from '../components/Trouble.jsx';
 import { useItems, useMe } from '../lib/queries.js';
@@ -34,7 +35,10 @@ export function MyListings() {
   if (error && !data) return <Trouble error={error} retry={refetch} />;
   if (!data) return <div className="me-wait" />;
 
-  const selling = data.items.filter((item) => item.status !== 'sold');
+  // Whatever needs an answer comes first.
+  const selling = data.items
+    .filter((item) => item.status !== 'sold')
+    .sort((a, b) => (b.stillThere !== 'fine') - (a.stillThere !== 'fine'));
   const sold = data.items.filter((item) => item.status === 'sold');
   return (
     <>
@@ -48,7 +52,12 @@ export function MyListings() {
           </Link>
         </div>
         {selling.length ? (
-          <Grid items={selling} eager={5} own />
+          <Grid
+            items={selling}
+            eager={5}
+            own
+            after={(item) => <StillThere item={item} elsewhere />}
+          />
         ) : (
           <p>
             {sold.length

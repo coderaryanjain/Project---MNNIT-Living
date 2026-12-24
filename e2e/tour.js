@@ -1,3 +1,5 @@
+import { dayInIndia } from '../shared/format.js';
+import { Listing } from '../server/src/models/Listing.js';
 import { post, theAdmin } from './site.js';
 
 const long = 'W'.repeat(60);
@@ -48,6 +50,10 @@ async function setOut(site) {
     clientId: 'tour ask',
   });
   await seller.post(`/api/listings/${asked.id}/status`, { status: 'sold', buyer: admin.id });
+
+  // Leaving, and with something nobody has said is still there.
+  await seller.patch('/api/me', { leavingOn: dayInIndia(new Date(Date.now() + 864e5)) });
+  await Listing.updateOne({ _id: mine.id }, { freshUntil: new Date(0) });
 
   const need = async (person) => {
     const post = { title: long, max: 500000, note: long.repeat(3), category: 'lab', spot: 'ih' };

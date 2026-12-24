@@ -131,7 +131,8 @@ test('settings are kept, and the usual spot is filled in when selling', async ({
   await page.getByLabel('Course (optional)').fill('MCA');
   await page.getByLabel('Passing out in (optional)').selectOption({ index: 3 });
   await page.locator('.spot', { hasText: 'Azad' }).click();
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  const about = page.getByRole('region', { name: 'About you' });
+  await about.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Saved.')).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('Course (optional)')).toHaveValue('MCA');

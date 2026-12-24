@@ -1,6 +1,6 @@
 import { ViewTransition } from 'react';
 import { Link } from 'react-router';
-import { price } from '../../../shared/format.js';
+import { plainDay, price } from '../../../shared/format.js';
 import { ago } from '../lib/time.js';
 import { Photo } from './Photo.jsx';
 import { SaveButton } from './SaveButton.jsx';
@@ -38,20 +38,29 @@ export function TileFace({ item, children }) {
       </div>
       <p className="tile-price">{item.price === null ? '₹' : price(item.price)}</p>
       <h3 className="tile-title">{item.title}</h3>
-      <p className="tile-time">
-        {item.sample && 'Sample, '}
-        {item.createdAt ? ago(item.createdAt) : 'just now'}
-      </p>
+      {item.goBy ? (
+        <p className="tile-time tile-go">Must go by {plainDay(item.goBy)}</p>
+      ) : (
+        <p className="tile-time">
+          {item.sample && 'Sample, '}
+          {item.createdAt ? ago(item.createdAt) : 'just now'}
+        </p>
+      )}
+      {item.drop > 0 && (
+        <p className="tile-time tile-go">{price(item.drop)} less than when you saved it</p>
+      )}
     </>
   );
 }
 
-export function Grid({ items, eager = 0, own }) {
+// `after` adds something under a tile, outside its link.
+export function Grid({ items, eager = 0, own, after }) {
   return (
     <ul className="grid">
       {items.map((item, i) => (
         <li key={item.id}>
           <Tile item={item} eager={i < eager} own={own} />
+          {after?.(item)}
         </li>
       ))}
     </ul>

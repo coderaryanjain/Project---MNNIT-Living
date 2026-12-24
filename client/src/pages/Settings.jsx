@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
+import { dayInIndia } from '../../../shared/format.js';
 import { LIMITS } from '../../../shared/limits.js';
 import { Dialog } from '../components/Dialog.jsx';
 import { Field, FieldGroup } from '../components/Field.jsx';
@@ -26,6 +27,9 @@ export default function Settings() {
       <Part name="About you">
         <Details user={user} />
       </Part>
+      <Part name="Leaving campus">
+        <LeavingDate user={user} />
+      </Part>
       <Part name="Verified student">
         <College user={user} />
       </Part>
@@ -39,7 +43,7 @@ export default function Settings() {
         <ChangePassword />
       </Part>
       <Blocked />
-      <Part name="Leaving">
+      <Part name="Your account">
         <Leave />
       </Part>
     </div>
@@ -108,6 +112,44 @@ function Details({ user }) {
           </button>
         )}
       </FieldGroup>
+    </Form>
+  );
+}
+
+function LeavingDate({ user }) {
+  const today = new Date();
+  const form = useForm(
+    { leavingOn: user.leavingOn ?? '' },
+    {
+      send: ({ leavingOn }) => patch('/me', { leavingOn: leavingOn || null }),
+      done: (answer) => {
+        updateUser(answer.user);
+        refreshLists();
+        cache.invalidateQueries({ queryKey: ['listing'] });
+        const { leavingOn } = answer.user;
+        say(leavingOn ? 'Saved. Your page and your listings say so now.' : 'Saved.');
+      },
+    },
+  );
+  const { leavingOn } = form.values;
+  return (
+    <Form form={form} button="Save">
+      <TextField
+        form={form}
+        type="date"
+        name="leavingOn"
+        label="The day you leave"
+        hint="Until then your page opens with it, and your listings say they must go by then. It switches itself off afterwards."
+        min={dayInIndia(today)}
+        max={dayInIndia(new Date(today.getFullYear() + 2, today.getMonth(), today.getDate() - 1))}
+      />
+      {leavingOn && (
+        <div>
+          <button type="button" className="plain" onClick={() => form.change({ leavingOn: '' })}>
+            Clear it
+          </button>
+        </div>
+      )}
     </Form>
   );
 }

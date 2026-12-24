@@ -107,6 +107,13 @@
   gap: calc(4 * var(--mm));
 }
 
+.sheet-go {
+  font-size: calc(7.5 * var(--mm));
+  font-weight: 750;
+  font-stretch: 88%;
+  line-height: 1.05;
+}
+
 .sheet .qr {
   flex: none;
   width: 100%;
