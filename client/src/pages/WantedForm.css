@@ -1,0 +1,12 @@
+.wanted-form {
+  min-height: 80vh;
+  padding-top: clamp(24px, 4vw, 48px);
+}
+
+.wanted-form .title {
+  margin-bottom: 28px;
+}
+
+.wanted-form .form {
+  max-width: 42rem;
+}

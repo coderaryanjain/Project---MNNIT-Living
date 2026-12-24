@@ -1,6 +1,7 @@
 import { startTransition, useMemo, useOptimistic } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { CATEGORIES } from '../../../shared/categories.js';
+import { BoardSwitch } from '../components/BoardSwitch.jsx';
 import { CategoryTabs } from '../components/CategoryTabs.jsx';
 import { FilterRow } from '../components/FilterRow.jsx';
 import { Headline } from '../components/Headline.jsx';
@@ -73,6 +74,7 @@ function Results({ filters, name, total }) {
   return (
     <div className="paint">
       <div className="wrap results">
+        <BoardSwitch />
         <h1 className="title">{filters.q ? `“${filters.q}”${where}` : (name ?? 'Everything')}</h1>
         <p role="status">
           {total === undefined ? ' ' : total === 1 ? '1 thing' : `${total} things`}
@@ -89,19 +91,26 @@ function Nothing({ filters, change }) {
     <div className="nothing">
       <h2 className="subtitle">Nothing like that right now</h2>
       <p>
-        {narrowed
-          ? 'Try fewer filters, or look again in a day or two.'
-          : 'Try a shorter word, or look again in a day or two.'}
+        {narrowed ? 'Try fewer filters' : 'Try a shorter word'}, or post it as wanted and get an
+        email when someone puts one up.
       </p>
-      {narrowed && (
-        <button
-          type="button"
-          className="button line"
-          onClick={() => change({ condition: [], at: [], min: null, max: null, sort: 'new' })}
+      <div className="nothing-next">
+        <Link
+          to={`/wanted/new?${new URLSearchParams({ what: filters.q, category: filters.category })}`}
+          className="button"
         >
-          Clear the filters
-        </button>
-      )}
+          Post it as wanted
+        </Link>
+        {narrowed && (
+          <button
+            type="button"
+            className="button line"
+            onClick={() => change({ condition: [], at: [], min: null, max: null, sort: 'new' })}
+          >
+            Clear the filters
+          </button>
+        )}
+      </div>
     </div>
   );
 }

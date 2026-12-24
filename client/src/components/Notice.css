@@ -1,0 +1,66 @@
+.notice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 40px;
+  padding-block: 26px 22px;
+  border-top: 1px solid var(--line);
+}
+
+.notice h3 {
+  font-size: clamp(1.9rem, 4.4vw, 3.9rem);
+  font-weight: 750;
+  font-stretch: 88%;
+  line-height: 0.95;
+  letter-spacing: -0.022em;
+}
+
+.notice-note {
+  max-width: 44rem;
+  margin-top: 10px;
+}
+
+.notice-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 16px;
+  min-height: 44px;
+  margin-top: 6px;
+}
+
+.notice-facts .tag {
+  font-size: 1.3rem;
+}
+
+.notice-facts a {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Thirty flags in a row would shout, so here it's only the word. */
+.notice-report {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.notice-report svg {
+  display: none;
+}
+
+.notice-end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+
+@media (max-width: 759px) {
+  .notice {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 22px 18px;
+  }
+}

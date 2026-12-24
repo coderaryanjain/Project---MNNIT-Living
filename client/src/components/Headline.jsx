@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { price } from '../../../shared/format.js';
 import { useItems } from '../lib/queries.js';
+import { BoardSwitch } from './BoardSwitch.jsx';
 import { Icon } from './Icon.jsx';
 import { Photo } from './Photo.jsx';
 import { Tag } from './Tag.jsx';
 import './Headline.css';
 
-const photoSize = '(min-width: 760px) max(200px, min(21vw, 320px)), 100vw';
+const photoSize = '(min-width: 760px) max(200px, min(25vw, 380px)), 100vw';
 
 // The headline is something that's really for sale. It only changes when someone asks.
 export function Headline() {
@@ -24,6 +25,7 @@ export function Headline() {
     <div className="paint">
       <div className="wrap headline">
         <div className="headline-words">
+          <BoardSwitch />
           <h1 className={item.title.length > 32 ? 'headline-long' : undefined} aria-live="polite">
             <Link to={`/item/${item.id}`}>
               {item.title}, going {item.price ? `for ${price(item.price)}` : 'free'} at{' '}
@@ -55,6 +57,7 @@ function EmptyHeadline() {
     <div className="paint">
       <div className="wrap headline">
         <div className="headline-words">
+          <BoardSwitch />
           <h1>Nothing’s for sale yet. Be the first.</h1>
           <Link to="/sell" className="button">
             Sell something

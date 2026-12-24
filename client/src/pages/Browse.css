@@ -8,7 +8,17 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 4px 32px;
-  padding-block: 20px 28px;
+  padding-block: 24px 28px;
+}
+
+.results .boards {
+  flex-basis: 100%;
+}
+
+.nothing-next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .results .title {
@@ -39,4 +49,10 @@
   border-radius: var(--radius);
   background: linear-gradient(var(--line) 80%, transparent 80%);
   opacity: 0.5;
+}
+
+@media (max-width: 759px) {
+  .results {
+    padding-block: 6px 20px;
+  }
 }

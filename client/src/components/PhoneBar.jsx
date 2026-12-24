@@ -9,7 +9,12 @@ export function PhoneBar() {
   const { pathname } = useLocation();
   const saved = pathname === '/me/saved';
   const places = [
-    { to: '/', name: 'Browse', icon: 'shop', on: pathname === '/' },
+    {
+      to: '/',
+      name: 'Browse',
+      icon: 'shop',
+      on: pathname === '/' || pathname.startsWith('/wanted'),
+    },
     { to: '/me/saved', name: 'Saved', icon: 'heart', on: saved },
     { to: '/sell', name: 'Sell', icon: 'plus', on: pathname === '/sell' },
     { to: '/inbox', name: 'Inbox', icon: 'inbox', on: pathname === '/inbox', count: unread },

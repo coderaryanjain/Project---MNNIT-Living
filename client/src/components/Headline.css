@@ -38,7 +38,7 @@
 
 /* The photo stands on the bottom edge of the paint. */
 .headline-photo img {
-  width: clamp(200px, 21vw, 320px);
+  width: clamp(200px, 25vw, 380px);
   height: auto;
   aspect-ratio: 4 / 5;
   object-fit: cover;

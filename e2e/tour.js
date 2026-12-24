@@ -32,6 +32,13 @@ async function setOut(site) {
   await seller.post(`/api/listings/${mine.id}/report`, { reason: 'other', details: long });
   await seller.put(`/api/me/blocked/${(await site.person()).id}`);
 
+  const need = async (person) => {
+    const post = { title: long, max: 500000, note: long.repeat(3), category: 'lab', spot: 'ih' };
+    return (await person.post('/api/wanted', post)).body.post;
+  };
+  const theirs = await need(seller);
+  const own = await need(admin);
+
   return {
     admin,
     open: [
@@ -39,6 +46,8 @@ async function setOut(site) {
       '/?q=nothingatall',
       `/item/${wide.id}`,
       `/people/${seller.id}`,
+      '/wanted',
+      '/wanted/new',
       '/signin',
       '/join',
       '/forgot',
@@ -53,6 +62,10 @@ async function setOut(site) {
       `/item/${mine.id}`,
       `/item/${mine.id}/edit`,
       '/sell',
+      `/sell?for=${theirs.id}`,
+      '/wanted',
+      `/wanted?answer=${theirs.id}`,
+      `/wanted/${own.id}/edit`,
       '/inbox',
       `/inbox/${body.conversation}`,
       '/me/listings',

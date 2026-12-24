@@ -1,0 +1,64 @@
+.wanted-top {
+  padding-block: 24px 28px;
+}
+
+.wanted-top h1 {
+  font-size: clamp(2.75rem, 9vw, 9rem);
+  font-weight: 750;
+  font-stretch: 88%;
+  line-height: 0.88;
+  letter-spacing: -0.03em;
+}
+
+.wanted-pitch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 32px;
+  margin-top: 26px;
+  font-size: 1.2rem;
+}
+
+.wanted {
+  display: grid;
+  gap: 40px;
+  padding-top: 32px;
+}
+
+.wanted .subtitle {
+  margin-bottom: 14px;
+}
+
+.wanted-none {
+  max-width: 34rem;
+}
+
+.own-notice {
+  padding-bottom: 28px;
+}
+
+.own-matches {
+  margin-bottom: 14px;
+  font-weight: 650;
+}
+
+/* With the heading hidden, the first notice needs no line above it. */
+.unseen + .notice {
+  border-top: 0;
+  padding-top: 0;
+}
+
+@media (max-width: 759px) {
+  .wanted-top {
+    padding-block: 6px 20px;
+  }
+
+  .wanted-pitch {
+    margin-top: 16px;
+  }
+
+  .wanted-pitch .button {
+    width: 100%;
+  }
+}

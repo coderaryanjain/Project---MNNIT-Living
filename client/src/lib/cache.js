@@ -20,13 +20,16 @@ export const marketKey = (filters) => ['market', writeFilters(filters).toString(
 export function takeFirstData() {
   const element = document.getElementById('first');
   if (!element) return;
-  const { me, market, picks, listing, person } = JSON.parse(element.textContent);
+  const { me, market, picks, listing, person, wanted } = JSON.parse(element.textContent);
   element.remove();
   const now = { updatedAt: Date.now() };
   if (me) cache.setQueryData(['me'], me, now);
   if (picks) cache.setQueryData(['items', 'picks'], picks, now);
   if (listing) cache.setQueryData(['listing', listing.listing.id], listing, now);
   if (person) cache.setQueryData(['person', person.person.id], person, now);
+  if (wanted) {
+    cache.setQueryData(['wanted', 'board'], { pages: [wanted], pageParams: [1] }, now);
+  }
   if (market) {
     const filters = readFilters(new URLSearchParams(market.search));
     cache.setQueryData(marketKey(filters), { pages: [market.page], pageParams: [1] }, now);
@@ -46,6 +49,14 @@ export function patchListing(id, change) {
     { queryKey: ['person'] },
     (data) => data && { ...data, selling: data.selling.map(fix), sold: data.sold.map(fix) },
   );
+  cache.setQueryData(
+    ['wanted', 'mine'],
+    (data) =>
+      data && {
+        ...data,
+        items: data.items.map((post) => ({ ...post, matches: post.matches.map(fix) })),
+      },
+  );
   cache.setQueryData(['listing', id], (data) => data && { ...data, listing: fix(data.listing) });
 }
 
@@ -57,6 +68,9 @@ export function findCard(id) {
       .getQueriesData({ queryKey: ['person'] })
       .flatMap(([, data]) => (data ? [{ items: data.selling }, { items: data.sold }] : [])),
   ];
+  for (const post of cache.getQueryData(['wanted', 'mine'])?.items ?? []) {
+    lists.push({ items: post.matches });
+  }
   for (const { items = [] } of lists) {
     const found = items.find((item) => item.id === id);
     if (found) return found;
@@ -67,5 +81,7 @@ export function findCard(id) {
 // After selling, editing or deleting, every list may be different.
 export const refreshLists = () =>
   Promise.all(
-    ['market', 'items', 'person'].map((key) => cache.invalidateQueries({ queryKey: [key] })),
+    ['market', 'items', 'person', 'wanted'].map((key) =>
+      cache.invalidateQueries({ queryKey: [key] }),
+    ),
   );

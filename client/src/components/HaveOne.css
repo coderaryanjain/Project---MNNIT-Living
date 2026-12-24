@@ -1,0 +1,33 @@
+.have-list {
+  margin: 8px -10px 0;
+}
+
+.have {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  text-align: left;
+}
+
+.have:hover {
+  background: var(--ground);
+}
+
+.have:focus-visible {
+  outline-offset: -2px;
+}
+
+.have img {
+  flex: none;
+  width: 48px;
+  height: 60px;
+  object-fit: cover;
+  border-radius: 2px;
+}
+
+.have-title {
+  flex: 1;
+}

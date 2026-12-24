@@ -1,12 +1,13 @@
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { CATEGORIES, CONDITIONS } from '../../../shared/categories.js';
 import { LIMITS } from '../../../shared/limits.js';
 import { Blocks } from '../components/Choices.jsx';
 import { Field, FieldGroup } from '../components/Field.jsx';
 import { NotHere } from '../components/NotHere.jsx';
 import { PhotoPicker } from '../components/PhotoPicker.jsx';
+import { RupeeInput } from '../components/RupeeInput.jsx';
 import { SpotPicker } from '../components/SpotPicker.jsx';
 import { TileFace } from '../components/Tile.jsx';
 import { Trouble } from '../components/Trouble.jsx';
@@ -16,8 +17,11 @@ import { useFocusOnError } from '../lib/focus.js';
 import { dropDraft, keepFields, keepPhotos, loadDraft } from '../lib/formDrafts.js';
 import { useGate } from '../lib/gate.js';
 import { useListing, useMe } from '../lib/queries.js';
+import { firstName } from '../lib/names.js';
+import { digits } from '../lib/rupees.js';
 import { useTitle } from '../lib/title.js';
 import { say } from '../lib/toast.js';
+import { inWords, usePost } from '../lib/wanted.js';
 import './Sell.css';
 
 const HOUR = 60 * 60 * 1000;
@@ -34,18 +38,34 @@ const blank = {
 export function Sell() {
   useTitle('Sell something');
   const { user } = useMe();
-  const [draft, clear] = useDraft('sell');
-  if (user === undefined || !draft) return <div className="wrap sell-wait" />;
+  // Somebody asked for this on the wanted board. Without the post it's an ordinary listing.
+  const [params] = useSearchParams();
+  const answering = params.get('for');
+  const asked = usePost(answering);
+  const wanted = asked.data?.post;
+  const name = answering ? `for-${answering}` : 'sell';
+  const [draft, clear] = useDraft(name);
+  if (user === undefined || !draft || asked.isLoading) return <div className="wrap sell-wait" />;
+
+  const fields = { ...blank, spot: user?.spot ?? '' };
+  if (wanted) {
+    Object.assign(fields, { title: wanted.title, category: wanted.category });
+    fields.spot = wanted.spot || fields.spot;
+  }
   return (
     <ListingForm
-      key={draft.round}
+      key={`${name}${draft.round}`}
       title="Sell something"
+      note={wanted && `For ${firstName(wanted.person)}, who needs: ${inWords(wanted)}.`}
       button="Put it up"
-      name="sell"
-      start={{ fields: { ...blank, spot: user?.spot ?? '' }, photos: [], ...draft.found }}
+      name={name}
+      start={{ fields, photos: [], ...draft.found }}
       clear={isStarted(draft.found) && clear}
-      send={(form) => api('/listings', { method: 'POST', body: form })}
-      done="It’s up."
+      send={(form) => {
+        if (wanted) form.set('answering', wanted.id);
+        return api('/listings', { method: 'POST', body: form });
+      }}
+      done={wanted ? `It’s up, and ${firstName(wanted.person)} can see it.` : 'It’s up.'}
     />
   );
 }
@@ -85,22 +105,21 @@ function useDraft(name, maxAge) {
   const [draft, setDraft] = useState(null);
   useEffect(() => {
     let wanted = true;
-    loadDraft(name, maxAge).then((found) => wanted && setDraft({ found, round: 0 }));
+    loadDraft(name, maxAge).then((found) => wanted && setDraft({ name, found, round: 0 }));
     return () => {
       wanted = false;
     };
   }, [name, maxAge]);
   const clear = async () => {
     await dropDraft(name);
-    setDraft(({ round }) => ({ found: null, round: round + 1 }));
+    setDraft(({ round }) => ({ name, found: null, round: round + 1 }));
   };
-  return [draft, clear];
+  // Until the right one is loaded, the last form's draft doesn't count.
+  return [draft?.name === name ? draft : null, clear];
 }
 
 const isStarted = (draft) =>
   Boolean(draft && (draft.photos.length || draft.fields.title || draft.fields.description));
-
-const digits = (text) => text.replace(/[₹,\s]/g, '');
 
 // The same answers the server gives, without sending five photos to hear them.
 function findGaps({ title, price, free, category, condition, spot }, photos) {
@@ -124,7 +143,7 @@ function toForm({ free, price, ...fields }, photos) {
   return form;
 }
 
-function ListingForm({ title, button, name, start, clear, send, done }) {
+function ListingForm({ title, note, button, name, start, clear, send, done }) {
   // The post key stays with the draft, so sending again after a lost connection posts it once.
   const [fields, setFields] = useState(() => ({ postKey: crypto.randomUUID(), ...start.fields }));
   const [photos, setPhotos] = useState(start.photos);
@@ -150,10 +169,10 @@ function ListingForm({ title, button, name, start, clear, send, done }) {
   const post = useMutation({
     mutationFn: () => send(toForm(fields, photos)),
     onSuccess: async (answer) => {
-      const { id } = answer.listing;
-      cache.setQueryData(['listing', id], answer);
+      const { listing, conversation } = answer;
+      cache.setQueryData(['listing', listing.id], { listing });
       await dropDraft(name);
-      navigate(`/item/${id}`, { replace: true });
+      navigate(conversation ? `/inbox/${conversation}` : `/item/${listing.id}`, { replace: true });
       say(done);
       refreshLists();
     },
@@ -175,6 +194,7 @@ function ListingForm({ title, button, name, start, clear, send, done }) {
       <form ref={form} className="sell-form" onSubmit={submit} noValidate>
         <div>
           <h1 className="title">{title}</h1>
+          {note && <p className="sell-note">{note}</p>}
           {clear && (
             <p className="sell-draft">
               This is what you had last time.{' '}
@@ -213,16 +233,10 @@ function ListingForm({ title, button, name, start, clear, send, done }) {
         <Field label="Price" error={wrong.price}>
           {(props) => (
             <div className="sell-price">
-              <span className="sell-rupee" aria-hidden="true">
-                ₹
-              </span>
-              <input
+              <RupeeInput
                 {...props}
                 value={fields.free ? '' : fields.price}
                 disabled={fields.free}
-                inputMode="numeric"
-                maxLength={9}
-                autoComplete="off"
                 onChange={type('price')}
               />
               <label className="choice">

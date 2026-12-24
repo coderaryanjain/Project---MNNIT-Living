@@ -2,7 +2,9 @@ import { useMutation } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { price } from '../../../shared/format.js';
 import { post } from '../lib/api.js';
+import { toRupees } from '../lib/rupees.js';
 import { Field } from './Field.jsx';
+import { RupeeInput } from './RupeeInput.jsx';
 import { Trouble } from './Trouble.jsx';
 import './OfferForm.css';
 
@@ -20,7 +22,7 @@ export function OfferForm({ path, asking, mine = false, done, cancel }) {
     event.preventDefault();
     event.stopPropagation();
     if (send.isPending) return;
-    const rupees = Number(amount.replace(/[₹,\s]/g, ''));
+    const rupees = toRupees(amount);
     // Sending the same amount again after a dropped connection must not count twice.
     if (attempt.current.amount !== rupees || !send.isError) {
       attempt.current = { amount: rupees, clientId: crypto.randomUUID() };
@@ -37,16 +39,10 @@ export function OfferForm({ path, asking, mine = false, done, cancel }) {
       >
         {(props) => (
           <div className="offer-row">
-            <span className="offer-rupee" aria-hidden="true">
-              ₹
-            </span>
-            <input
+            <RupeeInput
               {...props}
               // The person just asked for this box.
               autoFocus
-              inputMode="numeric"
-              maxLength={9}
-              autoComplete="off"
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
             />

@@ -33,6 +33,13 @@ export default function Admin() {
   );
 }
 
+const names = { listing: 'listing', person: 'person', wanted: 'wanted post' };
+const places = {
+  listing: (id) => `/item/${id}`,
+  person: (id) => `/people/${id}`,
+  wanted: () => '/wanted',
+};
+
 function Report({ report }) {
   const { id, kind, title, reason, details, at, reporter, about, targetId, gone, hidden } = report;
   const act = useMutation({
@@ -50,17 +57,13 @@ function Report({ report }) {
       {text}
     </button>
   );
-  const listing = `/admin/listings/${targetId}/hidden`;
+  const target = `/admin/${kind === 'wanted' ? 'wanted' : 'listings'}/${targetId}/hidden`;
   const person = `/admin/people/${about.id}/suspended`;
 
   return (
     <article className="report">
       <h2 className="report-title">
-        {gone ? (
-          title
-        ) : (
-          <Link to={kind === 'listing' ? `/item/${targetId}` : `/people/${targetId}`}>{title}</Link>
-        )}
+        {gone ? title : <Link to={places[kind](targetId)}>{title}</Link>}
         {gone && ' (deleted)'}
         {hidden && ' (hidden)'}
         {about.suspended && ' (suspended)'}
@@ -68,14 +71,14 @@ function Report({ report }) {
       <p>
         {reasonName(reason)}.{' '}
         <span className="muted">
-          {reporter.name} reported this {kind}, {ago(at)}.
+          {reporter.name} reported this {names[kind]}, {ago(at)}.
         </span>
       </p>
       {details && <p className="report-details">{details}</p>}
       <div className="report-actions">
-        {kind === 'listing' &&
+        {kind !== 'person' &&
           !gone &&
-          (hidden ? button('Show it again', del, listing) : button('Hide it', put, listing))}
+          (hidden ? button('Show it again', del, target) : button('Hide it', put, target))}
         {about.id &&
           (about.suspended
             ? button(`Let ${about.name} back in`, del, person)
