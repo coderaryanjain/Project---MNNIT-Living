@@ -26,10 +26,24 @@ export async function until(check, what = 'something') {
   throw new Error(`Gave up waiting for ${what}`);
 }
 
+// A slow computer may need this long for each step, with many of them starting at once.
+const PATIENCE = 60_000;
+
 // A whole site on its own port with its own empty database. Emails land in `outbox`.
-export async function startSite(overrides = {}) {
-  const mongo = await MongoMemoryServer.create({ instance: { launchTimeout: 60_000 } });
-  await connect(mongo.getUri('test'));
+export async function startSite(overrides) {
+  const mongo = await MongoMemoryServer.create({ instance: { launchTimeout: PATIENCE } });
+  try {
+    return await siteWith(mongo, overrides);
+  } catch (error) {
+    // Left running, it would keep the tests from ever ending, and from saying what went wrong.
+    await disconnect();
+    await mongo.stop();
+    throw error;
+  }
+}
+
+async function siteWith(mongo, overrides) {
+  await connect(mongo.getUri('test'), PATIENCE);
   const folder = await mkdtemp(join(tmpdir(), 'mnnit-living-'));
   const photoDir = join(folder, 'photos');
   const clientDir = join(folder, 'client');

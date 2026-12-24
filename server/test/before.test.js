@@ -135,8 +135,8 @@ before(async () => {
   his = site.visitor();
 });
 after(async () => {
-  await site.stop();
   await google.stop();
+  await site.stop();
 });
 
 test('what happened before counts in the numbers, by the nearest date there is', async () => {

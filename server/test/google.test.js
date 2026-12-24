@@ -14,8 +14,8 @@ before(async () => {
   site = await startSite({ google: google.settings });
 });
 after(async () => {
-  await site.stop();
   await google.stop();
+  await site.stop();
 });
 beforeEach(() => google.fail(false));
 

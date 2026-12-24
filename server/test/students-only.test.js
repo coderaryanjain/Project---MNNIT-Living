@@ -14,8 +14,8 @@ before(async () => {
   });
 });
 after(async () => {
-  await site.stop();
   await google.stop();
+  await site.stop();
 });
 
 const details = { name: 'Priya', password: 'kettle and books' };
