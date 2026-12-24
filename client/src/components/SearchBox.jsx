@@ -173,7 +173,16 @@ export function SearchBox() {
         </button>
       )}
       {shown && (
-        <Suggestions id={id} options={options} at={at} onPick={pick} onClear={forgetRecent} />
+        <Suggestions
+          id={id}
+          options={options}
+          at={at}
+          onPick={pick}
+          onClear={() => {
+            forgetRecent();
+            field.current.focus();
+          }}
+        />
       )}
     </form>
   );

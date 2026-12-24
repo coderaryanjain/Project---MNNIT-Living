@@ -1,5 +1,5 @@
 import { photo } from '../server/test/helpers.js';
-import { expect, post, problems, test } from './site.js';
+import { expect, isInLog, post, problems, test } from './site.js';
 
 const viewer = (page) => page.getByRole('dialog', { name: 'Hero Sprint' });
 const count = (page) => page.locator('.viewer-count');
@@ -272,6 +272,7 @@ test('photos in a chat open the same way, and the chat is as it was after', asyn
 
   await inChat.nth(1).click();
   await expect(dialog).toBeVisible();
+  expect(await isInLog(dialog)).toBe(false);
   await expect(count(page)).toContainText('2 / 3');
   await expect(large(page, 1)).toHaveAttribute('src', /-l\.webp$/);
   expect(await problems(page)).toEqual([]);

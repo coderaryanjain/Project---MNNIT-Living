@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { price } from '../../../shared/format.js';
 import { post } from '../lib/api.js';
 import { cache } from '../lib/cache.js';
@@ -10,7 +10,7 @@ import { say } from '../lib/toast.js';
 import { useViewer } from '../lib/viewer.js';
 import { ChatPhoto } from './ChatPhoto.jsx';
 import { PriceTag } from './PriceTag.jsx';
-import { ReportButton } from './ReportButton.jsx';
+import { ReportDialog } from './ReportButton.jsx';
 import { Viewer } from './Viewer.jsx';
 
 const MINUTE = 60_000;
@@ -24,6 +24,7 @@ const sameRun = (one, next) =>
 export function ChatLines({ chat, messages, me }) {
   const outbox = useOutbox(chat.id);
   const viewer = useViewer();
+  const [reporting, setReporting] = useState('');
   useEffect(() => dropArrived(messages), [messages]);
   const arrived = new Set(messages.map((message) => message.clientId));
   const waiting = outbox
@@ -55,49 +56,64 @@ export function ChatLines({ chat, messages, me }) {
     .filter(({ large }) => large);
 
   return (
-    <div role="log" aria-label={`Messages with ${chat.other.name}`}>
+    <>
+      <div role="log" aria-label={`Messages with ${chat.other.name}`}>
+        <ol>
+          {all.map((message, i) => {
+            const [before, after] = [all[i - 1], all[i + 1]];
+            const day = dayName(message.at);
+            const mine = message.from === me;
+            return (
+              <li key={message.clientId}>
+                {(!before || dayName(before.at) !== day) && <p className="chat-day">{day}</p>}
+                {message.kind === 'note' ? (
+                  <p className="chat-note">
+                    {mine ? 'You' : first} {message.text}
+                  </p>
+                ) : (
+                  <Line
+                    chat={chat}
+                    message={message}
+                    mine={mine}
+                    ends={!sameRun(message, after)}
+                    seen={message === lastMine && chat.seenAt >= message.at}
+                    newest={message === newestOffer}
+                    alt={altFor(message)}
+                    onOpen={() => viewer.open(message.clientId)}
+                    onReport={() => setReporting(message.id)}
+                  />
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+      {/* Beside the log, because whatever turns up in it is read out as a new message. */}
       <Viewer
         photos={photos}
         open={viewer.id}
         onClose={viewer.close}
         title={`Photos with ${first}`}
       />
-      <ol>
-        {all.map((message, i) => {
-          const [before, after] = [all[i - 1], all[i + 1]];
-          const day = dayName(message.at);
-          const mine = message.from === me;
-          return (
-            <li key={message.clientId}>
-              {(!before || dayName(before.at) !== day) && <p className="chat-day">{day}</p>}
-              {message.kind === 'note' ? (
-                <p className="chat-note">
-                  {mine ? 'You' : first} {message.text}
-                </p>
-              ) : (
-                <Line
-                  chat={chat}
-                  message={message}
-                  mine={mine}
-                  ends={!sameRun(message, after)}
-                  seen={message === lastMine && chat.seenAt >= message.at}
-                  newest={message === newestOffer}
-                  alt={altFor(message)}
-                  onOpen={() => viewer.open(message.clientId)}
-                />
-              )}
-            </li>
-          );
-        })}
-      </ol>
-    </div>
+      <ReportDialog
+        path={`/conversations/${chat.id}/photos/${reporting}`}
+        what="this photo"
+        open={Boolean(reporting)}
+        onClose={() => setReporting('')}
+      />
+    </>
   );
 }
 
-function Line({ chat, message, mine, ends, seen, newest, alt, onOpen }) {
+function Line({ chat, message, mine, ends, seen, newest, alt, onOpen, onReport }) {
   const { kind, text, photo } = message;
   const first = firstName(chat.other);
   const reportable = Boolean(photo) && !mine && !chat.other.gone;
+  // The buttons go once one is pressed, and the cursor would go with them.
+  const settle = (how) => (event) => {
+    event.currentTarget.closest('.chat-scroll').focus({ preventScroll: true });
+    how(message);
+  };
   return (
     <div className={mine ? 'message message-mine' : 'message'}>
       {kind === 'offer' && <Offer chat={chat} message={message} mine={mine} newest={newest} />}
@@ -111,10 +127,10 @@ function Line({ chat, message, mine, ends, seen, newest, alt, onOpen }) {
       {message.problem ? (
         <p className="message-note message-failed">
           {message.problem}
-          <button type="button" className="plain" onClick={() => sendAgain(message)}>
+          <button type="button" className="plain" onClick={settle(sendAgain)}>
             Send again
           </button>
-          <button type="button" className="plain" onClick={() => throwAway(message)}>
+          <button type="button" className="plain" onClick={settle(throwAway)}>
             Throw it away
           </button>
         </p>
@@ -124,11 +140,9 @@ function Line({ chat, message, mine, ends, seen, newest, alt, onOpen }) {
             {message.waiting ? 'Sending…' : clockTime(message.at)}
             {seen && ', seen'}
             {reportable && (
-              <ReportButton
-                path={`/conversations/${chat.id}/photos/${message.id}`}
-                what="this photo"
-                className="plain report-quiet"
-              />
+              <button type="button" className="plain report-quiet" onClick={onReport}>
+                Report
+              </button>
             )}
           </div>
         )

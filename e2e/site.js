@@ -95,6 +95,14 @@ export async function problems(page) {
     .map(({ id, nodes }) => `${new URL(page.url()).pathname} ${id}: ${nodes[0].html}`);
 }
 
+// What opens inside a chat's log is read out as if it were a new message.
+export const isInLog = (dialog) =>
+  dialog.evaluate((element) => Boolean(element.closest('[role=log]')));
+
+// Nothing has the cursor, so a keyboard would start again at the top of the page.
+export const isLost = (page) =>
+  page.evaluate(() => document.activeElement === document.body || !document.activeElement);
+
 let admin;
 
 // There is one admin per site, and each worker has one site.

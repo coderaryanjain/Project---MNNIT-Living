@@ -1,5 +1,5 @@
 import { Session } from '../server/src/models/Session.js';
-import { expect, post, problems, test } from './site.js';
+import { expect, isLost, post, problems, test } from './site.js';
 
 const box = (page) => page.getByRole('combobox', { name: 'Search everything for sale' });
 const list = (page) => page.getByRole('listbox');
@@ -133,8 +133,9 @@ test('an empty box offers the last searches, until they are cleared', async ({ v
   await page.goto('/about');
   await box(page).click();
   await expect(options(page)).toHaveText(['numbat lamp', 'numbat cycle']);
-  await page.locator('.suggest').getByRole('button', { name: 'Clear' }).click();
+  await page.locator('.suggest').getByRole('button', { name: 'Clear' }).press('Enter');
   await expect(list(page)).toBeHidden();
+  await expect(box(page)).toBeFocused();
   await page.reload();
   await box(page).click();
   await page.keyboard.press('ArrowDown');
@@ -195,8 +196,10 @@ test('things looked at make a row on the front page, as long as they can be boug
   await expect(titles).toHaveText(['Wombat bat', 'Wombat ball']);
   expect(Math.abs((await down()) - before)).toBeLessThan(4);
 
-  await looked(page).getByRole('button', { name: 'Clear' }).click();
+  expect(await problems(page)).toEqual([]);
+  await looked(page).getByRole('button', { name: 'Clear' }).press('Enter');
   await expect(looked(page)).toHaveCount(0);
+  expect(await isLost(page)).toBe(false);
   await home();
   await page.waitForLoadState('networkidle');
   await expect(looked(page)).toHaveCount(0);

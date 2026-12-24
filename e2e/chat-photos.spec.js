@@ -1,6 +1,6 @@
 import { photo } from '../server/test/helpers.js';
 import { Message } from '../server/src/models/Message.js';
-import { expect, post, problems, test, theAdmin } from './site.js';
+import { expect, isInLog, isLost, post, problems, test, theAdmin } from './site.js';
 
 const file = async (colour, name = 'photo.jpg') => ({
   name,
@@ -148,8 +148,9 @@ test('one that did not go through is still there after a reload, and then arrive
   await expect(his.locator('.message-failed')).toHaveCount(1);
   await expect(pictures(his)).toHaveCount(2);
   await loaded(his);
-  await his.getByRole('button', { name: 'Send again' }).click();
+  await his.getByRole('button', { name: 'Send again' }).press('Enter');
   await expect(his.locator('.message-failed')).toHaveCount(0);
+  expect(await isLost(his)).toBe(false);
   await expect(pictures(hers)).toHaveCount(2);
   await his.reload();
   await expect(pictures(his)).toHaveCount(2);
@@ -177,8 +178,9 @@ test('words do not wait behind a photo that is stuck, and one can be thrown away
   await expect.poll(() => typeof refuse).toBe('function');
   refuse();
   await expect(his.locator('.message-failed')).toContainText('Not this one.');
-  await his.getByRole('button', { name: 'Throw it away' }).click();
+  await his.getByRole('button', { name: 'Throw it away' }).press('Enter');
   await expect(pictures(his)).toHaveCount(0);
+  expect(await isLost(his)).toBe(false);
   await his.reload();
   await expect(words(his).last()).toHaveText('Can you come at five?');
   await expect(pictures(his)).toHaveCount(0);
@@ -194,6 +196,7 @@ test('a reported photo reaches the admin, who can take it down', async ({ site, 
   await expect(pictures(hers)).toHaveCount(1);
   await expect(his.locator('.message').getByRole('button', { name: 'Report' })).toHaveCount(0);
   await hers.locator('.message').getByRole('button', { name: 'Report' }).click();
+  expect(await isInLog(hers.getByRole('dialog', { name: 'Report this photo' }))).toBe(false);
   await hers.getByLabel('Rude or threatening').check();
   await hers.getByRole('button', { name: 'Send report' }).click();
   await expect(hers.getByText('We’ll look at it.')).toBeVisible();
