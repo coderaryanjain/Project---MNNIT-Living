@@ -3,8 +3,8 @@
 A site for buying and selling used things on the MNNIT Allahabad campus. Every year people leave
 with cycles, coolers and books they can't take home, and new people arrive needing exactly those.
 
-It's live at https://mnnit-living.onrender.com. The free server sleeps when it's quiet, so the first
-visit can take a minute.
+It's live at https://mnnit-living.onrender.com. The free server sleeps at night, so a very early visit
+can take a minute.
 
 ![The home page, with a cycle for sale in the headline](docs/home.jpg)
 
@@ -58,6 +58,10 @@ On [Render](https://render.com), use these:
 | Build command | `npm ci --include=dev && npm run build` |
 | Start command | `npm start`                             |
 | Health check  | `/healthz`                              |
+
+Its free server falls asleep when nobody visits. `KEEP_AWAKE=true` keeps it up in the daytime, and
+[a scheduled workflow](.github/workflows/morning.yml) wakes it in the morning. GitHub switches that
+off after 60 days without a commit, and then the first visitor of the day wakes it instead.
 
 ## Tests
 

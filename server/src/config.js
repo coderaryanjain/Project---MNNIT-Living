@@ -42,6 +42,7 @@ export function readConfig(env = process.env) {
       env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
         ? { id: env.GOOGLE_CLIENT_ID, secret: env.GOOGLE_CLIENT_SECRET, ...GOOGLE }
         : null,
+    keepAwake: env.KEEP_AWAKE === 'true',
     hashRounds: 10,
     photoDir: join(root, '.data/photos'),
     uploadDir: join(root, '.data/uploads'),
