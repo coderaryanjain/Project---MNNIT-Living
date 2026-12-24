@@ -13,7 +13,7 @@ takes no money.
 - Live chat, with offers. Accepting one reserves the thing for that person
 - A wanted board for things nobody has put up yet. You get an email when one turns up
 - A "Verified student" badge for a confirmed @mnnit.ac.in address
-- Reviews, only from people who really bought or sold
+- After a sale, both people can say how it went, and it shows on their profiles
 - An A4 notice for the wall, with a QR code on every tear-off strip
 - Dark mode, and an icon for your home screen
 
@@ -43,7 +43,8 @@ npm run samples:remove
 ## Settings
 
 All of them are in [.env.example](.env.example), with a line on what each one does. A real site
-needs `APP_URL`, `MONGODB_URI`, `CLOUDINARY_URL`, `BREVO_API_KEY` and `MAIL_FROM`.
+needs `APP_URL`, `MONGODB_URI`, `CLOUDINARY_URL`, `BREVO_API_KEY` and `MAIL_FROM`. Without
+`FEEDBACK_EMAIL` and `ADMIN_EMAILS` nobody hears about reports or can act on them.
 
 On [Render](https://render.com), use these:
 
