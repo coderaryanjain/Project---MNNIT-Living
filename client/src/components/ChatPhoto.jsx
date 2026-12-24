@@ -14,7 +14,7 @@ export function ChatPhoto({ message, alt, onOpen }) {
       className="message-photo"
       aria-label={alt}
       aria-haspopup="dialog"
-      style={{ '--shape': shape.toFixed(3), maxWidth: width, backgroundColor: color }}
+      style={{ '--shape': shape.toFixed(3), '--most': `${width}px`, backgroundColor: color }}
       onClick={onOpen}
     >
       {src && <img src={src} alt={alt} width={width} height={height} loading="lazy" />}

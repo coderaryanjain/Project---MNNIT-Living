@@ -1,6 +1,6 @@
 /* Has its size before the picture is there, so nothing jumps when it comes. */
 .message-photo {
-  width: min(72vw, 19rem, calc(21rem * var(--shape)));
+  width: min(82%, 19rem, 21rem * var(--shape), var(--most));
   aspect-ratio: var(--shape);
   margin-block: 4px;
   overflow: hidden;

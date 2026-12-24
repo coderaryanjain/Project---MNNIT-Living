@@ -269,3 +269,29 @@ test('on a phone the row with the photo button fits and everything is big enough
     expect(await problems(page)).toEqual([]);
   }
 });
+
+test('a photo stays inside the chat, however narrow that is', async ({ site, visit }) => {
+  const { seller, path } = await meet(site);
+  for (const [i, [width, height]] of [
+    [900, 1200],
+    [1200, 500],
+  ].entries()) {
+    const form = new FormData();
+    form.set('clientId', `photo-${i}`);
+    form.append('photos', new Blob([await photo(width, height)]), 'a.jpg');
+    const { status } = await seller.post(`/api/conversations/${path.slice(7)}/photos`, form);
+    expect(status).toBe(201);
+  }
+  const page = await visit(path, seller);
+  await expect(pictures(page)).toHaveCount(2);
+  // At 768 the list of chats takes most of the room.
+  for (const width of [320, 768, 1000, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    const over = await page.locator('.chat-scroll').evaluate((chat) => {
+      const { right } = chat.getBoundingClientRect();
+      const lines = [...chat.querySelectorAll('.message-photo, .message-note')];
+      return Math.max(...lines.map((line) => line.getBoundingClientRect().right)) - right;
+    });
+    expect(over, `at ${width}`).toBeLessThanOrEqual(0);
+  }
+});
