@@ -6,5 +6,7 @@ import { User } from '../models/User.js';
 export const ownerOf = async (email) =>
   (await User.findOne({ email })) ?? User.findOne({ collegeEmail: email });
 
+export const badge = (collegeEmail) => ({ collegeEmail, verifiedAt: new Date() });
+
 export const addAccount = ({ email, ...details }) =>
-  User.create({ ...details, email, ...(isCollegeEmail(email) && { collegeEmail: email }) });
+  User.create({ ...details, email, ...(isCollegeEmail(email) && badge(email)) });

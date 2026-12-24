@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { post } from '../lib/api.js';
 import { noFilters, readFilters, writeFilters } from '../lib/filters.js';
 import { forgetRecent, keepSearch } from '../lib/recent.js';
 import { useSuggestions } from '../lib/suggestions.js';
@@ -21,6 +22,7 @@ export function SearchBox() {
   const timers = useRef([]);
   // The search in the address, if it was only on the way to a longer one.
   const partial = useRef('');
+  const counted = useRef('');
   const id = useId();
 
   const options = useSuggestions(text, open);
@@ -67,7 +69,13 @@ export function SearchBox() {
   // They pressed Enter, picked one, or left it like that for a while. So this is what they meant.
   function finish(q) {
     partial.current = '';
-    if (q.length > 1) keepSearch(q);
+    if (q.length < 2) return;
+    keepSearch(q);
+    // Whoever runs the site can see what people looked for that nobody had. The server checks that
+    // itself, without looking who asked, and it doesn't matter if this never arrives.
+    if (q === counted.current) return;
+    counted.current = q;
+    post('/listings/missed', { q }).catch(() => {});
   }
 
   function close() {

@@ -46,6 +46,7 @@ export function createLimits(config) {
     trips: limit(120, 5, address, '', {
       handler: (req, res) => res.redirect('/signin?google=busy'),
     }),
+    searches: limit(120, 1, address, 'Too many searches from this network. Wait a minute.'),
     posts: limit(100, HOUR, person, 'That’s a lot of posting. Take a break for an hour.'),
     changes: limit(100, HOUR, person, 'That’s a lot of changes. Take a break for an hour.'),
     messages: limit(60, 1, person, 'You’re sending messages very fast. Wait a minute.'),

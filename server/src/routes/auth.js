@@ -2,7 +2,7 @@ import bcrypt from 'bcrypt';
 import { Router } from 'express';
 import { z } from 'zod';
 import { COLLEGE_DOMAIN, isCollegeEmail } from '../../../shared/limits.js';
-import { addAccount } from '../lib/accounts.js';
+import { addAccount, badge } from '../lib/accounts.js';
 import { findCode, pendingCode, resendCode, spendCode, startCode } from '../lib/codes.js';
 import { Problem } from '../lib/errors.js';
 import { code, email, name, password, read } from '../lib/inputs.js';
@@ -111,14 +111,14 @@ const finish = {
 
   college: (site, { user, email }) =>
     refuseTaken('That college address is on another account.', () =>
-      User.findByIdAndUpdate(user, { collegeEmail: email }, { returnDocument: 'after' }),
+      User.findByIdAndUpdate(user, badge(email), { returnDocument: 'after' }),
     ),
 
   async email(site, { user, email }) {
     const before = await User.findById(user);
-    const badge = isCollegeEmail(email) && !before.collegeEmail && { collegeEmail: email };
+    const earned = isCollegeEmail(email) && !before.collegeEmail && badge(email);
     await refuseTaken('That address already has an account.', () =>
-      User.updateOne({ _id: user }, { email, ...badge }),
+      User.updateOne({ _id: user }, { email, ...earned }),
     );
     site.afterwards(site.mail.emailChanged(before.email, email));
     return User.findById(user);

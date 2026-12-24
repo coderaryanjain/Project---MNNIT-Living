@@ -10,7 +10,7 @@ export function AccountMenu({ user }) {
     ['/me/listings', 'My listings'],
     ['/me/saved', 'Saved'],
     ['/me/settings', 'Settings'],
-    user.admin && ['/admin', 'Reports'],
+    user.admin && ['/admin', 'Reports and numbers'],
   ].filter(Boolean);
   const label = (
     <>

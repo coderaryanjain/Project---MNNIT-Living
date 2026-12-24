@@ -4,6 +4,7 @@ import { findPhoto, removePhoto } from '../lib/chatPhotos.js';
 import { tellChats } from '../lib/chats.js';
 import { notFound, Problem } from '../lib/errors.js';
 import { checkId } from '../lib/ids.js';
+import { misses, numbers } from '../lib/numbers.js';
 import { closeSessions } from '../lib/sessions.js';
 import { reportView } from '../lib/views.js';
 import { Listing } from '../models/Listing.js';
@@ -40,6 +41,10 @@ export function adminRoutes(site) {
       items: reports.map((report) => reportView(site, report, byId.get(String(report.target)))),
       off: await whatIsOff(),
     });
+  });
+
+  router.get('/numbers', async (req, res) => {
+    res.json({ numbers: await numbers(), missed: await misses() });
   });
 
   router.post('/reports/:id/close', async (req, res) => {

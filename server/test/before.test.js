@@ -126,7 +126,7 @@ let hers;
 let his;
 before(async () => {
   google = await startGoogle();
-  site = await startSite({ google: google.settings });
+  site = await startSite({ google: google.settings, admins: ['admin@example.com'] });
   for (const [name, records] of Object.entries(stored)) {
     await mongoose.connection.db.collection(name).insertMany(records);
   }
@@ -137,6 +137,22 @@ before(async () => {
 after(async () => {
   await site.stop();
   await google.stop();
+});
+
+test('what happened before counts in the numbers, by the nearest date there is', async () => {
+  const admin = await site.person({ email: 'admin@example.com', createdAt: ago(20) });
+  const { body } = await admin.get('/api/admin/numbers');
+  const line = ({ key, all, week, rupees }) => [key, all, week, ...Object.values(rupees ?? {})];
+  assert.deepEqual(body.numbers.map(line), [
+    ['people', 3, 0],
+    ['verified', 1, 0],
+    ['up', 1, 0],
+    ['posted', 2, 0],
+    ['sold', 1, 1, 2800, 2800],
+    ['chats', 2, 0],
+    ['offers', 0, 0],
+    ['wanted', 0, 0],
+  ]);
 });
 
 test('people are still signed in, and their passwords still work', async () => {

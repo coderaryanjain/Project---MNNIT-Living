@@ -23,6 +23,7 @@ import { listingRoutes } from './routes/listings.js';
 import { meRoutes } from './routes/me.js';
 import { peopleRoutes } from './routes/people.js';
 import { reviewRoutes } from './routes/reviews.js';
+import { searchRoutes } from './routes/search.js';
 import { wantedRoutes } from './routes/wanted.js';
 
 const FOREVER = 'public, max-age=31536000, immutable';
@@ -61,11 +62,9 @@ export function createSite(config, { mail = createMail(config) } = {}) {
     res.set('Cache-Control', 'no-store');
     next();
   });
-  // Comes with every few letters someone types, so it doesn't even look up who that is.
-  api.get('/listings/suggest', async (req, res) => {
-    res.json({ items: await site.titles.starting(String(req.query.q ?? '').slice(0, 80)) });
-  });
-  api.use(refuseOtherSites, express.json({ limit: '50kb' }), whoIsThis(site));
+  api.use(refuseOtherSites, express.json({ limit: '50kb' }));
+  api.use('/listings', searchRoutes(site));
+  api.use(whoIsThis(site));
   api.use('/auth', authRoutes(site));
   api.use('/me', meRoutes(site));
   api.use('/listings', listingRoutes(site));

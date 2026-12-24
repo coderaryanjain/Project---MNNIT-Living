@@ -11,9 +11,11 @@ import { Wanted } from '../models/Wanted.js';
 import { other, roleOf, tellChats } from './chats.js';
 import { Problem } from './errors.js';
 import { closeSessions } from './sessions.js';
+import { countChats, countListing, countPerson } from './tally.js';
 
 export async function removeListing(site, listing) {
-  await Listing.deleteOne({ _id: listing._id });
+  const { deletedCount } = await Listing.deleteOne({ _id: listing._id });
+  if (deletedCount) await countListing(listing);
   await Save.deleteMany({ listing: listing._id });
   await site.photos.drop(listing.photos);
   await tellChats(site, listing._id);
@@ -45,11 +47,14 @@ export async function removePerson(site, person) {
   await removeSentPhotos(site, chats, { from: id });
   const others = chats.map((chat) => chat[other[roleOf(chat, person)]]);
   const staying = new Set((await User.find({ _id: { $in: others } }).distinct('_id')).map(String));
-  const empty = chats.filter((chat, i) => !staying.has(String(others[i]))).map((chat) => chat._id);
-  await Message.deleteMany({ conversation: { $in: empty } });
-  await Conversation.deleteMany({ _id: { $in: empty } });
+  const empty = chats.filter((chat, i) => !staying.has(String(others[i])));
+  const gone = { $in: empty.map((chat) => chat._id) };
+  if (!person.sample) await countChats(empty);
+  await Message.deleteMany({ conversation: gone });
+  await Conversation.deleteMany({ _id: gone });
 
-  await User.deleteOne({ _id: id });
+  const { deletedCount } = await User.deleteOne({ _id: id });
+  if (deletedCount) await countPerson(person);
   // Once more, for whatever was still being sent when this began.
   await removeThings(site, id);
   chats.forEach((chat, i) => site.live.tell(others[i], 'changed', { id: String(chat._id) }));

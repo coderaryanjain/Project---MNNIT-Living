@@ -1,0 +1,71 @@
+.numbers {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.numbers th,
+.numbers td {
+  padding: 0;
+}
+
+.numbers th {
+  font-weight: 450;
+  text-align: left;
+}
+
+.numbers thead th {
+  padding-bottom: 6px;
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+
+.numbers td,
+.numbers thead th + th,
+.numbers thead td + th {
+  padding-left: 16px;
+  text-align: right;
+}
+
+.numbers tbody tr {
+  border-top: 1px solid var(--line);
+}
+
+.numbers tbody th,
+.numbers tbody td {
+  padding-block: 10px;
+  vertical-align: baseline;
+}
+
+.numbers td .small {
+  display: block;
+  white-space: nowrap;
+}
+
+.numbers-count {
+  font-size: 1.5rem;
+  font-weight: 800;
+  font-stretch: 80%;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.missed {
+  margin-top: 12px;
+}
+
+.missed li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.missed li span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.missed li span:last-child {
+  flex: none;
+}

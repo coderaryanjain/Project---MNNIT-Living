@@ -2,6 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { reasonName } from '../../../shared/reasons.js';
 import { NotHere } from '../components/NotHere.jsx';
+import { Numbers } from '../components/Numbers.jsx';
 import { Trouble } from '../components/Trouble.jsx';
 import { api, del, post, put } from '../lib/api.js';
 import { cache } from '../lib/cache.js';
@@ -11,37 +12,44 @@ import { say } from '../lib/toast.js';
 import './Admin.css';
 
 export default function Admin() {
-  useTitle('Reports');
+  useTitle('Reports and numbers');
   const { data, error, refetch } = useQuery({
     queryKey: ['reports'],
     queryFn: () => api('/admin/reports'),
   });
   if (error?.status === 404) return <NotHere />;
   return (
-    <div className="wrap reports">
-      <h1 className="title">Reports</h1>
-      {error && <Trouble error={error} retry={refetch} />}
-      {data?.items.length === 0 && <p>Nothing open.</p>}
-      <ul>
-        {data?.items.map((report) => (
-          <li key={report.id}>
-            <Report report={report} />
-          </li>
-        ))}
-      </ul>
-      {data?.off.length > 0 && (
-        <section aria-labelledby="off">
-          <h2 id="off" className="subtitle">
-            Hidden or suspended
-          </h2>
-          <ul>
-            {data.off.map((item) => (
-              <li key={item.id}>
-                <Off item={item} />
-              </li>
-            ))}
-          </ul>
-        </section>
+    <div className="wrap admin">
+      <div className="reports">
+        <h1 className="title">Reports</h1>
+        {error && <Trouble error={error} retry={refetch} />}
+        {data?.items.length === 0 && <p>Nothing open.</p>}
+        <ul>
+          {data?.items.map((report) => (
+            <li key={report.id}>
+              <Report report={report} />
+            </li>
+          ))}
+        </ul>
+        {data?.off.length > 0 && (
+          <section aria-labelledby="off">
+            <h2 id="off" className="subtitle">
+              Hidden or suspended
+            </h2>
+            <ul>
+              {data.off.map((item) => (
+                <li key={item.id}>
+                  <Off item={item} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+      {data && (
+        <div className="admin-numbers">
+          <Numbers />
+        </div>
       )}
     </div>
   );

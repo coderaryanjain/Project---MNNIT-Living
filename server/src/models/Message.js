@@ -25,6 +25,7 @@ const schema = new Schema(
     offer: {
       amount: Number,
       status: { type: String, enum: ['open', 'accepted', 'declined', 'replaced'] },
+      answeredAt: Date,
     },
     // Made up by the sender's browser, so sending again after a lost connection is harmless.
     clientId: { type: String, required: true },

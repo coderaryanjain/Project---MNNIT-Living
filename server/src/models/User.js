@@ -7,6 +7,8 @@ const schema = new Schema(
     passwordHash: String,
     // Kept apart from the sign-in address: college addresses stop working after graduation.
     collegeEmail: String,
+    // When they got the badge. Accounts from before this was kept don't have it.
+    verifiedAt: Date,
     course: { type: String, default: '' },
     year: { type: Number, default: null },
     spot: { type: String, default: '' },

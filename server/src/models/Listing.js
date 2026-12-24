@@ -21,6 +21,9 @@ const schema = new Schema(
     photos: [{ _id: false, key: String, width: Number, height: Number, color: String }],
     status: { type: String, enum: ['available', 'reserved', 'sold'], default: 'available' },
     deal,
+    // When it was sold, and what was paid as far as the site knows. Older sales don't have either.
+    soldAt: Date,
+    soldFor: Number,
     freshUntil: {
       type: Date,
       default() {

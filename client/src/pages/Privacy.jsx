@@ -66,6 +66,10 @@ export default function Privacy() {
             Your last searches and the things you looked at are remembered by your browser and not
             by us. Signing out clears them, and so does the “Clear” button beside them.
           </p>
+          <p>
+            When a search finds nothing, we count the words for that day, so we know what people
+            need. We don’t note who searched, and the counts go after 90 days.
+          </p>
         </section>
 
         <section>
@@ -74,6 +78,7 @@ export default function Privacy() {
             <Link to="/me/settings">Settings</Link> has a button for that at the bottom. Your
             details, listings, photos, wanted posts and saved things go at once. People you’ve
             talked to keep the chat, and what you said after a sale stays, both without your name.
+            Otherwise only bare counts are left, such as how many things were sold on a day.
           </p>
           <p>
             Anything unclear? <Link to="/feedback">Ask</Link>.

@@ -15,7 +15,7 @@ export function MeFrame() {
     ['/me/saved', 'Saved'],
     ['/me/settings', 'Settings'],
     [`/people/${user.id}`, 'My page'],
-    user.admin && ['/admin', 'Reports'],
+    user.admin && ['/admin', 'Reports and numbers'],
   ].filter(Boolean);
   return (
     <div className="wrap me">
