@@ -1,5 +1,8 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { connect } from 'node:net';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MongoMemoryServer } from 'mongodb-memory-server-core';
 import { loadSettings, LOCAL_DATABASE } from '../server/src/config.js';
@@ -7,6 +10,19 @@ import { loadSettings, LOCAL_DATABASE } from '../server/src/config.js';
 const root = fileURLToPath(new URL('..', import.meta.url));
 process.chdir(root);
 loadSettings();
+
+const isTaken = (port) =>
+  new Promise((resolve) => {
+    const socket = connect(port, '127.0.0.1');
+    socket.once('connect', () => resolve(socket.destroy()));
+    socket.once('error', () => resolve(false));
+  });
+for (const port of [3000, 3001]) {
+  if (await isTaken(port)) {
+    console.error(`Port ${port} is taken. Is the site already running in another window?`);
+    process.exit(1);
+  }
+}
 
 // Without MONGODB_URI the site gets its own database, which keeps its files in .data/db.
 let database;
@@ -23,17 +39,14 @@ if (!uri) {
   uri = LOCAL_DATABASE;
 }
 
-const env = { ...process.env, MONGODB_URI: uri };
+// Started without npm in between, which would call it an error when they're stopped.
+const start = (args, options) => spawn(process.execPath, args, { stdio: 'inherit', ...options });
+const vite = dirname(createRequire(join(root, 'client/')).resolve('vite/package.json'));
 const parts = [
-  spawn(process.execPath, ['--watch', '--watch-preserve-output', 'server/src/index.js'], {
-    env: { ...env, PORT: 3001 },
-    stdio: 'inherit',
+  start(['--watch', '--watch-preserve-output', 'server/src/index.js'], {
+    env: { ...process.env, MONGODB_URI: uri, PORT: 3001 },
   }),
-  spawn('npm', ['run', 'dev', '--workspace', 'client'], {
-    env,
-    stdio: 'inherit',
-    shell: process.platform === 'win32',
-  }),
+  start([join(vite, 'bin/vite.js'), '--logLevel', 'warn'], { cwd: 'client' }),
 ];
 
 let stopping = false;

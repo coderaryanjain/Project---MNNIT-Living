@@ -12,7 +12,7 @@ if (!config.mongo) {
 await connect(config.mongo);
 const site = createSite(config);
 await site.listen();
-console.log(`MNNIT Living is up on port ${config.port}`);
+console.log(`MNNIT Living is up at ${config.url}`);
 
 async function stop() {
   await site.close();
