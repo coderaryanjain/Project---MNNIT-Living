@@ -208,8 +208,10 @@ test('turning it on again and again doesn’t use up the emails', async () => {
   const priya = await joinByEmail(email);
   await addCollege(priya, college);
   const answers = [];
-  for (let i = 0; i < 12; i += 1) answers.push((await turnOn(priya, college)).status);
-  assert.deepEqual([answers[0], answers.at(-1)], [200, 429]);
+  for (let i = 0; i < 12; i += 1) answers.push(await turnOn(priya, college));
+  assert.deepEqual([answers[0].status, answers.at(-1).status], [200, 429]);
+  // She has a password and never asked for a code.
+  assert.doesNotMatch(answers.at(-1).body.error, /code/);
   assert.ok(site.mailTo(email).length < 14);
 });
 

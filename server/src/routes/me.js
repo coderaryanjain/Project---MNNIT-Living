@@ -127,7 +127,7 @@ export function meRoutes(site) {
 
   // Whether Google opens the account with the college address too. The address they were asked about
   // comes along, because someone may have swapped it for theirs in the meantime.
-  router.post('/google', limits.secrets, limits.codes, async (req, res) => {
+  router.post('/google', limits.secrets, limits.switches, async (req, res) => {
     const { email: address } = read(z.object({ email: z.string().max(300) }), req.body);
     const theirs = { _id: req.user._id, collegeEmail: address };
     const other =

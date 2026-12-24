@@ -15,6 +15,7 @@ export function createLimits(config) {
     typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : address(req);
   const failures = { skipSuccessfulRequests: true };
   const guessed = 'Too many wrong passwords. Wait a while or reset your password.';
+  const tooMany = 'Too many tries. Wait an hour.';
 
   const limit = (count, minutes, keyGenerator, message, more) =>
     rateLimit({
@@ -62,6 +63,8 @@ export function createLimits(config) {
     }),
     reports: limit(10, HOUR, person, 'That’s a lot of reports. Try again in an hour.'),
     feedback: limit(10, HOUR, person, 'That’s a lot of feedback. Try again in an hour.'),
-    secrets: limit(20, HOUR, person, 'Too many tries. Wait an hour.', failures),
+    secrets: limit(20, HOUR, person, tooMany, failures),
+    // Each one that works sends an email.
+    switches: limit(10, HOUR, person, tooMany),
   };
 }
