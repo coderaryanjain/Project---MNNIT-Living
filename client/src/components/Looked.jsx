@@ -17,7 +17,7 @@ export function Looked() {
     enabled: looked.length > 1,
     placeholderData: before,
   });
-  const items = looked.length > 1 ? (data?.items ?? []) : [];
+  const items = looked.map((id) => data?.items.find((item) => item.id === id)).filter(Boolean);
 
   const there = isPlaceholderData ? undefined : data?.items.map(({ id }) => id).join(',');
   useEffect(() => {

@@ -200,6 +200,21 @@ test('things looked at make a row on the front page, as long as they can be boug
   await looked(page).getByRole('button', { name: 'Clear' }).press('Enter');
   await expect(looked(page)).toHaveCount(0);
   expect(await isLost(page)).toBe(false);
+  // What was cleared stays away, also while the next row is still on its way.
+  await page.route('**/api/listings/again?*', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    return route.continue();
+  });
+  for (const title of ['Wombat net', 'Wombat ball']) {
+    await page.locator('.market .tile-link', { hasText: title }).click();
+    await expect(page.getByLabel('Message Aditi')).toBeVisible();
+    await page.goBack();
+    await expect(page.locator('.market .tile').first()).toBeVisible();
+  }
+  expect(await titles.allTextContents()).toEqual([]);
+  await expect(titles).toHaveText(['Wombat ball', 'Wombat net']);
+  await page.unroute('**/api/listings/again?*');
+  await looked(page).getByRole('button', { name: 'Clear' }).click();
   await home();
   await page.waitForLoadState('networkidle');
   await expect(looked(page)).toHaveCount(0);
