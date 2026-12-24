@@ -3,13 +3,15 @@ import { useEffect } from 'react';
 import { price } from '../../../shared/format.js';
 import { post } from '../lib/api.js';
 import { cache } from '../lib/cache.js';
-import { dropArrived, sendAgain, throwAway, useOutbox } from '../lib/chats.js';
+import { dropArrived, ownPhoto, sendAgain, throwAway, useOutbox } from '../lib/chats.js';
 import { firstName } from '../lib/names.js';
 import { clockTime, dayName } from '../lib/time.js';
 import { say } from '../lib/toast.js';
+import { useViewer } from '../lib/viewer.js';
 import { ChatPhoto } from './ChatPhoto.jsx';
 import { PriceTag } from './PriceTag.jsx';
 import { ReportButton } from './ReportButton.jsx';
+import { Viewer } from './Viewer.jsx';
 
 const MINUTE = 60_000;
 
@@ -21,6 +23,7 @@ const sameRun = (one, next) =>
 
 export function ChatLines({ chat, messages, me }) {
   const outbox = useOutbox(chat.id);
+  const viewer = useViewer();
   useEffect(() => dropArrived(messages), [messages]);
   const arrived = new Set(messages.map((message) => message.clientId));
   const waiting = outbox
@@ -35,9 +38,30 @@ export function ChatLines({ chat, messages, me }) {
   const all = [...messages, ...waiting];
   const lastMine = messages.findLast(({ from, kind }) => from === me && kind !== 'note');
   const newestOffer = messages.findLast(({ kind }) => kind === 'offer');
+  const first = firstName(chat.other);
+  const altFor = ({ from }) => (from === me ? 'Your photo' : `Photo from ${first}`);
+  const photos = all
+    .filter(({ photo }) => photo)
+    .map((message) => {
+      const { photo, clientId } = message;
+      const own = ownPhoto(clientId);
+      return {
+        ...photo,
+        id: clientId,
+        alt: altFor(message),
+        ...(own && { large: own, medium: own }),
+      };
+    })
+    .filter(({ large }) => large);
 
   return (
     <div role="log" aria-label={`Messages with ${chat.other.name}`}>
+      <Viewer
+        photos={photos}
+        open={viewer.id}
+        onClose={viewer.close}
+        title={`Photos with ${first}`}
+      />
       <ol>
         {all.map((message, i) => {
           const [before, after] = [all[i - 1], all[i + 1]];
@@ -48,7 +72,7 @@ export function ChatLines({ chat, messages, me }) {
               {(!before || dayName(before.at) !== day) && <p className="chat-day">{day}</p>}
               {message.kind === 'note' ? (
                 <p className="chat-note">
-                  {mine ? 'You' : firstName(chat.other)} {message.text}
+                  {mine ? 'You' : first} {message.text}
                 </p>
               ) : (
                 <Line
@@ -58,6 +82,8 @@ export function ChatLines({ chat, messages, me }) {
                   ends={!sameRun(message, after)}
                   seen={message === lastMine && chat.seenAt >= message.at}
                   newest={message === newestOffer}
+                  alt={altFor(message)}
+                  onOpen={() => viewer.open(message.clientId)}
                 />
               )}
             </li>
@@ -68,16 +94,14 @@ export function ChatLines({ chat, messages, me }) {
   );
 }
 
-function Line({ chat, message, mine, ends, seen, newest }) {
+function Line({ chat, message, mine, ends, seen, newest, alt, onOpen }) {
   const { kind, text, photo } = message;
   const first = firstName(chat.other);
   const reportable = Boolean(photo) && !mine && !chat.other.gone;
   return (
     <div className={mine ? 'message message-mine' : 'message'}>
       {kind === 'offer' && <Offer chat={chat} message={message} mine={mine} newest={newest} />}
-      {kind === 'photo' && (
-        <ChatPhoto message={message} alt={mine ? 'Your photo' : `Photo from ${first}`} />
-      )}
+      {kind === 'photo' && <ChatPhoto message={message} alt={alt} onOpen={onOpen} />}
       {kind !== 'offer' && text && (
         <>
           <span className="unseen">{mine ? 'You' : first}: </span>

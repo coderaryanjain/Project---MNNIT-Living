@@ -1,19 +1,36 @@
 import { useRef, useState, ViewTransition } from 'react';
 import { GALLERY } from '../../../shared/photo.js';
+import { useViewer } from '../lib/viewer.js';
 import { Photo } from './Photo.jsx';
+import { Viewer } from './Viewer.jsx';
 import './Gallery.css';
+
+const steps = { ArrowLeft: -1, ArrowRight: 1 };
 
 // One strip for everyone: swiped on phones, moved by the thumbnails on bigger screens.
 export function Gallery({ id, photos, title, children }) {
   const strip = useRef(null);
   const [at, setAt] = useState(0);
+  const viewer = useViewer();
   const [first] = photos;
   const shape = Math.min(Math.max(first.width / first.height, 0.75), 1.34);
   const many = photos.length > 1;
+  const named = photos.map((photo, i) => ({
+    ...photo,
+    id: photo.key,
+    alt: many ? `${title}, photo ${i + 1} of ${photos.length}` : title,
+  }));
 
   const follow = ({ currentTarget }) =>
     setAt(Math.round(currentTarget.scrollLeft / currentTarget.clientWidth));
   const show = (i) => strip.current.scrollTo({ left: i * strip.current.clientWidth });
+  // The cursor takes the strip along.
+  const step = (event) => {
+    const next = steps[event.key] && strip.current.children[at + steps[event.key]];
+    if (!next) return;
+    event.preventDefault();
+    next.focus();
+  };
 
   return (
     <div className="gallery" style={{ '--shape': shape.toFixed(3) }}>
@@ -24,18 +41,26 @@ export function Gallery({ id, photos, title, children }) {
             className="gallery-strip"
             role="group"
             aria-label="Photos"
-            tabIndex={many ? 0 : undefined}
             onScroll={follow}
+            onKeyDown={step}
           >
-            {photos.map((photo, i) => (
-              <Photo
+            {named.map((photo, i) => (
+              <button
                 key={photo.key}
-                photo={photo}
-                size={GALLERY}
-                alt={many ? `${title}, photo ${i + 1} of ${photos.length}` : title}
-                eager={i === 0}
-                rank={i === 0 ? 'high' : undefined}
-              />
+                type="button"
+                aria-haspopup="dialog"
+                // One stop for the lot. The arrow keys go through them.
+                tabIndex={i === at ? 0 : -1}
+                onClick={() => viewer.open(photo.key)}
+              >
+                <Photo
+                  photo={photo}
+                  size={GALLERY}
+                  alt={photo.alt}
+                  eager={i === 0}
+                  rank={i === 0 ? 'high' : undefined}
+                />
+              </button>
             ))}
           </div>
         </ViewTransition>
@@ -62,6 +87,7 @@ export function Gallery({ id, photos, title, children }) {
           ))}
         </ul>
       )}
+      <Viewer photos={named} open={viewer.id} onClose={viewer.close} title={title} />
     </div>
   );
 }

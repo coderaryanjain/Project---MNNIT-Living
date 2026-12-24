@@ -6,6 +6,7 @@
   overflow: hidden;
   border-radius: var(--radius);
   background: var(--line);
+  cursor: zoom-in;
 }
 
 .message-photo img {
