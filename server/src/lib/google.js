@@ -53,7 +53,7 @@ export function createGoogle({ google, url }) {
       if (wrong.length) throw new Error(`Google's answer has the wrong ${wrong.join(', ')}`);
       return {
         email: claims.email.toLowerCase(),
-        name: withoutNumber(claims.name ?? ''),
+        name: withoutCapitals(withoutNumber(claims.name ?? '')),
         checked: String(claims.email_verified) === 'true',
       };
     },
@@ -70,3 +70,9 @@ const withoutNumber = (name) =>
     .replace(/\s+/g, ' ')
     .slice(0, LIMITS.name)
     .trim();
+
+// And they're often all in capitals.
+const withoutCapitals = (name) =>
+  /\p{Ll}/u.test(name)
+    ? name
+    : name.replace(/(\p{L})([\p{L}\p{M}]*)/gu, (_, first, rest) => first + rest.toLowerCase());

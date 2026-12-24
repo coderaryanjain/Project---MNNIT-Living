@@ -224,8 +224,10 @@ test('the name page fits a phone and has no serious problems', async ({ site, vi
       colorScheme,
       viewport: { width: 360, height: 700 },
     });
-    await goThrough(page, site, { email: `${'w'.repeat(60)}@example.com`, name: 'W'.repeat(60) });
-    await expect(name(page)).toHaveValue('W'.repeat(40));
+    // As wide as a name gets. All in capitals it would be made smaller.
+    const wide = `w${'W'.repeat(59)}`;
+    await goThrough(page, site, { email: `${'w'.repeat(60)}@example.com`, name: wide });
+    await expect(name(page)).toHaveValue(wide.slice(0, 40));
     expect(await problems(page)).toEqual([]);
     const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     expect(over).toBeLessThanOrEqual(0);

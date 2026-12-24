@@ -102,15 +102,15 @@ test('someone new says what to be called, and then has an account without a pass
 
 test('a college address gets the badge, and its number is left out of the name', async () => {
   for (const [name, shown] of [
-    ['RAHUL KUMAR 20214123', 'RAHUL KUMAR'],
+    ['RAHUL KUMAR 20214123', 'Rahul Kumar'],
     ['2022CA045 Rahul', 'Rahul'],
     ['Rahul Kumar (20214123)', 'Rahul Kumar'],
-    ['20214123-RAHUL', 'RAHUL'],
+    ['20214123-RAHUL', 'Rahul'],
     ['Anne-Marie O’Neil Jr.', 'Anne-Marie O’Neil Jr.'],
     ['राहुल कुमार', 'राहुल कुमार'],
     ['20214123', ''],
     [undefined, ''],
-    ['W'.repeat(60), 'W'.repeat(40)],
+    ['w'.repeat(60), 'w'.repeat(40)],
   ]) {
     const { browser } = await comeAs({ email: 'made.up.a@mnnit.ac.in', name });
     const { body } = await browser.get('/api/auth/google/new');
@@ -119,6 +119,22 @@ test('a college address gets the badge, and its number is left out of the name',
   const browser = await joinAs({ email: 'made.up.rahul@mnnit.ac.in', name: 'Rahul' });
   assert.equal((await me(browser)).verified, true);
   assert.equal((await me(browser)).collegeEmail, 'made.up.rahul@mnnit.ac.in');
+});
+
+test('a name all in capitals is filled in the way people write it', async () => {
+  for (const [name, shown] of [
+    ['ASHA KUMARI', 'Asha Kumari'],
+    ['ANNE-MARIE O’NEIL', 'Anne-Marie O’Neil'],
+    ['A.K. GUPTA', 'A.K. Gupta'],
+    ["ÉLODIE D'SOUZA", "Élodie D'Souza"],
+    ['ASHA Kumari', 'ASHA Kumari'],
+    ['Asha KUMARI', 'Asha KUMARI'],
+    ['आशा KUMARI', 'आशा Kumari'],
+  ]) {
+    const { browser } = await comeAs({ email: 'in.capitals@example.com', name });
+    const { body } = await browser.get('/api/auth/google/new');
+    assert.equal(body.pending.name, shown, name);
+  }
 });
 
 // Puts a college address on the account that's open in this browser.
