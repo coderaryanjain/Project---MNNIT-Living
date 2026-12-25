@@ -75,8 +75,8 @@ Is something broken or missing? [Tell us](https://mnnit-living.onrender.com/feed
 To run the site on your computer you need [Node](https://nodejs.org) 24 or newer.
 
 ```
-git clone https://github.com/coderaryanjain/Project---MNNIT-Living.git
-cd Project---MNNIT-Living
+git clone https://github.com/coderaryanjain/mnnit-living.git
+cd mnnit-living
 npm install
 npm run dev
 ```
@@ -129,5 +129,6 @@ The Privacy and Feedback pages say that Aryan runs the site, so put your own nam
 
 </details>
 
-The photos in the samples are free to use, and [this list](server/samples/photos/SOURCES.md) says
-where each one came from. The fonts' licences are in [client/src/fonts](client/src/fonts).
+You're free to reuse the code, under the [MIT licence](LICENSE). The photos in the samples are free
+to use too, and [this list](server/samples/photos/SOURCES.md) says where each one came from. The
+fonts have their own licences, in [client/src/fonts](client/src/fonts).
