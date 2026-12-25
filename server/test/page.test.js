@@ -126,7 +126,7 @@ test('the front page arrives with its listings and who is signed in', async () =
   assert.equal(data.market.search, 'q=cycle&sort=low');
   assert.equal(data.market.page.items[0].title, 'Hero Sprint cycle');
   assert.ok(data.picks.items.length);
-  assert.match(headers.get('cache-control'), /private/);
+  assert.equal(headers.get('cache-control'), 'no-store');
   assert.equal(first((await page('/')).body).me.user, null);
 });
 

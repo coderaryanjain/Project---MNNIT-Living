@@ -16,11 +16,7 @@ for (const [who, group] of groups) {
       await page.waitForLoadState('networkidle');
       for (const width of [320, 360, 768, 1024, 1440]) {
         await page.setViewportSize({ width, height: 800 });
-        const over = await page.evaluate(() => {
-          const { scrollWidth, clientWidth } = document.documentElement;
-          return scrollWidth - clientWidth;
-        });
-        if (over > 0) wide.push(`${path} at ${width}: ${over}px`);
+        wide.push(...(await page.evaluate(findWide)).map((what) => `${path} at ${width}: ${what}`));
       }
     }
     expect(wide).toEqual([]);
@@ -40,6 +36,18 @@ for (const [who, group] of groups) {
       small.push(...(await page.evaluate(findSmall)).map((what) => `${path}: ${what}`));
     }
     expect(small).toEqual([]);
+  });
+}
+
+// The page itself, and whatever scrolls inside it, apart from the rows that are there to be swiped.
+function findWide() {
+  const swiped = '.tabs, .gallery-strip, .tray, .composer-replies, .looked-row';
+  return [...document.querySelectorAll('html, body *')].flatMap((element) => {
+    const over = element.scrollWidth - element.clientWidth;
+    if (over <= 0 || element.matches(swiped)) return [];
+    const { overflowX } = getComputedStyle(element);
+    if (!element.matches('html') && !/auto|scroll/.test(overflowX)) return [];
+    return [`${element.className || element.tagName} by ${over}px`];
   });
 }
 

@@ -14,6 +14,7 @@ export function Footer() {
       <nav aria-label="About">
         <Link to="/about">About</Link>
         <Link to="/about#safety">Staying safe</Link>
+        <Link to="/privacy">Privacy</Link>
         <Link to="/feedback">Feedback</Link>
       </nav>
     </footer>

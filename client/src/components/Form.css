@@ -22,6 +22,13 @@
   justify-content: flex-end;
 }
 
+.code-input {
+  max-width: 13rem;
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+}
+
 @media (max-width: 759px) {
   .form-send {
     width: 100%;

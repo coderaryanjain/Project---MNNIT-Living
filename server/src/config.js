@@ -10,6 +10,11 @@ const list = (text = '') =>
     .map((item) => item.trim().toLowerCase())
     .filter(Boolean);
 
+const GOOGLE = {
+  ask: 'https://accounts.google.com/o/oauth2/v2/auth',
+  tell: 'https://oauth2.googleapis.com/token',
+};
+
 // The database that `npm run dev` starts when there's no MONGODB_URI.
 export const LOCAL_DATABASE = 'mongodb://127.0.0.1:27027/mnnit-living';
 
@@ -33,6 +38,11 @@ export function readConfig(env = process.env) {
     feedbackEmail: env.FEEDBACK_EMAIL || '',
     admins: list(env.ADMIN_EMAILS),
     studentsOnly: env.STUDENTS_ONLY === 'true',
+    google:
+      env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
+        ? { id: env.GOOGLE_CLIENT_ID, secret: env.GOOGLE_CLIENT_SECRET, ...GOOGLE }
+        : null,
+    keepAwake: env.KEEP_AWAKE === 'true',
     hashRounds: 10,
     photoDir: join(root, '.data/photos'),
     uploadDir: join(root, '.data/uploads'),

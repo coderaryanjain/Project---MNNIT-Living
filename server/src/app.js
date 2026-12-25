@@ -6,11 +6,13 @@ import express from 'express';
 import helmet from 'helmet';
 import { createAfterwards } from './lib/afterwards.js';
 import { notFound, sendProblem } from './lib/errors.js';
+import { createGoogle } from './lib/google.js';
 import { createLimits } from './lib/limits.js';
 import { createMail } from './lib/mail.js';
 import { refuseOtherSites } from './lib/origin.js';
-import { createPhotos } from './lib/photos.js';
+import { createPhotos, createUploads } from './lib/photos.js';
 import { whoIsThis } from './lib/sessions.js';
+import { createTitles } from './lib/titles.js';
 import { createLive } from './live.js';
 import { inlineScripts, readTemplate, sendBrokenPage, sendPage } from './page.js';
 import { adminRoutes } from './routes/admin.js';
@@ -21,6 +23,7 @@ import { listingRoutes } from './routes/listings.js';
 import { meRoutes } from './routes/me.js';
 import { peopleRoutes } from './routes/people.js';
 import { reviewRoutes } from './routes/reviews.js';
+import { searchRoutes } from './routes/search.js';
 import { wantedRoutes } from './routes/wanted.js';
 
 const FOREVER = 'public, max-age=31536000, immutable';
@@ -34,8 +37,11 @@ export function createSite(config, { mail = createMail(config) } = {}) {
   const site = {
     config,
     mail,
+    google: createGoogle(config),
     limits: createLimits(config),
     photos: createPhotos(config),
+    uploads: createUploads(config.uploadDir),
+    titles: createTitles(),
     afterwards: createAfterwards(),
   };
   site.live = createLive(server, site);
@@ -52,11 +58,13 @@ export function createSite(config, { mail = createMail(config) } = {}) {
   }
 
   const api = express.Router();
-  api.use(refuseOtherSites, express.json({ limit: '50kb' }), whoIsThis(site));
   api.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
   });
+  api.use(refuseOtherSites, express.json({ limit: '50kb' }));
+  api.use('/listings', searchRoutes(site));
+  api.use(whoIsThis(site));
   api.use('/auth', authRoutes(site));
   api.use('/me', meRoutes(site));
   api.use('/listings', listingRoutes(site));

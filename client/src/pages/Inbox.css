@@ -66,6 +66,8 @@
 .row-words {
   display: grid;
   flex: 1;
+  /* Otherwise the longest line decides how wide it gets, and nothing is cut off. */
+  grid-template-columns: minmax(0, 1fr);
   align-content: center;
   min-width: 0;
   line-height: 1.35;

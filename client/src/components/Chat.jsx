@@ -63,6 +63,7 @@ export function Chat({ id }) {
         <Composer
           chat={conversation}
           waiting={conversation.role === 'seller' && messages.at(-1)?.from !== user.id}
+          photosToo={conversation.canSendPhotos || messages.some(({ from }) => from !== user.id)}
           onSend={() => {
             // The list is drawn from the bottom up, so 0 is the newest message.
             scroller.current.scrollTop = 0;

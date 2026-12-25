@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { Code } from '../models/Code.js';
 import { User } from '../models/User.js';
+import { ownerOf } from './accounts.js';
 import { clearCookie, readCookie, setCookie } from './cookies.js';
 import { Problem } from './errors.js';
 import { addressOf } from './limits.js';
@@ -105,7 +106,7 @@ async function deliver(site, record, token) {
   const code = newCode();
   const owner =
     purpose === 'signup'
-      ? await User.findOne({ $or: [{ email }, { collegeEmail: email }] })
+      ? await ownerOf(email)
       : purpose === 'reset' && (await User.findOne({ email }));
 
   // The page never says whether an address has an account. Only its inbox does.
@@ -126,12 +127,16 @@ async function deliver(site, record, token) {
   try {
     await (usable
       ? site.mail.code(email, code, purpose)
-      : site.mail.alreadyJoined(email, owner.email));
+      : site.mail.alreadyJoined(email, owner.email === email ? email : hint(owner.email)));
   } catch (error) {
     await lost(error);
     throw new Problem(502, 'We couldn’t send the email. Try again in a minute.');
   }
 }
+
+// Enough to remind its owner of which address it is, and too little for anyone else.
+const hint = (address) =>
+  address.replace(/^(.)(?:.*(.))?@/, (_, first, last = '') => `${first}…${last}@`);
 
 async function checkFlood({ email, purpose, from }, coming = 0) {
   const sent = await Code.find({ email, purpose });

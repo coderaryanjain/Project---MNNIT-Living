@@ -1,5 +1,19 @@
-.reports {
+.admin {
+  display: grid;
+  gap: 48px clamp(48px, 7vw, 112px);
+  align-items: start;
   padding-top: clamp(24px, 4vw, 48px);
+}
+
+@media (min-width: 1000px) {
+  .admin {
+    grid-template-columns: minmax(0, 46rem) minmax(320px, 1fr);
+  }
+}
+
+.admin-numbers {
+  display: grid;
+  gap: 40px;
 }
 
 .reports .title {
@@ -7,7 +21,6 @@
 }
 
 .report {
-  max-width: 46rem;
   padding-block: 20px;
   border-top: 1px solid var(--line);
 }
@@ -16,7 +29,7 @@
   margin-top: 40px;
 }
 
-.reports .subtitle {
+.admin .subtitle {
   margin-bottom: 12px;
 }
 
@@ -26,7 +39,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 0 24px;
-  max-width: 46rem;
   padding-block: 6px;
   border-top: 1px solid var(--line);
 }
@@ -51,6 +63,15 @@
   margin-top: 8px;
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+
+.report-photo {
+  width: auto;
+  max-width: min(100%, 24rem);
+  height: auto;
+  max-height: 24rem;
+  margin-top: 12px;
+  border-radius: var(--radius);
 }
 
 .report-actions {

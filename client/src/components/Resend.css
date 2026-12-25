@@ -1,0 +1,4 @@
+.resend:disabled {
+  color: var(--muted);
+  text-decoration: none;
+}

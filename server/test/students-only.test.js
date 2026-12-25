@@ -1,12 +1,22 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { startGoogle } from './google.js';
 import { startSite } from './helpers.js';
 
+let google;
 let site;
 before(async () => {
-  site = await startSite({ studentsOnly: true, url: 'https://living.example' });
+  google = await startGoogle();
+  site = await startSite({
+    studentsOnly: true,
+    url: 'https://living.example',
+    google: google.settings,
+  });
 });
-after(() => site.stop());
+after(async () => {
+  await google.stop();
+  await site.stop();
+});
 
 const details = { name: 'Priya', password: 'kettle and books' };
 
@@ -20,6 +30,22 @@ test('sign-up can be limited to college addresses', async () => {
     email: 'made.up.a@mnnit.ac.in',
   });
   assert.equal(inside.status, 200);
+});
+
+test('joining with Google is limited too, but nobody who is in already is kept out', async () => {
+  await site.person({ email: 'graduate@example.com' });
+  for (const [email, place] of [
+    ['b@example.com', '/signin?google=students'],
+    ['graduate@example.com', '/welcome?next=%2F'],
+    ['made.up.c@mnnit.ac.in', '/welcome?next=%2F'],
+  ]) {
+    google.be({ email });
+    const browser = site.visitor();
+    const asked = await browser.get('/api/auth/google');
+    assert.match(asked.headers.getSetCookie()[0], /HttpOnly; Secure; SameSite=Lax/);
+    const { pathname, search } = new URL(google.sayYes(asked.headers.get('location')));
+    assert.equal((await browser.get(pathname + search)).headers.get('location'), place, email);
+  }
 });
 
 test('cookies are secure when the site is on https', async () => {

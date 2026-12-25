@@ -1,3 +1,4 @@
+import { isObjectIdOrHexString } from 'mongoose';
 import { z } from 'zod';
 import { CATEGORIES, CONDITIONS } from '../../../shared/categories.js';
 import { dayInIndia } from '../../../shared/format.js';
@@ -121,6 +122,17 @@ export async function moreLike(site, listing, reader) {
     (other.category === listing.category) * 2 + (other.spot === listing.spot);
   found.sort((a, b) => closeness(b) - closeness(a));
   return { items: await cards(site, found.slice(0, 5), reader) };
+}
+
+// What someone looked at before, as far as it can still be bought.
+export async function again(site, query, reader) {
+  const asked = String(query.ids ?? '').split(',');
+  const ids = [...new Set(asked.filter(isObjectIdOrHexString))].slice(0, 10);
+  if (!ids.length) return { items: [] };
+  const found = await Listing.find({ ...onSale(), _id: { $in: ids } });
+  const byId = new Map(found.map((listing) => [listing.id, listing]));
+  const listings = ids.map((id) => byId.get(id)).filter(Boolean);
+  return { items: await cards(site, listings, reader) };
 }
 
 export async function cards(site, listings, reader) {

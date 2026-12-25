@@ -67,6 +67,8 @@ export const messageForm = z.object({
   clientId: z.string().min(1).max(80),
 });
 
+export const photoForm = messageForm.extend({ text: text(LIMITS.message).default('') });
+
 export const wholeRupees = (message) =>
   z
     .number(message)

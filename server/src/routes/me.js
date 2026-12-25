@@ -3,14 +3,15 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { dayInIndia } from '../../../shared/format.js';
 import { COLLEGE_DOMAIN, isCollegeEmail, LIMITS } from '../../../shared/limits.js';
+import { ALREADY } from '../lib/accounts.js';
 import { unreadFor } from '../lib/chats.js';
 import { removePerson } from '../lib/cleanup.js';
-import { startCode } from '../lib/codes.js';
+import { findCode, spendCode, startCode } from '../lib/codes.js';
 import { clearCookie } from '../lib/cookies.js';
 import { stillThere } from '../lib/dates.js';
 import { notFound, Problem } from '../lib/errors.js';
 import { checkId } from '../lib/ids.js';
-import { email, line, name, password, read, spot } from '../lib/inputs.js';
+import { code, email, line, name, password, read, spot } from '../lib/inputs.js';
 import { cards, visible } from '../lib/market.js';
 import { closeSessions, signedIn } from '../lib/sessions.js';
 import { meView, personView } from '../lib/views.js';
@@ -51,10 +52,12 @@ const profileForm = z
 
 const secret = z.string('Type your password.').min(1, 'Type your password.').max(200);
 
-export const showMe = async (site, user) =>
-  user
-    ? { user: meView(user, site.config), unread: await unreadFor(user._id) }
-    : { user: null, unread: 0 };
+export const showMe = async (site, user) => ({
+  user: user ? meView(user, site.config) : null,
+  unread: user ? await unreadFor(user._id) : 0,
+  // Whether there's a button for it.
+  google: Boolean(site.google),
+});
 
 export function meRoutes(site) {
   const { config, limits } = site;
@@ -76,6 +79,8 @@ export function meRoutes(site) {
     const form = read(z.object({ current: secret, password }), req.body);
     await checkPassword(req.user, form.current, 'current');
     req.user.passwordHash = await bcrypt.hash(form.password, config.hashRounds);
+    // Whoever else had a way in has none now.
+    req.user.googleEmail = undefined;
     await req.user.save();
     await closeSessions(site, req.user._id, req.session._id);
     res.json({ user: meView(req.user, config) });
@@ -83,6 +88,7 @@ export function meRoutes(site) {
 
   router.post('/college-email', limits.codes, async (req, res) => {
     const form = read(z.object({ email }), req.body);
+    if (req.user.collegeEmail) throw new Problem(409, ALREADY);
     if (!isCollegeEmail(form.email)) refuseEmail(`Use your @${COLLEGE_DOMAIN} address.`);
     const taken = await User.exists({ collegeEmail: form.email, _id: { $ne: req.user._id } });
     if (taken) refuseEmail('That college address is on another account.');
@@ -99,9 +105,57 @@ export function meRoutes(site) {
     res.json({ pending: await startCode(site, req, res, details) });
   });
 
+  // That it's really them, and not someone at a computer they left open: by the password, or by a
+  // code from their inbox if they joined with Google and have none.
+  async function prove(req, res, purpose) {
+    if (req.user.passwordHash) {
+      const form = read(z.object({ password: secret }), req.body);
+      return checkPassword(req.user, form.password, 'password');
+    }
+    const form = read(z.object({ code }), req.body);
+    const found = await findCode(req);
+    if (found.record.purpose !== purpose) throw new Problem(410, 'Ask for a code first.');
+    return spendCode(site, res, found, form.code);
+  }
+
+  router.post('/code', limits.codes, async (req, res) => {
+    if (req.user.passwordHash) throw new Problem(400, 'Your account has a password. Use that.');
+    const { purpose } = read(z.object({ purpose: z.enum(['delete', 'google']) }), req.body);
+    const details = { purpose, email: req.user.email, user: req.user._id };
+    res.json({ pending: await startCode(site, req, res, details) });
+  });
+
+  // Whether Google opens the account with the college address too. The address they were asked about
+  // comes along, because someone may have swapped it for theirs in the meantime.
+  router.post('/google', limits.secrets, limits.switches, async (req, res) => {
+    const { email: address } = read(z.object({ email: z.string().max(300) }), req.body);
+    const theirs = { _id: req.user._id, collegeEmail: address };
+    const other =
+      'That isn’t the address on your account any more. Reload the page and look again.';
+    if (!(await User.exists(theirs))) throw new Problem(409, other);
+    await prove(req, res, 'google');
+    const user = await User.findOneAndUpdate(
+      theirs,
+      { googleEmail: address },
+      { returnDocument: 'after' },
+    );
+    if (!user) throw new Problem(409, other);
+    site.afterwards(site.mail.googleOpens(user.email, address));
+    res.json({ user: meView(user, config) });
+  });
+
+  // Whoever came in through Google that way is out again too.
+  const shut = (fields) => async (req, res) => {
+    const { _id, googleEmail } = req.user;
+    const user = await User.findByIdAndUpdate(_id, { $unset: fields }, { returnDocument: 'after' });
+    if (googleEmail) await closeSessions(site, _id, req.session._id);
+    res.json({ user: meView(user, config) });
+  };
+  router.delete('/google', shut({ googleEmail: 1 }));
+  router.delete('/college-email', shut({ collegeEmail: 1, verifiedAt: 1, googleEmail: 1 }));
+
   router.delete('/', limits.secrets, async (req, res) => {
-    const form = read(z.object({ password: secret }), req.body);
-    await checkPassword(req.user, form.password, 'password');
+    await prove(req, res, 'delete');
     await removePerson(site, req.user);
     clearCookie(res, config, 'sid');
     res.json({ ok: true });

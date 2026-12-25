@@ -38,7 +38,9 @@ export function sendPage(site, template) {
     const html = template
       .replace(/<!--page-->[\s\S]*<!--\/page-->/, () => head(site.config, req.path, tags))
       .replace('<!--first-->', () => firstData({ me, ...first }));
-    res.status(status).set('Cache-Control', 'private, no-cache').type('html').send(html);
+    // It says who is signed in, and with anything milder than this browsers show it again when
+    // someone goes Back, without asking whether that's still so.
+    res.status(status).set('Cache-Control', 'no-store').type('html').send(html);
   };
 }
 
@@ -70,7 +72,7 @@ async function describe(site, req) {
   return { title: `${title} | ${NAME}`, noindex: !open.has(req.path) };
 }
 
-const open = new Set(['/about', '/feedback', '/join']);
+const open = new Set(['/about', '/feedback', '/join', '/privacy']);
 const titles = [
   [/^\/wanted\/new$/, 'Post what you need'],
   [/^\/wanted\/[^/]+\/edit$/, 'Edit your post'],
@@ -83,7 +85,9 @@ const titles = [
   [/^\/code$/, 'Enter your code'],
   [/^\/signin$/, 'Sign in'],
   [/^\/forgot$/, 'Forgotten password'],
+  [/^\/welcome$/, 'Join'],
   [/^\/about$/, 'About'],
+  [/^\/privacy$/, 'Privacy'],
   [/^\/feedback$/, 'Feedback'],
   [/^\/admin$/, 'Reports'],
 ];

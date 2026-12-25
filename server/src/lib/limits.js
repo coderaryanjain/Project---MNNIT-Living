@@ -1,4 +1,5 @@
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
+import { safeNext } from '../../../shared/next.js';
 
 const HOUR = 60;
 
@@ -14,6 +15,7 @@ export function createLimits(config) {
     typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : address(req);
   const failures = { skipSuccessfulRequests: true };
   const guessed = 'Too many wrong passwords. Wait a while or reset your password.';
+  const tooMany = 'Too many tries. Wait an hour.';
 
   const limit = (count, minutes, keyGenerator, message, more) =>
     rateLimit({
@@ -42,11 +44,27 @@ export function createLimits(config) {
         skip: (req) => Boolean(req.user),
       }),
     ],
+    // Pressed on the way to Google, so the answer is a page and not a message.
+    trips: limit(120, 5, address, '', {
+      handler: (req, res) => {
+        const next = safeNext(req.query.next);
+        const query = { google: 'busy', ...(next !== '/' && { next }) };
+        res.redirect(`/signin?${new URLSearchParams(query)}`);
+      },
+    }),
+    searches: limit(120, 1, address, 'Too many searches from this network. Wait a minute.'),
     posts: limit(100, HOUR, person, 'That’s a lot of posting. Take a break for an hour.'),
     changes: limit(100, HOUR, person, 'That’s a lot of changes. Take a break for an hour.'),
     messages: limit(60, 1, person, 'You’re sending messages very fast. Wait a minute.'),
+    // Comes right before the work on a picture, and what it was for doesn't matter. One that is
+    // sent again after a lost answer needs no work.
+    pictures: limit(30, HOUR, person, 'That’s a lot of photos. Try again in an hour.', {
+      skip: (req) => Boolean(req.before),
+    }),
     reports: limit(10, HOUR, person, 'That’s a lot of reports. Try again in an hour.'),
     feedback: limit(10, HOUR, person, 'That’s a lot of feedback. Try again in an hour.'),
-    secrets: limit(20, HOUR, person, 'Too many tries. Wait an hour.', failures),
+    secrets: limit(20, HOUR, person, tooMany, failures),
+    // Each one that works sends an email.
+    switches: limit(10, HOUR, person, tooMany),
   };
 }

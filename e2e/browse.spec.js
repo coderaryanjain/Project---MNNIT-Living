@@ -24,12 +24,153 @@ const titles = (page) => page.locator('.tile-title');
 test('typing finds things by part of a word, and Back undoes it', async ({ visit }) => {
   const page = await visit('/');
   await expect(page.getByRole('button', { name: 'Show me another' })).toBeVisible();
-  await page.getByRole('searchbox').pressSequentially('zephyr cyc');
+  await page.getByRole('combobox').pressSequentially('zephyr cyc');
   await expect(titles(page)).toHaveText(['Zephyr cycle, no gears', 'Zephyr cycle, 21 gears']);
   await expect(page).toHaveURL('/?q=zephyr+cyc');
   await page.goBack();
   await expect(page.getByRole('button', { name: 'Show me another' })).toBeVisible();
-  await expect(page.getByRole('searchbox')).toHaveValue('');
+  await expect(page.getByRole('combobox')).toHaveValue('');
+});
+
+// Goes on typing from the moment the address has changed, before the page has drawn what it says.
+// On a slow phone that takes long enough for a letter or two.
+const goOn = (page, ...keys) =>
+  page.evaluate((keys) => {
+    const special = {
+      Backspace: () => document.execCommand('delete'),
+      Clear: () => document.querySelector('[aria-label="Clear search"]').click(),
+      Cycles: () =>
+        [...document.querySelectorAll('.tab')]
+          .find((tab) => /Cycles/.test(tab.textContent))
+          .click(),
+    };
+    const typeThem = async () => {
+      for (const key of keys) {
+        if (special[key]) special[key]();
+        else document.execCommand('insertText', false, key);
+        await new Promise((resolve) => setTimeout(resolve, 60));
+      }
+    };
+    for (const step of ['pushState', 'replaceState']) {
+      history[step] = (...entry) => {
+        delete history.pushState;
+        delete history.replaceState;
+        history[step](...entry);
+        queueMicrotask(typeThem);
+      };
+    }
+  }, keys);
+
+test('letters typed while the page catches up all stay, and it’s still one step back', async ({
+  visit,
+}) => {
+  const page = await visit('/');
+  const box = page.getByRole('combobox');
+  await goOn(page, 'p', 'h', 'y', 'r');
+  await box.pressSequentially('ze');
+  await expect(page).toHaveURL('/?q=zephyr');
+  await expect(box).toHaveValue('zephyr');
+  await expect(titles(page)).toHaveCount(4);
+  await page.goBack();
+  await expect(page).toHaveURL('/');
+  await expect(box).toHaveValue('');
+  await page.goForward();
+  await expect(box).toHaveValue('zephyr');
+});
+
+test('a letter taken away while the page catches up is gone', async ({ visit }) => {
+  const page = await visit('/?q=zephyr');
+  const box = page.getByRole('combobox');
+  await expect(titles(page)).toHaveCount(4);
+  await goOn(page, 'Backspace');
+  // In the middle of the box, so behind the word.
+  await box.click();
+  await page.keyboard.type(' k');
+  await expect(box).toHaveValue('zephyr ');
+  await expect(page).toHaveURL('/?q=zephyr');
+  await expect(titles(page)).toHaveCount(4);
+  await expect(box).toHaveValue('zephyr ');
+});
+
+test('a search cleared while the page catches up is gone', async ({ visit }) => {
+  const page = await visit('/');
+  const box = page.getByRole('combobox');
+  const everything = page.getByRole('button', { name: 'Show me another' });
+  await expect(everything).toBeVisible();
+  await goOn(page, 'Clear');
+  await box.pressSequentially('zep');
+  await expect(box).toHaveValue('');
+  await page.waitForTimeout(400);
+  await expect(page).toHaveURL('/');
+  await expect(box).toHaveValue('');
+  await expect(everything).toBeVisible();
+});
+
+test('a category picked while the page catches up keeps the word', async ({ visit }) => {
+  const page = await visit('/');
+  const box = page.getByRole('combobox');
+  await expect(titles(page).first()).toBeVisible();
+  await goOn(page, 'Cycles');
+  await box.pressSequentially('zeph');
+  await expect(page).toHaveURL('/?q=zeph&category=cycles');
+  await expect(box).toHaveValue('zeph');
+});
+
+test('a listing opened right after the last letter stays open', async ({ visit }) => {
+  const page = await visit('/?q=zephyr');
+  await expect(titles(page)).toHaveCount(4);
+  await page.getByRole('combobox').click();
+  // Both at once, because a person can be quicker than the search that is waiting for more letters.
+  await page.evaluate(() => {
+    document.execCommand('insertText', false, 's');
+    [...document.querySelectorAll('.tile a')].find((a) => /kettle/.test(a.textContent)).click();
+  });
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Zephyr kettle');
+  await page.waitForTimeout(400);
+  await expect(page).toHaveURL(/\/item\//);
+});
+
+for (const way of ['Back', 'the logo']) {
+  test(`${way} right after a letter is not undone`, async ({ visit }) => {
+    const page = await visit('/');
+    const box = page.getByRole('combobox');
+    await box.fill('zephyr');
+    await box.press('Enter');
+    await expect(titles(page)).toHaveCount(4);
+    await box.click();
+    await page.evaluate((way) => {
+      document.execCommand('insertText', false, 's');
+      if (way === 'Back') history.back();
+      else document.querySelector('.top-brand').click();
+    }, way);
+    await expect(page).toHaveURL('/');
+    await page.waitForTimeout(400);
+    await expect(page).toHaveURL('/');
+    await expect(box).toHaveValue('');
+  });
+}
+
+test('nor is going to a page that takes a while to arrive', async ({ visit }) => {
+  const page = await visit('/');
+  await page.route(/assets\/Wanted-/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    return route.continue();
+  });
+  await page.getByRole('combobox').click();
+  await page.evaluate(() => {
+    document.execCommand('insertText', false, 'z');
+    document.querySelector('a[href="/wanted"]').click();
+  });
+  await expect(page).toHaveURL('/wanted');
+});
+
+test('a word typed on another page and left there is gone on the market', async ({ visit }) => {
+  const page = await visit('/about');
+  const box = page.getByRole('combobox');
+  await box.fill('zephyr');
+  await page.locator('.top-brand').click();
+  await expect(page.getByRole('button', { name: 'Show me another' })).toBeVisible();
+  await expect(box).toHaveValue('');
 });
 
 test('filters add up in the address, so a search can be shared', async ({ visit }) => {

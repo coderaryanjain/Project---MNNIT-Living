@@ -79,7 +79,7 @@ export const unreadFor = (user) =>
     ],
   });
 
-export async function history(chat, before) {
+export async function history(site, chat, before) {
   if (before && !isObjectIdOrHexString(before)) throw notFound('message');
   const found = await Message.find({
     conversation: chat._id,
@@ -88,7 +88,8 @@ export async function history(chat, before) {
     .sort({ _id: -1 })
     .limit(PAGE + 1);
   const page = found.slice(0, PAGE).reverse();
-  return { messages: page.map(messageView), earlier: found.length > PAGE };
+  const messages = page.map((message) => messageView(site, message));
+  return { messages, earlier: found.length > PAGE };
 }
 
 export async function chatAbout(listing, buyer) {
@@ -113,6 +114,10 @@ export async function refuseIfClosed(reader, personId) {
   if (closed) throw new Problem(403, reasons[closed]);
   return person;
 }
+
+// What the list of chats says about a message.
+const inShort = ({ kind, text }) =>
+  kind === 'photo' ? `Sent a photo${text && `: ${text}`}` : text;
 
 // `says` is the line for the email when it isn't simply something they wrote.
 export async function sendMessage(site, chat, sender, { says, ...content }) {
@@ -143,7 +148,7 @@ export async function sendMessage(site, chat, sender, { says, ...content }) {
     },
     {
       ...(kind === 'offer' && { openOffer: _id }),
-      last: { kind, text, from: sender._id, at },
+      last: { kind, text: inShort(message), from: sender._id, at },
       // Whoever writes has read what came before. A note can come from another page.
       ...(kind !== 'note' && {
         [`unread.${from}`]: 0,
@@ -164,7 +169,7 @@ export async function sendMessage(site, chat, sender, { says, ...content }) {
   for (const user of [sender._id, person._id]) {
     site.live.tell(user, 'message', {
       conversation: String(chat._id),
-      message: messageView(message),
+      message: messageView(site, message),
       unread: await unreadFor(user),
     });
   }
@@ -205,13 +210,15 @@ export async function markRead(site, chat, reader) {
   return unread;
 }
 
-// Something about the listing changed, so open chats about it should look again.
-export async function tellChats(site, listing) {
-  for (const chat of await Conversation.find({ listing })) {
-    const id = String(chat._id);
-    for (const user of [chat.buyer, chat.seller]) site.live.tell(user, 'changed', { id });
+// Something about these chats changed, so whoever has one open should look again.
+async function tell(site, where, more) {
+  for (const chat of await Conversation.find(where)) {
+    const change = { id: String(chat._id), ...more };
+    for (const user of [chat.buyer, chat.seller]) site.live.tell(user, 'changed', change);
   }
 }
+export const tellChats = (site, listing) => tell(site, { listing });
+export const tellBoth = (site, chat, more) => tell(site, { _id: chat }, more);
 
 export async function passTyping(site, userId, id) {
   if (!isObjectIdOrHexString(id)) return;

@@ -9,9 +9,8 @@ import { freshUntil } from '../lib/dates.js';
 import { notFound, Problem } from '../lib/errors.js';
 import { checkId } from '../lib/ids.js';
 import { line, messageForm, offerForm, read, spot, text } from '../lib/inputs.js';
-import { browse, moreLike, picks } from '../lib/market.js';
+import { again, browse, moreLike, picks } from '../lib/market.js';
 import { makeOffer, refuseOffers } from '../lib/offers.js';
-import { photoTaker } from '../lib/photos.js';
 import { fileReport } from '../lib/reports.js';
 import { buyersOf, changeStatus } from '../lib/sales.js';
 import { signedIn } from '../lib/sessions.js';
@@ -87,7 +86,7 @@ export async function showListing(site, id, reader) {
 
 export function listingRoutes(site) {
   const { photos, limits } = site;
-  const takePhotos = photoTaker(site.config.uploadDir);
+  const takePhotos = site.uploads(LIMITS.photos, 'Five photos is the most.');
   const router = Router();
   router.param('id', checkId('listing'));
 
@@ -102,6 +101,7 @@ export function listingRoutes(site) {
 
   router.get('/', async (req, res) => res.json(await browse(site, req.query, req.user)));
   router.get('/picks', async (req, res) => res.json(await picks(site, req.user)));
+  router.get('/again', async (req, res) => res.json(await again(site, req.query, req.user)));
   router.get('/:id', (req, res) => show(req, res, req.params.id));
   router.get('/:id/more', async (req, res) => {
     res.json(await moreLike(site, await findListing(site, req.params.id, req.user), req.user));
@@ -194,7 +194,7 @@ export function listingRoutes(site) {
     await refuseIfClosed(req.user, listing.seller._id);
     const chat = await chatAbout(listing, req.user);
     const message = await send(site, chat, req.user, words);
-    res.status(201).json({ conversation: String(chat._id), message: messageView(message) });
+    res.status(201).json({ conversation: String(chat._id), message: messageView(site, message) });
   };
   const refuseSold = async (listing, buyer) => {
     const known = await Conversation.exists({ listing: listing._id, buyer: buyer._id });

@@ -1,0 +1,19 @@
+name: Morning
+
+# The free server sleeps at night. This wakes it before the first visitor of the day, and from then
+# on it keeps itself awake.
+on:
+  schedule:
+    - cron: '10 1 * * *' # 6:40 in India
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          curl --silent --show-error --fail --max-time 100 --retry 3 --retry-all-errors --retry-delay 20 \
+            https://mnnit-living.onrender.com/healthz || echo 'No answer. The first visitor will wake it.'

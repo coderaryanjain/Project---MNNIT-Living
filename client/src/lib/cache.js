@@ -40,6 +40,20 @@ export function takeFirstData() {
   }
 }
 
+// Fetches something again because it has changed. A first load isn't started over by that, although
+// it may have been put together before the change. So once it's there, it's fetched again.
+export function askAgain(...queryKey) {
+  const firstTime = ({ state }) => state.fetchStatus === 'fetching' && !state.data;
+  const early = cache.getQueryCache().findAll({ queryKey, predicate: firstTime });
+  cache.invalidateQueries({ queryKey });
+  for (const query of early) {
+    const same = { queryKey: query.queryKey, exact: true };
+    query.promise
+      .then(() => cache.invalidateQueries(same, { cancelRefetch: false }))
+      .catch(() => {});
+  }
+}
+
 // Changes one listing everywhere it is on show.
 export function patchListing(id, change) {
   const fix = (item) => (item?.id === id ? { ...item, ...change } : item);

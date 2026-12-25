@@ -1,0 +1,45 @@
+.looked {
+  padding-block: 24px 40px;
+}
+
+.looked-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+/* A little room all round, so that nothing cuts off the frame around the one the keyboard is on. */
+.looked-row {
+  display: flex;
+  gap: 12px;
+  margin: -6px;
+  padding: 6px;
+  overflow-x: auto;
+  scroll-padding-inline: 6px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+.looked-row li {
+  flex: 0 0 clamp(144px, 40vw, 200px);
+  scroll-snap-align: start;
+}
+
+@media (min-width: 760px) {
+  .looked-row {
+    gap: 18px;
+  }
+}
+
+/* On phones it goes on past the edge of the screen. */
+@media (max-width: 759px) {
+  .looked-row {
+    margin-inline: calc(-1 * var(--gutter));
+    padding-inline: var(--gutter);
+    scroll-padding-inline: var(--gutter);
+    scrollbar-width: none;
+  }
+}

@@ -72,6 +72,17 @@ export function createMail(config, send = pickSender(config)) {
     feedback: (to, { message, from }) =>
       write(to, 'Feedback on MNNIT Living', [message, from ? `From ${from}` : 'No address left.']),
 
+    googleOpens: (to, address) =>
+      write(
+        to,
+        'Google opens your account with another address now',
+        [
+          `From now on you can also get into your MNNIT Living account through Google as ${address}.`,
+          'If that wasn’t you, turn it off in Settings and set a new password straight away.',
+        ],
+        page('/me/settings', 'Open Settings'),
+      ),
+
     emailChanged: (to, email) =>
       write(to, 'Your sign-in address was changed', [
         `Your MNNIT Living account now signs in with ${email}.`,
@@ -85,6 +96,8 @@ const reasons = {
   reset: 'Here is the code to set a new password:',
   college: 'Here is the code to confirm your college address:',
   email: 'Here is the code to confirm your new sign-in address:',
+  delete: 'Here is the code to delete your account:',
+  google: 'Here is the code to let Google open your account with your college address:',
 };
 
 function asText(lines, link) {

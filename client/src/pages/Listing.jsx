@@ -18,6 +18,7 @@ import { Tag } from '../components/Tag.jsx';
 import { Grid } from '../components/Tile.jsx';
 import { Trouble } from '../components/Trouble.jsx';
 import { useItems, useListing } from '../lib/queries.js';
+import { keepLooked } from '../lib/recent.js';
 import { ago } from '../lib/time.js';
 import { useTitle } from '../lib/title.js';
 import './Listing.css';
@@ -57,6 +58,9 @@ function Details({ listing }) {
   const place = findSpot(spot);
   // Coming from a tile, the seller and the rest arrive a moment after the photo and price.
   const theirs = Boolean(seller) && !mine;
+  useEffect(() => {
+    if (theirs) keepLooked(id);
+  }, [id, theirs]);
 
   const write = () => {
     // The text box isn't there while an offer is being written.

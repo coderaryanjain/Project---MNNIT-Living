@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { readdir } from 'node:fs/promises';
 import bcrypt from 'bcrypt';
 import { listingForm, photo, startSite, until } from './helpers.js';
+import { Code } from '../src/models/Code.js';
 import { Conversation } from '../src/models/Conversation.js';
+import { Day } from '../src/models/Day.js';
 import { Feedback } from '../src/models/Feedback.js';
 import { Listing } from '../src/models/Listing.js';
 import { Message } from '../src/models/Message.js';
@@ -34,6 +36,8 @@ const report = (who, path, details = {}) =>
   who.post(`${path}/report`, { reason: 'scam', details: 'Asked me to pay first.', ...details });
 const openReports = async () => (await admin.get('/api/admin/reports')).body.items;
 const write = (who, path, text) => who.post(`${path}/messages`, { text, clientId: text });
+const firstChat = async (who) =>
+  `/api/conversations/${(await who.get('/api/conversations')).body.items[0].id}`;
 
 test('a report is stored, emailed, and only admins can read it', async () => {
   const answer = await report(buyer, `/api/listings/${listing.id}`);
@@ -207,6 +211,10 @@ test('deleting an account removes everything of theirs and leaves the chats read
   await write(buyer, `/api/listings/${guitar.id}`, 'Is it in tune?');
   await report(seller, `/api/people/${buyer.id}`);
   await report(buyer, `/api/people/${seller.id}`);
+  // A college address they never confirmed, and how many emails there were about them.
+  await seller.post('/api/me/college-email', { email: 'made.up.never@mnnit.ac.in' });
+  await write(seller, await firstChat(seller), 'Come and hear it');
+  await until(() => Day.exists({ by: seller.id }), 'an alert to be counted');
 
   assert.equal((await seller.del('/api/me', { password: 'wrong wrong' })).status, 400);
   assert.equal((await seller.del('/api/me', { password: 'open sesame' })).status, 200);
@@ -217,6 +225,8 @@ test('deleting an account removes everything of theirs and leaves the chats read
   assert.equal(await Listing.countDocuments({ seller: seller.id }), 0);
   assert.equal(await Save.countDocuments({ user: seller.id }), 0);
   assert.equal(await Save.countDocuments({ listing: guitar.id }), 0);
+  assert.equal(await Code.countDocuments({ user: seller.id }), 0);
+  assert.equal(await Day.countDocuments({ by: seller.id }), 0);
   const files = await readdir(site.photoDir);
   assert.equal(files.filter((file) => file.startsWith(guitar.photos[0].key)).length, 0);
   assert.equal(await Report.countDocuments({ target: seller.id }), 0);
@@ -226,7 +236,10 @@ test('deleting an account removes everything of theirs and leaves the chats read
   assert.equal(chat.other.name, 'Deleted account');
   assert.equal(chat.closed, 'deleted');
   const { messages } = (await buyer.get(`/api/conversations/${chat.id}`)).body;
-  assert.equal(messages[0].text, 'Is it in tune?');
+  assert.deepEqual(
+    messages.map(({ text }) => text),
+    ['Is it in tune?', 'Come and hear it'],
+  );
   const reply = await write(buyer, `/api/conversations/${chat.id}`, 'Hello?');
   assert.equal(reply.status, 403);
 

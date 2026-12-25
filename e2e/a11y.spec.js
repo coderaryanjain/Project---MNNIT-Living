@@ -1,13 +1,5 @@
-import { AxeBuilder } from '@axe-core/playwright';
-import { expect, post, test } from './site.js';
+import { expect, post, problems, test } from './site.js';
 import { tour } from './tour.js';
-
-async function problems(page) {
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  return violations
-    .filter(({ impact }) => ['serious', 'critical'].includes(impact))
-    .map(({ id, nodes }) => `${new URL(page.url()).pathname} ${id}: ${nodes[0].html}`);
-}
 
 for (const colorScheme of ['light', 'dark']) {
   test(`every page is free of serious problems, ${colorScheme}`, async ({ site, visit }) => {

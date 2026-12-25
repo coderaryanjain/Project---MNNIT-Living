@@ -21,6 +21,3 @@ export async function finishLater() {
   keepDraft('save-later', '');
   if (id) await put(`/listings/${id}/save`).catch(() => {});
 }
-
-// Only ever go back to a page of this site.
-export const safeNext = (next) => (/^\/(?![/\\])[^\s\\]*$/.test(next ?? '') ? next : '/');

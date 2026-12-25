@@ -1,0 +1,54 @@
+/* Only the letters on the button. */
+@font-face {
+  font-family: 'Google Sans';
+  src: url('../fonts/google-button.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+
+.google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid #747775;
+  border-radius: var(--radius);
+  background: #ffffff;
+  color: #1f1f1f;
+  font:
+    500 1.05rem/1.4 'Google Sans',
+    var(--font);
+  text-decoration: none;
+}
+
+.google:hover {
+  background: #f2f6fc;
+}
+
+[data-theme='dark'] .google {
+  border-color: #8e918f;
+  background: #131314;
+  color: #e3e3e3;
+}
+
+[data-theme='dark'] .google:hover {
+  background: #1e1f20;
+}
+
+.google-or {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-block: 20px 16px;
+  color: var(--muted);
+}
+
+.google-or::before,
+.google-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}

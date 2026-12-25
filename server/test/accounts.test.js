@@ -1,6 +1,6 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { startSite } from './helpers.js';
+import { startSite, until } from './helpers.js';
 import { Code } from '../src/models/Code.js';
 import { Session } from '../src/models/Session.js';
 import { User } from '../src/models/User.js';
@@ -198,12 +198,21 @@ test('resetting a password signs out every other device', async () => {
   assert.equal(old.status, 401);
 });
 
-test('resetting it while signed in keeps that browser signed in', async () => {
-  const browser = await join('still.here@example.com');
-  await browser.post('/api/auth/forgot', { email: 'still.here@example.com' });
-  const code = site.codeFor('still.here@example.com');
-  await browser.post('/api/auth/confirm', { code, password: 'a brand new one' });
-  assert.equal((await browser.get('/api/me')).body.user.email, 'still.here@example.com');
+test('resetting it while signed in ends every other session, but not for a moment this one', async () => {
+  const email = 'reset.here@example.com';
+  const browser = await join(email);
+  const elsewhere = site.visitor();
+  await elsewhere.post('/api/auth/signin', { email, password });
+  const [here, there] = [await site.tab(browser), await site.tab(elsewhere)];
+  await browser.post('/api/auth/forgot', { email });
+  const code = await until(() => site.codeFor(email), 'the code');
+  const answer = await browser.post('/api/auth/confirm', { code, password: 'another good one' });
+  assert.equal(answer.status, 200);
+  await until(() => there.socket.disconnected, 'the other browser to be cut off');
+  // A page that hears its session has ended loads itself again, in the middle of everything.
+  assert.equal(here.socket.connected, true);
+  assert.equal((await browser.get('/api/me')).body.user.email, email);
+  assert.equal((await elsewhere.get('/api/me')).body.user, null);
 });
 
 test('a name has to be something people can see', async () => {
@@ -239,6 +248,16 @@ test('a college address can be added later, once', async () => {
   });
   assert.equal(done.body.user.verified, true);
   assert.equal(done.body.user.email, 'later@example.com');
+
+  // Whoever has that inbox and tries to join hears of the account, but not all of its address.
+  await site.visitor().post('/api/auth/signup', {
+    name: 'Someone',
+    email: 'made.up.later@mnnit.ac.in',
+    password,
+  });
+  const { text } = site.mailTo('made.up.later@mnnit.ac.in').at(-1);
+  assert.match(text, /Sign in with l…r@example\.com/);
+  assert.doesNotMatch(text, /later@example\.com/);
 
   const other = await join('other@example.com');
   const taken = await other.post('/api/me/college-email', { email: 'made.up.later@mnnit.ac.in' });
@@ -308,6 +327,14 @@ test('session tokens and codes are never stored as they are', async () => {
   assert.equal(everything.includes(browser.jar.get('sid')), false);
   assert.equal(everything.includes(`"${site.codeFor('stored@example.com')}"`), false);
   assert.equal(everything.includes(password), false);
+});
+
+test('without its keys there is no trace of joining with Google', async () => {
+  const browser = site.visitor();
+  assert.equal((await browser.get('/api/me')).body.google, false);
+  for (const path of ['', '/callback', '/new']) {
+    assert.equal((await browser.get(`/api/auth/google${path}`)).status, 404, path);
+  }
 });
 
 test('the session cookie is locked down', async () => {

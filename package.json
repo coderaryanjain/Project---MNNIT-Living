@@ -23,8 +23,8 @@
     "samples:add": "node server/samples/run.js add",
     "samples:remove": "node server/samples/run.js remove",
     "test": "npm run test:api && npm run test:web",
-    "test:api": "node --test \"server/test/*.test.js\"",
-    "test:web": "npm run build && playwright test",
+    "test:api": "node scripts/fetch-mongodb.js && node --test \"server/test/*.test.js\"",
+    "test:web": "node scripts/fetch-mongodb.js && npm run build && playwright test",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write ."
   },

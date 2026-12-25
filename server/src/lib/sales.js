@@ -7,6 +7,7 @@ import { other, roleOf, tellChats } from './chats.js';
 import { freshUntil } from './dates.js';
 import { Problem } from './errors.js';
 import { tryNote } from './notes.js';
+import { saleOf } from './tally.js';
 import { personView, reviewView } from './views.js';
 
 const started = { 'last.at': { $ne: null } };
@@ -38,12 +39,19 @@ export async function changeStatus(site, listing, seller, status, buyerId) {
   if (await Conversation.exists(sold)) {
     throw new Problem(409, 'Someone has already said how it went, so this stays sold.');
   }
+  const promisedTo = listing.deal?.buyer;
+  const kept = chat && promisedTo?.equals(chat.buyer);
   await Listing.updateOne(
     { _id: listing._id },
     {
       status,
-      ...(status !== 'sold' && { freshUntil: freshUntil(listing) }),
-      ...(status !== 'reserved' && { $unset: { deal: 1 } }),
+      ...(status === 'sold'
+        ? whichSale(listing, kept ? listing.deal.price : listing.price)
+        : { freshUntil: freshUntil(listing) }),
+      $unset: {
+        ...(status !== 'reserved' && { deal: 1 }),
+        ...(status !== 'sold' && { soldAt: 1, soldFor: 1 }),
+      },
     },
   );
 
@@ -51,7 +59,6 @@ export async function changeStatus(site, listing, seller, status, buyerId) {
     const theirs = await Conversation.findOne({ listing: listing._id, buyer });
     if (theirs) await tryNote(site, theirs, seller, { text, says: `${seller.name} ${says}` });
   };
-  const promisedTo = listing.deal?.buyer;
   if (chat && !chat.soldAt) {
     await Conversation.updateOne({ _id: chat._id }, { soldAt: new Date() });
     await tell(
@@ -71,6 +78,10 @@ export async function changeStatus(site, listing, seller, status, buyerId) {
   }
   await tellChats(site, listing._id);
 }
+
+// Saying later who bought it doesn't change when that was, nor what was paid.
+const whichSale = (listing, paid) =>
+  listing.status === 'sold' ? saleOf(listing) : { soldAt: new Date(), soldFor: paid };
 
 async function chatWith(listing, buyer) {
   const chat =

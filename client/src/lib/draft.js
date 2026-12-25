@@ -9,7 +9,7 @@ const PREFIX = 'draft:';
 const ourKeys = () => Object.keys(sessionStorage).filter((key) => key.startsWith(PREFIX));
 
 // Browsers can switch storage off. Then nothing is kept, and everything else still works.
-function quietly(work, otherwise) {
+export function quietly(work, otherwise) {
   try {
     return work();
   } catch {

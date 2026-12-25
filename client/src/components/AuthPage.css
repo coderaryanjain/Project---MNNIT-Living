@@ -33,18 +33,6 @@
   font-weight: 600;
 }
 
-.auth-links .plain:disabled {
-  color: var(--muted);
-  text-decoration: none;
-}
-
-.code-input {
-  max-width: 13rem;
-  font-size: 1.75rem;
-  font-weight: 700;
-  letter-spacing: 0.22em;
-}
-
 @media (min-width: 1000px) {
   .auth {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);

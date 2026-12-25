@@ -53,7 +53,7 @@ export async function answerOffer(site, chat, reader, id, status) {
   // Of several answers at the same moment, only one finds the offer still open.
   const claim = await Message.updateOne(
     { _id: id, 'offer.status': 'open' },
-    { 'offer.status': status },
+    { 'offer.status': status, 'offer.answeredAt': new Date() },
   );
   if (!claim.modifiedCount) {
     if (status === 'accepted') {

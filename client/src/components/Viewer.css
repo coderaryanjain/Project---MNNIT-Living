@@ -1,0 +1,181 @@
+/* Always dark, whatever the theme, so nothing competes with the photo. */
+.viewer {
+  --above: 0px;
+  --beside: 0px;
+  --focus: #ffffff;
+
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #0b1513;
+  color: #ffffff;
+}
+
+.viewer::backdrop {
+  background: #0b1513;
+}
+
+/* A scrollbar that takes up room keeps it, so that the page behind doesn't move. The viewer can't
+   cover that, and what shows there is the colour of the page. */
+:root:has(.viewer[open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+  background: #0b1513;
+}
+
+.viewer-inside {
+  position: relative;
+  height: 100%;
+}
+
+.viewer-strip {
+  display: flex;
+  height: 100%;
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  /* The browser moves from one to the next. The rest is done in closeUp.js. */
+  touch-action: pan-x;
+  user-select: none;
+}
+
+.viewer-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.viewer-strip:focus-visible {
+  outline: none;
+}
+
+/* On top of the buttons, which would interrupt it. */
+.viewer-inside:has(.viewer-strip:focus-visible)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--focus);
+  pointer-events: none;
+}
+
+.viewer-strip li {
+  display: grid;
+  flex: 0 0 100%;
+  place-items: center;
+  overflow: clip;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+.viewer-strip img {
+  width: min(100vw - 2 * var(--beside), (100dvh - 2 * var(--above)) * var(--shape), var(--most));
+  max-width: none;
+  height: auto;
+  aspect-ratio: var(--shape);
+  background-size: 100% 100%;
+  cursor: zoom-in;
+}
+
+.viewer-close-up .viewer-strip {
+  overflow: hidden;
+  touch-action: none;
+}
+
+.viewer-close-up img {
+  cursor: grab;
+}
+
+.viewer-close-up img:active {
+  cursor: grabbing;
+}
+
+.viewer-count,
+.viewer-tool {
+  display: grid;
+  place-items: center;
+  min-width: 48px;
+  height: 48px;
+  background: rgb(11 21 19 / 0.8);
+  color: #ffffff;
+}
+
+.viewer-count {
+  position: absolute;
+  top: env(safe-area-inset-top);
+  left: env(safe-area-inset-left);
+  padding-inline: 16px;
+  font-weight: 600;
+}
+
+.viewer-tools {
+  position: absolute;
+  top: env(safe-area-inset-top);
+  right: env(safe-area-inset-right);
+  display: flex;
+}
+
+.viewer-tool:hover {
+  background: #20332e;
+}
+
+.viewer-tool:focus-visible {
+  outline-offset: -4px;
+}
+
+.viewer-tool[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.35;
+}
+
+.viewer-previous,
+.viewer-next {
+  position: absolute;
+  bottom: env(safe-area-inset-bottom);
+}
+
+.viewer-previous {
+  left: env(safe-area-inset-left);
+}
+
+.viewer-next {
+  right: env(safe-area-inset-right);
+}
+
+@media (min-width: 760px) {
+  .viewer {
+    --beside: 72px;
+  }
+
+  .viewer-previous,
+  .viewer-next {
+    top: calc(50% - 36px);
+    bottom: auto;
+    width: 56px;
+    height: 72px;
+  }
+}
+
+@media (min-width: 760px) and (min-height: 600px) {
+  .viewer {
+    --above: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .viewer[open] {
+    animation: viewer-in 0.16s ease-out;
+  }
+
+  .viewer-strip img {
+    transition: transform 0.2s ease-out;
+  }
+}
+
+@keyframes viewer-in {
+  from {
+    opacity: 0;
+  }
+}

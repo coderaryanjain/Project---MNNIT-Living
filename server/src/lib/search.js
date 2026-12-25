@@ -41,13 +41,16 @@ function stem(word) {
 
 const synonyms = new Map(sameThing.flatMap((group) => group.map((word) => [stem(word), group])));
 
-export function searchText({ title, description, category, spot }) {
-  const place = findSpot(spot);
-  const words = split(
-    [title, description, categoryName(category), place?.tag, place?.name].join(' '),
-  );
+// The words in a text and the other names for them, ready for `matching`.
+export function wordsIn(text) {
+  const words = split(text);
   const others = words.flatMap((word) => synonyms.get(stem(word)) ?? []);
   return ` ${[...new Set([...words, ...others])].join(' ')}`;
+}
+
+export function searchText({ title, description, category, spot }) {
+  const place = findSpot(spot);
+  return wordsIn([title, description, categoryName(category), place?.tag, place?.name].join(' '));
 }
 
 // Every word typed has to start a word in the listing, so "cyc" finds cycles.

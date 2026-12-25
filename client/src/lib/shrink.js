@@ -19,11 +19,7 @@ export async function shrink(file) {
   pen.imageSmoothingQuality = 'high';
   pen.drawImage(picture, 0, 0, canvas.width, canvas.height);
   picture.close();
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error('That photo didn’t work. Try another.'))),
-      'image/jpeg',
-      0.86,
-    );
-  });
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.86));
+  if (!blob) throw new Error('That photo didn’t work. Try another.');
+  return { blob, width: canvas.width, height: canvas.height };
 }

@@ -1,11 +1,14 @@
 import { Router } from 'express';
 import { isAdmin } from '../lib/admins.js';
+import { findPhoto, removePhoto } from '../lib/chatPhotos.js';
 import { tellChats } from '../lib/chats.js';
 import { notFound, Problem } from '../lib/errors.js';
 import { checkId } from '../lib/ids.js';
+import { misses, numbers } from '../lib/numbers.js';
 import { closeSessions } from '../lib/sessions.js';
 import { reportView } from '../lib/views.js';
 import { Listing } from '../models/Listing.js';
+import { Message } from '../models/Message.js';
 import { Report } from '../models/Report.js';
 import { Review } from '../models/Review.js';
 import { User } from '../models/User.js';
@@ -31,12 +34,17 @@ export function adminRoutes(site) {
       ...(await Listing.find(about)),
       ...(await Wanted.find(about)),
       ...(await Review.find({ ...about, removed: false })),
+      ...(await Message.find({ ...about, photo: { $exists: true } })),
     ];
     const byId = new Map(targets.map((target) => [String(target._id), target]));
     res.json({
-      items: reports.map((report) => reportView(report, byId.get(String(report.target)))),
+      items: reports.map((report) => reportView(site, report, byId.get(String(report.target)))),
       off: await whatIsOff(),
     });
+  });
+
+  router.get('/numbers', async (req, res) => {
+    res.json({ numbers: await numbers(), missed: await misses() });
   });
 
   router.post('/reports/:id/close', async (req, res) => {
@@ -53,6 +61,14 @@ export function adminRoutes(site) {
   router.delete('/reviews/:id', async (req, res) => {
     const review = await Review.findByIdAndUpdate(req.params.id, { removed: true });
     if (!review) throw notFound('review');
+    res.json({ removed: true });
+  });
+
+  router.delete('/photos/:id', async (req, res) => {
+    const { id } = req.params;
+    // Only one that somebody has reported. The rest of what's in their chats is their business.
+    if (!(await Report.exists({ kind: 'photo', target: id }))) throw notFound('photo');
+    await removePhoto(site, await findPhoto({ _id: id }));
     res.json({ removed: true });
   });
 

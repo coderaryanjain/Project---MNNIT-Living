@@ -65,34 +65,141 @@ test('on a shared computer the next person finds nothing of the last one', async
   await nothingLeft();
 });
 
-test('Back after signing out shows nothing of the last person', async ({ site, playwright }) => {
-  // Browsers keep a page for a while after leaving it. The one the tests use has that switched off.
-  const browser = await playwright.chromium.launch({
-    channel: 'chrome',
-    ignoreDefaultArgs: ['--disable-back-forward-cache'],
+// A page that is left while it's opening the browser's storage for the first time can keep the next
+// one from ever getting an answer.
+const goSilent = () => {
+  IDBFactory.prototype.open = () => ({});
+};
+
+test('when the browser’s storage never answers, everything goes on without it', async ({
+  site,
+  visit,
+}) => {
+  const email = 'no.answer@example.com';
+  const page = await visit('/me/settings', await member(site, email), {
+    before: (tab) => tab.addInitScript(goSilent),
   });
-  const email = 'went.back@example.com';
-  const person = await member(site, email);
-  const context = await browser.newContext({ baseURL: site.url });
-  await context.addCookies([{ name: 'sid', value: person.jar.get('sid'), url: site.url }]);
-  const page = await context.newPage();
-  await page.goto('/me/listings');
-  await page.goto('/me/settings');
-  await expect(page.getByText(email)).toBeVisible();
+  const done = page.waitForResponse('**/api/auth/signout');
+  const left = page.waitForRequest(`${site.url}/`);
   await page.getByRole('button', { name: 'Sign out' }).last().click();
+  await done;
+  const from = Date.now();
+  await left;
+  expect(Date.now() - from).toBeLessThan(2500);
   await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
 
-  for (let i = 0; i < 2; i += 1) {
-    await page.evaluate(() => window.history.back());
-    for (let look = 0; look < 10; look += 1) {
-      await page.waitForTimeout(80);
-      expect(await page.getByText(email).isVisible()).toBe(false);
-      expect(await page.getByRole('button', { name: 'Priya' }).isVisible()).toBe(false);
-    }
-    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
-  }
-  await browser.close();
+  await signIn(page, email);
+  await page.goto('/sell');
+  await fillIn(page, 'Goes up all the same');
+  await putItUp(page).click();
+  await expect(page.locator('.listing-title')).toHaveText('Goes up all the same');
 });
+
+test('a draft that could not be cleared then never shows up for the next person', async ({
+  site,
+  visit,
+}) => {
+  await member(site, 'left.behind@example.com');
+  await member(site, 'comes.next@example.com', 'Kabir Anand');
+  const page = await visit('/sell', null, {
+    before: (tab) => tab.addInitScript(`if (sessionStorage.silent) (${goSilent})()`),
+  });
+  // Written before signing in, so nothing says whose it is.
+  await fillIn(page, 'Hers, not his');
+  await page.reload();
+  await expect(title(page)).toHaveValue('Hers, not his');
+  await page.evaluate(() => (sessionStorage.silent = 'yes'));
+  await signIn(page, 'left.behind@example.com');
+  await page.getByRole('button', { name: 'Priya' }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+  await page.evaluate(() => delete sessionStorage.silent);
+
+  const nothingLeft = async () => {
+    await page.goto('/sell');
+    await expect(title(page)).toHaveValue('');
+    await expect(thumbs(page)).toHaveCount(0);
+  };
+  await nothingLeft();
+  await signIn(page, 'comes.next@example.com');
+  await nothingLeft();
+  // His own are kept as ever.
+  await title(page).fill('His own');
+  await page.reload();
+  await expect(title(page)).toHaveValue('His own');
+});
+
+// Browsers keep a page as it was for a while after leaving it, and when that's gone they may still
+// have what the server sent. The browser the tests use has the first switched off.
+for (const [kept, ignoreDefaultArgs] of [
+  ['as they were', ['--disable-back-forward-cache']],
+  ['only as they were sent', []],
+]) {
+  const open = (playwright) => playwright.chromium.launch({ channel: 'chrome', ignoreDefaultArgs });
+
+  test(`Back after signing out shows nothing of the last person, with pages kept ${kept}`, async ({
+    site,
+    playwright,
+  }) => {
+    const browser = await open(playwright);
+    const email = `went.back.${ignoreDefaultArgs.length}@example.com`;
+    const person = await member(site, email);
+    const context = await browser.newContext({ baseURL: site.url });
+    await context.addCookies([{ name: 'sid', value: person.jar.get('sid'), url: site.url }]);
+    const page = await context.newPage();
+    // Looks at every frame, because it may only be there for a moment.
+    const seen = [];
+    await page.exposeFunction('saw', (what) => seen.push(what));
+    await page.addInitScript(() => {
+      const look = () => {
+        const text = document.body?.innerText ?? '';
+        if (document.body?.checkVisibility() && /Priya|went\.back/.test(text)) window.saw(text);
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await page.goto('/me/listings');
+    await page.goto('/me/settings');
+    await expect(page.getByText(email).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Sign out' }).last().click();
+    await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+
+    for (let i = 0; i < 2; i += 1) {
+      seen.length = 0;
+      await page.evaluate(() => window.history.back());
+      await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+      await page.waitForTimeout(400);
+      expect(seen).toEqual([]);
+    }
+    await browser.close();
+  });
+
+  test(`Back after signing in with Google shows the site signed in, with pages kept ${kept}`, async ({
+    site,
+    playwright,
+  }) => {
+    const browser = await open(playwright);
+    const email = `back.from.google.${ignoreDefaultArgs.length}@example.com`;
+    await member(site, email);
+    const listing = await post(await site.person({ name: 'Rohan' }), { title: 'Kept page' });
+    const page = await (await browser.newContext({ baseURL: site.url })).newPage();
+    await page.goto(`/item/${listing.id}`);
+    await page.getByLabel('Message Rohan').fill('Before I left');
+    await page.goto('/signin');
+    site.google.be({ email });
+    await page.getByRole('link', { name: 'Continue with Google' }).click();
+    await page.getByRole('link', { name: 'Yes, go on' }).click();
+    const account = page.locator('.top-nav').getByRole('button', { name: 'Priya' });
+    await expect(account).toBeVisible();
+
+    // Past Google and the sign-in page, to the one from before.
+    await page.evaluate(() => window.history.go(-3));
+    await expect(page).toHaveURL(`/item/${listing.id}`);
+    await expect(account).toBeVisible();
+    await expect(page.getByLabel('Message Rohan')).toHaveValue('Before I left');
+    await browser.close();
+  });
+}
 
 test('a session ended from elsewhere takes the half-written listing off the screen, not away', async ({
   site,
@@ -230,6 +337,32 @@ test('someone who leaves while it is being sent is not pulled back', async ({ si
   await expect(page.getByText('It’s up.')).toBeVisible();
   await page.waitForTimeout(300);
   await expect(page).toHaveURL('/inbox');
+});
+
+test('someone who left hears that it didn’t arrive, and has time to read it', async ({
+  site,
+  visit,
+}) => {
+  const page = await visit('/sell', await site.person(), { before: (tab) => tab.clock.install() });
+  await fillIn(page, 'Left behind');
+  let fail;
+  const held = new Promise((resolve) => (fail = resolve));
+  await page.route('**/api/listings', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    await held;
+    return route.abort('connectionfailed');
+  });
+  await putItUp(page).click();
+  await page.locator('.top-nav').getByRole('link', { name: 'Inbox' }).click();
+  await expect(page).toHaveURL('/inbox');
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  fail();
+  const line = page.getByText('“Left behind” didn’t go through. Can’t reach the site.');
+  await expect(line).toBeVisible();
+  await page.clock.runFor(7000);
+  await expect(line).toBeVisible();
+  await page.clock.runFor(5000);
+  await expect(line).toBeHidden();
 });
 
 test('a correction made after a lost answer still counts', async ({ site, visit }) => {

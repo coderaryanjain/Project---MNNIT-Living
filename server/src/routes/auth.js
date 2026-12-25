@@ -2,12 +2,16 @@ import bcrypt from 'bcrypt';
 import { Router } from 'express';
 import { z } from 'zod';
 import { COLLEGE_DOMAIN, isCollegeEmail } from '../../../shared/limits.js';
+import { addAccount, ALREADY, badge, tripsOf } from '../lib/accounts.js';
 import { findCode, pendingCode, resendCode, spendCode, startCode } from '../lib/codes.js';
+import { clearCookie } from '../lib/cookies.js';
 import { Problem } from '../lib/errors.js';
 import { code, email, name, password, read } from '../lib/inputs.js';
 import { closeSession, closeSessions, openSession } from '../lib/sessions.js';
 import { meView } from '../lib/views.js';
+import { Trip } from '../models/Trip.js';
 import { User } from '../models/User.js';
+import { googleRoutes } from './google.js';
 
 const joinForm = z.object({ name, email, password });
 const signInForm = z.object({
@@ -21,10 +25,15 @@ export function authRoutes(site) {
 
   router.post('/signout', async (req, res) => {
     await closeSession(site, req, res);
+    // Nor does whoever comes next see who was about to join, or where a code was sent.
+    await Trip.deleteMany(tripsOf(req));
+    for (const name of ['trip', 'pending']) clearCookie(res, config, name);
     res.json({ ok: true });
   });
 
   router.use((req, res, next) => (req.method === 'GET' ? next() : limits.address(req, res, next)));
+
+  if (site.google) router.use('/google', googleRoutes(site));
 
   // Compared against when there is no such account, so both cases take equally long.
   const nobody = bcrypt.hash('nobody has this password', config.hashRounds);
@@ -72,14 +81,14 @@ export function authRoutes(site) {
   router.post('/confirm', async (req, res) => {
     const found = await findCode(req);
     const { purpose } = found.record;
+    if (!finish[purpose]) throw new Problem(410, 'Start again to get a new code.');
     const form = read(
       purpose === 'reset' ? z.object({ code, password }) : z.object({ code }),
       req.body,
     );
     await spendCode(site, res, found, form.code);
-    const user = await finish[purpose](site, found.record, form);
-    // The other two are for someone who is signed in already.
-    if (['signup', 'reset'].includes(purpose)) await openSession(site, res, user);
+    const user = await finish[purpose](site, found.record, form, req);
+    if (!req.user?._id.equals(user._id)) await openSession(site, res, user);
     res.json({ purpose, user: meView(user, config) });
   });
 
@@ -89,36 +98,37 @@ export function authRoutes(site) {
 const finish = {
   signup: (site, { name, email, passwordHash }) =>
     refuseTaken('That address already has an account. Sign in instead.', () =>
-      User.create({
-        name,
-        email,
-        passwordHash,
-        ...(isCollegeEmail(email) && { collegeEmail: email }),
-      }),
+      addAccount({ name, email, passwordHash }),
     ),
 
-  async reset(site, { email }, { password }) {
+  async reset(site, { email }, { password }, { user: reader, session }) {
     const passwordHash = await bcrypt.hash(password, site.config.hashRounds);
     const user = await User.findOneAndUpdate(
       { email },
-      { passwordHash },
+      { passwordHash, $unset: { googleEmail: 1 } },
       { returnDocument: 'after' },
     );
     if (!user || user.suspended) throw new Problem(403, 'That account can’t be used right now.');
-    await closeSessions(site, user._id);
+    // Not this browser's own. Its page would think it had been signed out from elsewhere.
+    await closeSessions(site, user._id, reader?._id.equals(user._id) ? session._id : undefined);
     return user;
   },
 
-  college: (site, { user, email }) =>
-    refuseTaken('That college address is on another account.', () =>
-      User.findByIdAndUpdate(user, { collegeEmail: email }, { returnDocument: 'after' }),
-    ),
+  async college(site, { user, email }) {
+    const verified = await refuseTaken('That college address is on another account.', () =>
+      User.findOneAndUpdate({ _id: user, collegeEmail: null }, badge(email), {
+        returnDocument: 'after',
+      }),
+    );
+    if (!verified) throw new Problem(409, ALREADY);
+    return verified;
+  },
 
   async email(site, { user, email }) {
     const before = await User.findById(user);
-    const badge = isCollegeEmail(email) && !before.collegeEmail && { collegeEmail: email };
+    const earned = isCollegeEmail(email) && !before.collegeEmail && badge(email);
     await refuseTaken('That address already has an account.', () =>
-      User.updateOne({ _id: user }, { email, ...badge }),
+      User.updateOne({ _id: user }, { email, ...earned }),
     );
     site.afterwards(site.mail.emailChanged(before.email, email));
     return User.findById(user);

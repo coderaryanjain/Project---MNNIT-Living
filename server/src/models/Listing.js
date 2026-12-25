@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import { Schema, model } from 'mongoose';
 import { freshUntil } from '../lib/dates.js';
 import { searchText } from '../lib/search.js';
@@ -20,6 +21,9 @@ const schema = new Schema(
     photos: [{ _id: false, key: String, width: Number, height: Number, color: String }],
     status: { type: String, enum: ['available', 'reserved', 'sold'], default: 'available' },
     deal,
+    // When it was sold, and what was paid as far as the site knows. Older sales don't have either.
+    soldAt: Date,
+    soldFor: Number,
     freshUntil: {
       type: Date,
       default() {
@@ -46,5 +50,20 @@ schema.index(
 schema.pre('save', function () {
   this.search = searchText(this);
 });
+
+// For whoever keeps something about them in memory. It says so whichever way one was changed.
+const changes = new EventEmitter();
+export const whenListingsChange = (listener) => changes.on('change', listener);
+for (const how of [
+  'save',
+  'insertMany',
+  'updateOne',
+  'updateMany',
+  'findOneAndUpdate',
+  'deleteOne',
+  'deleteMany',
+]) {
+  schema.post(how, () => changes.emit('change'));
+}
 
 export const Listing = model('Listing', schema);

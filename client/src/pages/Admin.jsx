@@ -2,6 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { reasonName } from '../../../shared/reasons.js';
 import { NotHere } from '../components/NotHere.jsx';
+import { Numbers } from '../components/Numbers.jsx';
 import { Trouble } from '../components/Trouble.jsx';
 import { api, del, post, put } from '../lib/api.js';
 import { cache } from '../lib/cache.js';
@@ -11,43 +12,56 @@ import { say } from '../lib/toast.js';
 import './Admin.css';
 
 export default function Admin() {
-  useTitle('Reports');
+  useTitle('Reports and numbers');
   const { data, error, refetch } = useQuery({
     queryKey: ['reports'],
     queryFn: () => api('/admin/reports'),
   });
   if (error?.status === 404) return <NotHere />;
   return (
-    <div className="wrap reports">
-      <h1 className="title">Reports</h1>
-      {error && <Trouble error={error} retry={refetch} />}
-      {data?.items.length === 0 && <p>Nothing open.</p>}
-      <ul>
-        {data?.items.map((report) => (
-          <li key={report.id}>
-            <Report report={report} />
-          </li>
-        ))}
-      </ul>
-      {data?.off.length > 0 && (
-        <section aria-labelledby="off">
-          <h2 id="off" className="subtitle">
-            Hidden or suspended
-          </h2>
-          <ul>
-            {data.off.map((item) => (
-              <li key={item.id}>
-                <Off item={item} />
-              </li>
-            ))}
-          </ul>
-        </section>
+    <div className="wrap admin">
+      <div className="reports">
+        <h1 className="title">Reports</h1>
+        {error && <Trouble error={error} retry={refetch} />}
+        {data?.items.length === 0 && <p>Nothing open.</p>}
+        <ul>
+          {data?.items.map((report) => (
+            <li key={report.id}>
+              <Report report={report} />
+            </li>
+          ))}
+        </ul>
+        {data?.off.length > 0 && (
+          <section aria-labelledby="off">
+            <h2 id="off" className="subtitle">
+              Hidden or suspended
+            </h2>
+            <ul>
+              {data.off.map((item) => (
+                <li key={item.id}>
+                  <Off item={item} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+      {data && (
+        <div className="admin-numbers">
+          <Numbers />
+        </div>
       )}
     </div>
   );
 }
 
-const names = { listing: 'listing', person: 'person', wanted: 'wanted post', review: 'review' };
+const names = {
+  listing: 'listing',
+  person: 'person',
+  wanted: 'wanted post',
+  review: 'review',
+  photo: 'photo',
+};
 const places = {
   listing: (id) => `/item/${id}`,
   person: (id) => `/people/${id}`,
@@ -92,6 +106,7 @@ function Off({ item: { kind, id, title } }) {
 
 function Report({ report }) {
   const { id, kind, title, reason, details, at, reporter, about, targetId, gone, hidden } = report;
+  const { photo } = report;
   const button = useAct();
   const target = hiding(kind, targetId);
   const person = suspending(about.id);
@@ -111,8 +126,19 @@ function Report({ report }) {
         </span>
       </p>
       {details && <p className="report-details">{details}</p>}
+      {photo && (
+        <img
+          className="report-photo"
+          src={photo.medium}
+          width={photo.width}
+          height={photo.height}
+          alt={`The photo ${about.name} sent`}
+        />
+      )}
       <div className="report-actions">
-        {kind === 'review' && !gone && button('Remove it', del, `/admin/reviews/${targetId}`)}
+        {['review', 'photo'].includes(kind) &&
+          !gone &&
+          button('Remove it', del, `/admin/${kind}s/${targetId}`)}
         {['listing', 'wanted'].includes(kind) &&
           !gone &&
           (hidden ? button('Show it again', del, target) : button('Hide it', put, target))}

@@ -15,23 +15,28 @@ import './ReportButton.css';
 export function ReportButton({ path, what, className = 'plain' }) {
   const [open, setOpen] = useState(false);
   const gate = useGate();
-  const close = () => setOpen(false);
   return (
     <>
       <button type="button" className={className} onClick={() => gate(() => setOpen(true))}>
         <Icon name="flag" size={20} />
         Report
       </button>
-      <Dialog open={open} onClose={close} title={`Report ${what}`}>
-        <ReportForm
-          path={path}
-          done={() => {
-            close();
-            say('Thanks. We’ll look at it.');
-          }}
-        />
-      </Dialog>
+      <ReportDialog path={path} what={what} open={open} onClose={() => setOpen(false)} />
     </>
+  );
+}
+
+export function ReportDialog({ path, what, open, onClose }) {
+  return (
+    <Dialog open={open} onClose={onClose} title={`Report ${what}`}>
+      <ReportForm
+        path={path}
+        done={() => {
+          onClose();
+          say('Thanks. We’ll look at it.');
+        }}
+      />
+    </Dialog>
   );
 }
 

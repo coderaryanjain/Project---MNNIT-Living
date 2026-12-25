@@ -230,6 +230,78 @@ test('a message that failed is still there after a reload', async ({ site, visit
   await expect(line(hers, 'Kept for later')).toHaveCount(1);
 });
 
+// Holds back a chat's first answer, as a slow line would. The server has put it together by then.
+async function slowly(page, path) {
+  let arrive;
+  let read;
+  const held = new Promise((resolve) => (arrive = resolve));
+  const asked = new Promise((resolve) => (read = resolve));
+  await page.route(
+    `**/api/conversations${path.slice(6)}`,
+    async (route) => {
+      const response = await route.fetch();
+      read();
+      await held;
+      return route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  return { arrive, asked };
+}
+
+for (const [what, leaves] of [
+  ['a message that comes in while the chat is still opening is in it', false],
+  ['so it is for someone who leaves meanwhile and comes back', true],
+]) {
+  test(what, async ({ site, visit }) => {
+    const { seller, buyer, path } = await meet(site);
+    const page = await visit('/inbox', buyer);
+    const { arrive, asked } = await slowly(page, path);
+    await page.locator('.row').click();
+    await asked;
+    if (leaves) await page.locator('.top-nav').getByRole('link', { name: 'Inbox' }).click();
+    await seller.post(`/api/conversations${path.slice(6)}/messages`, {
+      text: 'Come at five',
+      clientId: 'early',
+    });
+    await expect(page.locator('.row-last')).toContainText('Come at five');
+    const arrived = page.waitForResponse(`**/api/conversations${path.slice(6)}`);
+    arrive();
+    await arrived;
+    if (leaves) await page.locator('.row').click();
+    await expect(line(page, 'Is this still available?')).toBeVisible();
+    await expect(line(page, 'Come at five')).toHaveCount(1);
+  });
+}
+
+test('so is one from before the page was live', async ({ site, visit }) => {
+  const { seller, buyer, path } = await meet(site);
+  let connect;
+  const later = new Promise((resolve) => (connect = resolve));
+  let chat;
+  const page = await visit(path, buyer, {
+    before: async (tab) => {
+      chat = await slowly(tab, path);
+      await tab.route('**/socket.io/**', async (route) => {
+        await later;
+        return route.continue();
+      });
+    },
+  });
+  await chat.asked;
+  await seller.post(`/api/conversations${path.slice(6)}/messages`, {
+    text: 'Come at five',
+    clientId: 'early',
+  });
+  const live = page.waitForEvent('websocket');
+  connect();
+  await live;
+  await page.waitForTimeout(300);
+  chat.arrive();
+  await expect(line(page, 'Is this still available?')).toBeVisible();
+  await expect(line(page, 'Come at five')).toHaveCount(1);
+});
+
 test('a chat someone is looking at stays read', async ({ site, visit }) => {
   const { seller, buyer, path } = await meet(site);
   const his = await visit(path, seller);
@@ -301,10 +373,10 @@ test('a chat that opens late leaves the cursor where someone is typing', async (
     return route.continue();
   });
   await his.goto(path);
-  await his.getByRole('searchbox').click();
+  await his.getByRole('combobox').click();
   await his.keyboard.type('kettle');
   await expect(his.locator('.composer textarea')).toBeVisible();
-  await expect(his.getByRole('searchbox')).toBeFocused();
+  await expect(his.getByRole('combobox')).toBeFocused();
 });
 
 test('after a first message the cursor goes to the chat once, not again and again', async ({
@@ -317,10 +389,10 @@ test('after a first message the cursor goes to the chat once, not again and agai
   await page.getByLabel('Message Rohan').fill('Hi');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Open the chat' })).toBeFocused();
-  await page.getByRole('searchbox').click();
+  await page.getByRole('combobox').click();
   await seller.post(`/api/listings/${listing.id}/status`, { status: 'reserved' });
   await expect(page.locator('.gallery .stamp')).toHaveText('Reserved');
-  await expect(page.getByRole('searchbox')).toBeFocused();
+  await expect(page.getByRole('combobox')).toBeFocused();
 });
 
 test('blocking closes the chat both ways until it is lifted', async ({ site, visit }) => {

@@ -26,10 +26,24 @@ export async function until(check, what = 'something') {
   throw new Error(`Gave up waiting for ${what}`);
 }
 
+// A slow computer may need this long for each step, with many of them starting at once.
+const PATIENCE = 60_000;
+
 // A whole site on its own port with its own empty database. Emails land in `outbox`.
-export async function startSite(overrides = {}) {
-  const mongo = await MongoMemoryServer.create({ instance: { launchTimeout: 60_000 } });
-  await connect(mongo.getUri('test'));
+export async function startSite(overrides) {
+  const mongo = await MongoMemoryServer.create({ instance: { launchTimeout: PATIENCE } });
+  try {
+    return await siteWith(mongo, overrides);
+  } catch (error) {
+    // Left running, it would keep the tests from ever ending, and from saying what went wrong.
+    await disconnect();
+    await mongo.stop();
+    throw error;
+  }
+}
+
+async function siteWith(mongo, overrides) {
+  await connect(mongo.getUri('test'), PATIENCE);
   const folder = await mkdtemp(join(tmpdir(), 'mnnit-living-'));
   const photoDir = join(folder, 'photos');
   const clientDir = join(folder, 'client');
@@ -149,10 +163,11 @@ async function buildTinyClient(folder) {
 export function visitor(url) {
   const jar = new Map();
 
-  async function call(method, path, body, headers = {}) {
+  async function call(method, path, body, headers = {}, signal) {
     const isForm = body instanceof FormData;
     const response = await fetch(url + path, {
       method,
+      signal,
       redirect: 'manual',
       headers: {
         ...(jar.size && { cookie: [...jar].map((pair) => pair.join('=')).join('; ') }),
@@ -179,7 +194,7 @@ export function visitor(url) {
   return {
     jar,
     get: (path, headers) => call('GET', path, undefined, headers),
-    post: (path, body, headers) => call('POST', path, body, headers),
+    post: (path, body, headers, signal) => call('POST', path, body, headers, signal),
     patch: (path, body, headers) => call('PATCH', path, body, headers),
     put: (path, body, headers) => call('PUT', path, body, headers),
     del: (path, body, headers) => call('DELETE', path, body, headers),
