@@ -18,3 +18,11 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+      # What the browser tests recorded about a failure, to look at with "npx playwright show-trace".
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: test-results
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
