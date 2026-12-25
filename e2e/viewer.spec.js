@@ -149,20 +149,32 @@ test('by touch: swipe, double tap, pinch, turn the phone, and go Back', async ({
     hasTouch: true,
   });
   const hand = await page.context().newCDPSession(page);
-  const touch = (type, ...points) =>
+  const touchAt = (at, type, ...points) =>
     hand.send('Input.dispatchTouchEvent', {
       type,
       touchPoints: points.map(([x, y], id) => ({ x, y, id })),
+      timestamp: at / 1000,
     });
+  const touch = (...what) => touchAt(Date.now(), ...what);
+  // On a real screen every touch comes with the moment it was made. That way two quick taps stay
+  // two quick taps, however slow the computer is.
+  const tap = (point, at = Date.now()) =>
+    Promise.all([touchAt(at, 'touchStart', point), touchAt(at + 50, 'touchEnd')]);
+  const tapTwice = async (one, two = one) => {
+    const at = Date.now();
+    await tap(one, at);
+    await tap(two, at + 150);
+  };
   await inGallery(page, 1).waitFor();
   await page.evaluate(() => window.scrollTo(0, 80));
   await expect.poll(async () => (await where(page)).down).toBe(80);
   const before = await where(page);
 
   // A double tap opens it too. Its second half would land beside the photo and mustn't close it.
-  await page.touchscreen.tap(200, 100);
+  const opening = Date.now();
+  await tap([200, 100], opening);
   await viewer(page).waitFor();
-  await page.touchscreen.tap(200, 100);
+  await tap([200, 100], opening + 150);
   await settled(page);
 
   await touch('touchStart', [320, 420]);
@@ -174,22 +186,21 @@ test('by touch: swipe, double tap, pinch, turn the phone, and go Back', async ({
   await expect(count(page)).toContainText('2 / 3');
 
   // One tap does nothing. Two in the same place look closer, and two more step back.
-  await page.touchscreen.tap(200, 430);
+  await tap([200, 430]);
   await page.waitForTimeout(450);
   await zoomedTo(page, 1, 1);
-  await page.touchscreen.tap(200, 430);
-  await page.touchscreen.tap(203, 433);
+  await tapTwice([200, 430], [203, 433]);
   await zoomedTo(page, 1, 2.5);
   const closer = await large(page, 1).boundingBox();
   // Now a finger moves the photo instead of going to the next.
-  await touch('touchStart', [250, 420]);
-  for (const x of [240, 220, 200, 170]) await touch('touchMove', [x, 420]);
-  await touch('touchEnd');
+  let at = Date.now();
+  await touchAt(at, 'touchStart', [250, 420]);
+  for (const x of [240, 220, 200, 170]) await touchAt((at += 15), 'touchMove', [x, 420]);
+  await touchAt(at + 15, 'touchEnd');
   expect((await large(page, 1).boundingBox()).x).toBeCloseTo(closer.x - 80, 0);
   await expect(count(page)).toContainText('2 / 3');
   await page.waitForTimeout(400);
-  await page.touchscreen.tap(200, 430);
-  await page.touchscreen.tap(200, 430);
+  await tapTwice([200, 430]);
   await zoomedTo(page, 1, 1);
 
   // Two fingers, 100 apart and then 300.
@@ -218,7 +229,7 @@ test('by touch: swipe, double tap, pinch, turn the phone, and go Back', async ({
   await expect.poll(() => where(page)).toEqual(before);
 
   // It's still open after a reload, and closing it then doesn't lead away either.
-  await page.touchscreen.tap(200, 200);
+  await tap([200, 200]);
   await settled(page);
   await page.reload();
   await settled(page);
