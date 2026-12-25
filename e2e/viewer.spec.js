@@ -39,12 +39,12 @@ test('by mouse: open, look closer, drag, step back, go on, and close beside the 
   await expect.poll(async () => (await where(page)).down).toBe(60);
   const before = await where(page);
 
+  // On Windows and Linux the page's scrollbar keeps its room, so the viewer is narrower than the
+  // window, and what shows beside it has to be dark as well. On a Mac it's made to be narrower.
+  await page.locator('.viewer').evaluate((dialog) => (dialog.style.width = 'calc(100% - 15px)'));
   await inGallery(page, 1).click();
   await settled(page);
-  // On Windows and Linux the page's scrollbar keeps its room, so that has to be dark as well, and
-  // the viewer is narrower than the window. On a Mac it's only like that when it's made to be.
   await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(11, 21, 19)');
-  await viewer(page).evaluate((dialog) => (dialog.style.width = 'calc(100% - 15px)'));
   await expect(count(page)).toContainText('1 / 3');
   await expect(large(page, 0)).toHaveAttribute('src', /-l\.webp$/);
   await expect.poll(() => large(page, 0).evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
