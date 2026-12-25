@@ -101,6 +101,7 @@ async function setOut(site) {
       `/inbox/${body.conversation}`,
       `/inbox/${asking.body.conversation}`,
       `/people/${seller.id}`,
+      `/people/${admin.id}`,
       '/me/listings',
       '/me/saved',
       '/me/settings',

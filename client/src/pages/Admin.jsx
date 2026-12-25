@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { reasonName } from '../../../shared/reasons.js';
 import { NotHere } from '../components/NotHere.jsx';
 import { Numbers } from '../components/Numbers.jsx';
+import { Name } from '../components/Person.jsx';
 import { Trouble } from '../components/Trouble.jsx';
 import { api, del, post, put } from '../lib/api.js';
 import { cache } from '../lib/cache.js';
@@ -90,12 +91,15 @@ function useAct() {
 }
 
 // Things stay on this list until they're undone, even when nobody has a report about them open.
-function Off({ item: { kind, id, title } }) {
+function Off({ item: { kind, id, title, verified } }) {
   const button = useAct();
   return (
     <div className="off">
       <p>
-        <strong>{title}</strong> <span className="muted">{names[kind]}</span>
+        <strong>
+          <Name of={{ name: title, verified }} />
+        </strong>{' '}
+        <span className="muted">{names[kind]}</span>
       </p>
       {kind === 'person'
         ? button(`Let ${title} back in`, del, suspending(id))
@@ -110,11 +114,12 @@ function Report({ report }) {
   const button = useAct();
   const target = hiding(kind, targetId);
   const person = suspending(about.id);
+  const what = <Name of={{ name: title, verified: kind === 'person' && about.verified }} />;
 
   return (
     <article className="report">
       <h2 className="report-title">
-        {gone || !places[kind] ? title : <Link to={places[kind](targetId)}>{title}</Link>}
+        {gone || !places[kind] ? what : <Link to={places[kind](targetId)}>{what}</Link>}
         {gone && ' (deleted)'}
         {hidden && ' (hidden)'}
         {about.suspended && ' (suspended)'}
@@ -122,7 +127,7 @@ function Report({ report }) {
       <p>
         {reasonName(reason)}.{' '}
         <span className="muted">
-          {reporter.name} reported this {names[kind]}, {ago(at)}.
+          <Name of={reporter} /> reported this {names[kind]}, {ago(at)}.
         </span>
       </p>
       {details && <p className="report-details">{details}</p>}

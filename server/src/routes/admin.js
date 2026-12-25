@@ -105,6 +105,7 @@ async function whatIsOff() {
     kind,
     id: String(item._id),
     title: item.title ?? item.name,
+    verified: Boolean(item.collegeEmail),
   });
   const [listings, posts, people] = await Promise.all([
     Listing.find({ hidden: true }).sort(latest).limit(100),

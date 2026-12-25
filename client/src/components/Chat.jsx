@@ -5,12 +5,14 @@ import { del, put } from '../lib/api.js';
 import { cache } from '../lib/cache.js';
 import { loadEarlier, markRead, useChat } from '../lib/chats.js';
 import { connectNow, useConnected, useTyping } from '../lib/live.js';
+import { firstName } from '../lib/names.js';
 import { useMe } from '../lib/queries.js';
 import { say } from '../lib/toast.js';
 import { ChatLines } from './ChatLines.jsx';
 import { Composer } from './Composer.jsx';
 import { Icon } from './Icon.jsx';
 import { Menu } from './Menu.jsx';
+import { Verified } from './Person.jsx';
 import { Pinned } from './Pinned.jsx';
 import { ReportButton } from './ReportButton.jsx';
 import { Trouble } from './Trouble.jsx';
@@ -101,10 +103,13 @@ function ChatTop({ chat }) {
         <Icon name="left" />
       </Link>
       <div className="chat-who">
-        <h2>{other.gone ? other.name : <Link to={`/people/${other.id}`}>{other.name}</Link>}</h2>
+        <h2>
+          {other.gone ? other.name : <Link to={`/people/${other.id}`}>{other.name}</Link>}
+          {other.verified && <Verified />}
+        </h2>
         <p className="muted small">
           <span aria-live="polite">{typing && 'Typing…'}</span>
-          {!typing && (other.verified ? 'Verified student' : ' ')}
+          {!typing && <span aria-hidden="true">{other.verified ? 'Verified student' : ' '}</span>}
         </p>
       </div>
       {!other.gone && (
@@ -118,7 +123,11 @@ function ChatTop({ chat }) {
             </>
           }
         >
-          <ReportButton path={`/people/${other.id}`} what={other.name} className="menu-item" />
+          <ReportButton
+            path={`/people/${other.id}`}
+            what={firstName(other)}
+            className="menu-item"
+          />
           <button
             type="button"
             className="menu-item"

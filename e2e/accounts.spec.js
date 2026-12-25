@@ -1,4 +1,5 @@
-import { expect, member, password, post, test } from './site.js';
+import { DAY } from '../server/test/helpers.js';
+import { expect, member, password, post, test, theAdmin } from './site.js';
 
 async function join(page, site, email) {
   await page.getByLabel('Name', { exact: true }).fill('Meera Iyer');
@@ -47,6 +48,140 @@ test('a college address joins with the badge', async ({ site, visit }) => {
   await page.goto('/me/settings');
   await expect(badge(page)).toBeVisible();
 });
+
+// Goes to every place where a name stands without the badge, as someone who has dealt with them.
+async function everywhere(site, visit, details, look) {
+  const rohan = await theAdmin(site);
+  const person = await site.person(details);
+  const { id } = await post(rohan, { title: 'Marked down' });
+  const hello = { text: 'Hello', clientId: 'hello' };
+  const { body } = await person.post(`/api/listings/${id}/messages`, hello);
+  await person.post('/api/wanted', { title: 'Marker pens', spot: 'malaviya' });
+  await person.post(`/api/listings/${id}/report`, { reason: 'other' });
+  await rohan.post(`/api/listings/${id}/status`, { status: 'sold', buyer: person.id });
+  const review = { good: true, text: 'Went well.' };
+  await person.post(`/api/conversations/${body.conversation}/review`, review);
+  await rohan.put(`/api/me/blocked/${person.id}`);
+  await rohan.post(`/api/people/${person.id}/report`, { reason: 'other' });
+
+  const page = await visit('/', rohan);
+  const check = async (path, item) => {
+    await page.goto(path);
+    const place = page.locator(item, { hasText: person.name });
+    await expect(place, path).toBeVisible();
+    await look(place.getByRole('img', { name: 'Verified student' }), path);
+  };
+  for (const [path, item] of [
+    ['/inbox', '.row'],
+    [`/inbox/${body.conversation}`, '.chat-who'],
+    ['/wanted', '.notice'],
+    [`/people/${rohan.id}`, '.reviews li'],
+    ['/me/settings', '.settings-blocked'],
+    ['/admin', '.report-title'],
+    ['/admin', '.report .muted'],
+  ]) {
+    await check(path, item);
+  }
+  await rohan.put(`/api/admin/people/${person.id}/suspended`);
+  await check('/admin', '.off');
+}
+
+test('a verified student has the mark behind their name wherever the badge isn’t', async ({
+  site,
+  visit,
+}) => {
+  const meera = { name: 'Meera Pillai', collegeEmail: 'made.up.pillai@mnnit.ac.in' };
+  await everywhere(site, visit, meera, async (mark, path) => {
+    await expect(mark, path).toBeVisible();
+    // There's room for all of it, so the mark mustn't make it wrap.
+    const lines = await mark.evaluate((svg) => svg.previousElementSibling.getClientRects().length);
+    expect(lines, path).toBe(1);
+  });
+  const kabir = { name: 'Kabir Anand' };
+  await everywhere(site, visit, kabir, (mark, path) => expect(mark, path).toHaveCount(0));
+});
+
+for (const [kind, name] of [
+  ['of one word', 'W'.repeat(40)],
+  ['of many', 'Aishwarya Lakshmi Venkata Subrahmanyam R'],
+]) {
+  test(`on a phone the mark stays right behind a long name ${kind}`, async ({ site, visit }) => {
+    const collegeEmail = `made.up.long.${name.length}.${kind.length}@mnnit.ac.in`;
+    const look = async (mark, path) => {
+      // Wide and narrow, because at some width the last word only just fits.
+      for (let width = 320; width <= 400; width += 8) {
+        await mark.page().setViewportSize({ width, height: 640 });
+        await mark.scrollIntoViewIfNeeded();
+        const where = await mark.evaluate(whereIs);
+        expect(where, `${path} at ${width}`).toEqual({ seen: true, sameLine: true, near: true });
+      }
+    };
+    await everywhere(site, visit, { name, collegeEmail }, look);
+  });
+}
+
+test('what follows a name written from right to left stays behind it', async ({ site, visit }) => {
+  const name = 'محمد عبداللہ خان';
+  for (const collegeEmail of ['made.up.khan@mnnit.ac.in', undefined]) {
+    const person = await site.person({ name, ...(collegeEmail && { collegeEmail }) });
+    await person.post('/api/wanted', { title: collegeEmail ? 'Wall clock' : 'Alarm clock' });
+  }
+  // Only a time that starts with a number could move to the wrong side.
+  const before = (tab) => tab.clock.setFixedTime(Date.now() + 5 * DAY);
+  const page = await visit('/wanted', null, { before });
+  for (const [title, parts] of [
+    ['Wall clock', ['name', 'mark', 'comma', 'time']],
+    ['Alarm clock', ['name', 'comma', 'time']],
+  ]) {
+    const line = page.locator('.notice', { hasText: title }).locator('p', { hasText: name });
+    await expect(line).toContainText('5 days ago');
+    expect(await line.evaluate(fromLeftToRight), title).toEqual(parts);
+  }
+});
+
+function fromLeftToRight(line) {
+  const range = document.createRange();
+  const first = (text) => {
+    range.setStart(text, 0);
+    range.setEnd(text, 1);
+    return range;
+  };
+  const link = line.querySelector('a');
+  const parts = {
+    name: link.querySelector('span') ?? link,
+    mark: link.querySelector('svg'),
+    comma: first(link.nextSibling).cloneRange(),
+    time: first(line.querySelector('.notice-when').firstChild).cloneRange(),
+  };
+  const left = (part) => parts[part].getBoundingClientRect().left;
+  return Object.keys(parts)
+    .filter((part) => parts[part])
+    .sort((a, b) => left(a) - left(b));
+}
+
+// Where the mark is, compared with where the name ends or is cut off. A comma stays with them.
+function whereIs(mark) {
+  const name = mark.previousElementSibling;
+  const text = document.createRange();
+  text.selectNodeContents(name);
+  const last = [...text.getClientRects()].at(-1);
+  const box = mark.getBoundingClientRect();
+  const middle = [box.left + box.width / 2, box.top + box.height / 2];
+  const cutOff = name.scrollWidth > name.clientWidth;
+  const gap = box.left - (cutOff ? name.getBoundingClientRect() : last).right;
+  const lines = [last];
+  const next = (mark.closest('a') ?? mark).nextSibling;
+  if (next?.textContent.startsWith(',')) {
+    text.setStart(next, 0);
+    text.setEnd(next, 1);
+    lines.push(text.getBoundingClientRect());
+  }
+  return {
+    seen: mark.contains(document.elementFromPoint(...middle)),
+    sameLine: lines.every(({ top, bottom }) => middle[1] > top && middle[1] < bottom),
+    near: gap > -1 && gap < 8,
+  };
+}
 
 test('a wrong code counts down, and the page survives a reload', async ({ site, visit }) => {
   const page = await visit('/join');

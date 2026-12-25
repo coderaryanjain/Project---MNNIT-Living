@@ -7,19 +7,20 @@ const groups = [
 ];
 
 for (const [who, group] of groups) {
-  test(`nothing scrolls sideways, ${who}`, async ({ site, visit }) => {
+  test(`nothing scrolls sideways or breaks a short word, ${who}`, async ({ site, visit }) => {
     const pages = await tour(site);
     const page = await visit('/', group === 'signedIn' ? pages.admin : null);
-    const wide = [];
+    const tight = [];
     for (const path of pages[group]) {
       await page.goto(path);
       await page.waitForLoadState('networkidle');
       for (const width of [320, 360, 768, 1024, 1440]) {
         await page.setViewportSize({ width, height: 800 });
-        wide.push(...(await page.evaluate(findWide)).map((what) => `${path} at ${width}: ${what}`));
+        const found = [...(await page.evaluate(findWide)), ...(await page.evaluate(findBroken))];
+        tight.push(...found.map((what) => `${path} at ${width}: ${what}`));
       }
     }
-    expect(wide).toEqual([]);
+    expect(tight).toEqual([]);
   });
 
   test(`everything you can tap is big enough, ${who}`, async ({ site, visit }) => {
@@ -51,7 +52,23 @@ function findWide() {
   });
 }
 
-// Links inside a sentence are as tall as their line, and hidden inputs have a label to tap.
+// People’s own words can be as long as they like, but one like “Report” always fits on a line.
+function findBroken() {
+  const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  const found = [];
+  while (words.nextNode()) {
+    const word = words.currentNode;
+    if (!/^\p{L}{2,12}$/u.test(word.data.trim())) continue;
+    range.selectNodeContents(word);
+    const lines = new Set([...range.getClientRects()].map(({ top }) => Math.round(top)));
+    if (lines.size > 1) found.push(`“${word.data.trim()}” is broken`);
+  }
+  return found;
+}
+
+// Links inside a sentence are as tall as their line, apart from people’s names. Hidden inputs have a
+// label to tap.
 function findSmall() {
   const all = document.querySelectorAll('a, button, input, select, textarea');
   return [...all].flatMap((element) => {
@@ -59,7 +76,8 @@ function findSmall() {
     const { width, height } = target.getBoundingClientRect();
     const { display } = getComputedStyle(target);
     const hidden = !target.checkVisibility({ visibilityProperty: true }) || !width;
-    if (hidden || display === 'inline' || target.matches('.skip')) return [];
+    const inText = display === 'inline' && !target.matches('.name-link');
+    if (hidden || inText || target.matches('.skip')) return [];
     if (width >= 43.5 && height >= 43.5) return [];
     const name = (target.ariaLabel || target.textContent || target.tagName).trim().slice(0, 40);
     return [`${name} is ${Math.round(width)}x${Math.round(height)}`];

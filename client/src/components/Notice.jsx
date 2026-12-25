@@ -1,6 +1,6 @@
-import { Link } from 'react-router';
 import { ago } from '../lib/time.js';
 import { inWords } from '../lib/wanted.js';
+import { NameLink } from './Person.jsx';
 import { ReportButton } from './ReportButton.jsx';
 import { Tag } from './Tag.jsx';
 import './Notice.css';
@@ -16,7 +16,7 @@ export function Notice({ post, children }) {
         <div className="notice-facts">
           <Tag spot={spot} seed={id} />
           <p className="muted">
-            {mine ? 'You' : <Link to={`/people/${person.id}`}>{person.name}</Link>},{' '}
+            {mine ? 'You' : <NameLink person={person} />},{' '}
             <span className="notice-when">{ago(at)}</span>
           </p>
           {!mine && (

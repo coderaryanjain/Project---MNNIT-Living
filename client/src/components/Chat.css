@@ -18,14 +18,19 @@
 }
 
 .chat-who h2 {
-  overflow: hidden;
+  display: flex;
+  align-items: center;
   font-size: 1.2rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .chat-who a {
+  /* Taller to tap than it looks. */
+  margin-block: -10px;
+  padding-block: 10px;
+  overflow: hidden;
   text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .chat-who a:hover {

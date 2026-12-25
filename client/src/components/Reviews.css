@@ -15,21 +15,22 @@
   line-height: 1.35;
 }
 
+/* A long name wraps beside the button, never above it. */
 .review-from {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
+  gap: 16px;
 }
 
-.review-from a {
-  display: inline-flex;
-  align-items: center;
-  min-width: 44px;
-  min-height: 44px;
-  color: var(--ink);
-  font-weight: 600;
+.review-from > span {
+  min-width: 0;
+  padding-block: 9px;
+}
+
+.review-when {
+  white-space: nowrap;
 }
 
 .review-from .plain {
-  margin-left: 16px;
+  flex: none;
 }
