@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="209" height="43" viewBox="0 0 209 42.25">
+  <title>MNNIT Living</title>
+  <g transform="scale(0.8125) translate(0 -6)">
+    <rect x="2" y="8" width="60" height="48" rx="3" fill="#0e1f1b"/>
+    <path fill="#4fd1bd" d="M13 19h9v26h-9zM42 19h9v26h-9z"/>
+    <path fill="#ff6f9c" d="M24.5 19 32 31l7.5-12v12L32 43l-7.5-12z"/>
+    <circle cx="7.5" cy="32" r="1.5" fill="#4fd1bd"/>
+    <circle cx="56.5" cy="32" r="1.5" fill="#4fd1bd"/>
+  </g>
+  <g fill="#0e1f1b">
+    <path transform="translate(64 31.597) scale(0.028 -0.028)" d="M295 0 42 608V700H152L343 237L449 476H459V151L392 0ZM42 0V444H51L183 127V0ZM513 0V700H654V0Z"/>
+    <path transform="translate(83.768 31.597) scale(0.028 -0.028)" d="M420 0 42 608V700H157L487 168V0ZM42 0V492H50L183 278V0ZM479 284 346 498V700H487V284Z"/>
+    <path transform="translate(98.86 31.597) scale(0.028 -0.028)" d="M420 0 42 608V700H157L487 168V0ZM42 0V492H50L183 278V0ZM479 284 346 498V700H487V284Z"/>
+    <path transform="translate(113.952 31.597) scale(0.028 -0.028)" d="M42 0V700H183V0Z"/>
+    <path transform="translate(120.532 31.597) scale(0.028 -0.028)" d="M161 0V562H15V700H448V562H302V0Z"/>
+    <path transform="translate(140.496 31.597) scale(0.028 -0.028)" d="M42 0V700H183V140H418V0Z"/>
+    <path transform="translate(152.9 31.597) scale(0.028 -0.028)" d="M42 0V700H183V0Z"/>
+    <path transform="translate(159.48 31.597) scale(0.028 -0.028)" d="M211 0 8 700H152L311 158L258 0ZM331 290 265 514 320 700H464L341 290Z"/>
+    <path transform="translate(172.976 31.597) scale(0.028 -0.028)" d="M42 0V700H183V0Z"/>
+    <path transform="translate(179.556 31.597) scale(0.028 -0.028)" d="M420 0 42 608V700H157L487 168V0ZM42 0V492H50L183 278V0ZM479 284 346 498V700H487V284Z"/>
+    <path transform="translate(194.648 31.597) scale(0.028 -0.028)" d="M234 -5Q212 -5 179 6Q146 16 114 40Q81 63 60 100Q38 138 38 192V524Q41 548 54 579Q66 610 90 639Q113 668 149 686Q185 705 234 705V564Q211 564 199 553Q187 542 184 529Q180 516 180 508V192Q180 175 188 164Q195 153 205 147Q215 141 224 138Q232 136 234 136ZM288 -5V136Q290 136 297 140Q304 143 312 150Q320 157 326 167Q331 177 331 190V223H288V353H473V176Q473 146 456 114Q439 82 412 56Q384 29 352 12Q319 -5 288 -5ZM335 465V504Q335 519 331 530Q327 542 320 549Q313 556 304 560Q296 564 288 564V705Q335 705 377 678Q419 651 446 608Q473 564 473 516Z"/>
+  </g>
+</svg>
