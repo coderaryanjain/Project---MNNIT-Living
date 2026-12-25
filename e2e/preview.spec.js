@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { expect, post, test } from './site.js';
 
 const nasty = '"><script>alert(1)</script>';
@@ -15,6 +16,17 @@ test('a shared link carries the title, price, spot and photo', async ({ site }) 
   const picture = await fetch(site.url + image.pathname);
   expect(picture.status).toBe(200);
   expect(picture.headers.get('content-type')).toBe('image/jpeg');
+});
+
+test('pages without a photo of their own are shared with the site’s picture', async ({ site }) => {
+  for (const path of ['/', '/about', '/wanted']) {
+    const { body } = await site.visitor().get(path);
+    const { pathname, search } = new URL(tag(body, 'og:image'));
+    const picture = await fetch(site.url + pathname + search);
+    expect(picture.status, path).toBe(200);
+    const { width, height } = await sharp(await picture.arrayBuffer()).metadata();
+    expect([width, height], path).toEqual([1200, 630]);
+  }
 });
 
 test('nothing written in a listing can run or break the page', async ({ site, visit }) => {
