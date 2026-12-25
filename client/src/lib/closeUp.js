@@ -4,10 +4,6 @@ import { CLOSE, keepInside, WHOLE, zoomAt } from './zoom.js';
 // Two taps closer together than this are one double tap.
 const TWICE = 350;
 
-const spot = ({ clientX, clientY }) => ({
-  x: clientX - window.innerWidth / 2,
-  y: clientY - window.innerHeight / 2,
-});
 const apart = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const between = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
@@ -23,6 +19,11 @@ export function useCloseUp(at, onBeside) {
   const press = useRef({ moved: false, byMouse: false });
   const lastTap = useRef({ at: 0 });
 
+  // Not from the middle of the window, because a scrollbar may take up some of that.
+  const spot = ({ clientX, clientY }) => {
+    const { left, top, width, height } = strip.current.getBoundingClientRect();
+    return { x: clientX - left - width / 2, y: clientY - top - height / 2 };
+  };
   const place = (next, smoothly = false) => {
     const { children, clientWidth: width, clientHeight: height } = strip.current;
     const image = children[at]?.firstElementChild;

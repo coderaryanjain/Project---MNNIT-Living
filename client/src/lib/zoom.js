@@ -1,5 +1,5 @@
 // Where a photo is that someone looks at closely. `x` and `y` say how far its middle is from the
-// middle of the screen, and points are measured from there too.
+// middle of the viewer, and points are measured from there too.
 export const WHOLE = { scale: 1, x: 0, y: 0 };
 export const CLOSE = 2.5;
 export const MOST = 4;

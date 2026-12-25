@@ -19,9 +19,12 @@
   background: #0b1513;
 }
 
+/* A scrollbar that takes up room keeps it, so that the page behind doesn't move. The viewer can't
+   cover that, and what shows there is the colour of the page. */
 :root:has(.viewer[open]) {
   overflow: hidden;
   scrollbar-gutter: stable;
+  background: #0b1513;
 }
 
 .viewer-inside {
