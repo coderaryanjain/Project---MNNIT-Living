@@ -1,91 +1,133 @@
-# MNNIT Living
+<p align="center">
+  <a href="https://mnnit-living.onrender.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+      <img src="docs/logo.svg" width="314" alt="MNNIT Living">
+    </picture>
+  </a>
+</p>
 
-A site for buying and selling used things on the MNNIT Allahabad campus. Every year people leave
-with cycles, coolers and books they can't take home, and new people arrive needing exactly those.
+<p align="center">
+  A website where students at MNNIT Allahabad buy and sell used things.<br>
+  <a href="https://mnnit-living.onrender.com"><b>mnnit-living.onrender.com</b></a>
+</p>
 
-It's live at https://mnnit-living.onrender.com. The free server sleeps at night, so a very early visit
-can take a minute.
+<p align="center">
+  <a href="https://mnnit-living.onrender.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/home-dark.webp">
+      <img src="docs/home.webp" alt="The front page. The headline is a cooler for ₹3,800 at Malaviya, and below it are two cycles, a kettle, a guitar and a fan.">
+    </picture>
+  </a>
+</p>
 
-![The home page, with a cycle for sale in the headline](docs/home.jpg)
+MNNIT is an engineering college in Allahabad, India. Every year, students who are leaving have a
+cycle, a cooler and a pile of books they can't take home, and new students need the same things. The
+site is free, and you pay the seller in person when you meet.
 
-Every listing carries a painted tag for the place you pick it up, the way people paint their hostel
-on trunks and buckets. You message the seller, agree on a price, meet and pay in person. The site
-takes no money.
+## What you can do
 
-- Search with suggestions while you type, and filters for price, condition and pickup spot
-- Photos that open full screen, so you can zoom in and look for the scratches
-- Live chat, with photos and offers. Accepting an offer reserves the thing for that person
-- A wanted board for things nobody has put up yet. You get an email when one turns up
-- Join with an email address or with Google. A confirmed @mnnit.ac.in address gets a "Verified
-  student" badge
-- After a sale, both people can say how it went, and it shows on their profiles
-- An A4 notice for the wall, with a QR code on every tear-off strip
-- Dark mode, and an icon for your home screen
+- Look around or search, even without joining. The name on each photo is the hostel where you pick
+  it up.
+- Chat with the seller, ask for a closer photo and make an offer. Once they accept, it's reserved
+  for you.
+- Ask for what you can't find. It goes on the wanted board, and you get an email when someone is
+  selling one.
+- Sell your own things. Add a photo, say what it is and what it costs, and pick a hostel to meet at.
 
-![A chat with a close-up of the front brake and an offer to answer](docs/chat.jpg)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/listing-dark.webp">
+    <img src="docs/listing.webp" width="272" alt="A mountain bike for ₹6,500 at Patel, with a button to message the seller.">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/chat-dark.webp">
+    <img src="docs/chat.webp" width="272" alt="The chat about it. The seller sent a photo of the front wheel, took an offer of ₹5,800, and they've agreed on a time to meet.">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/wanted-dark.webp">
+    <img src="docs/wanted.webp" width="272" alt="The wanted board. Someone needs a badminton racket, someone else a textbook.">
+  </picture>
+</p>
 
-## Run it
+The people and things in these pictures are made up.
 
-You need [Node](https://nodejs.org) 24 or newer.
+## Good to know
+
+- You can join with any email address or with Google. Other people never see your address, and the
+  site doesn't ask for your phone number.
+- A tick next to a name means that person has confirmed an @mnnit.ac.in address.
+- After a sale you can review each other, and it shows on your profiles.
+- You can print [a notice](docs/notice.webp) about what you're selling and put it up in your hostel.
+  People tear off a strip with a QR code on it.
+- You can add the site to your phone's home screen, and it opens like an app.
+- Late at night it can take a minute to open, because it's on a free server that sleeps.
+
+## Who made it
+
+[Aryan](https://linkedin.com/in/aryansanjeevjain/) and Devansh made it. It began in 2023 as a
+student project, and it isn't an official MNNIT site.
+
+Is something broken or missing? [Tell us](https://mnnit-living.onrender.com/feedback).
+
+## For developers
+
+To run the site on your computer you need [Node](https://nodejs.org) 24 or newer.
 
 ```
+git clone https://github.com/coderaryanjain/Project---MNNIT-Living.git
+cd Project---MNNIT-Living
 npm install
 npm run dev
 ```
 
-Then open http://localhost:3000. There is nothing to set up. It starts its own MongoDB (the first
-run downloads it), keeps everything in `.data`, and prints emails in the terminal, so that's where
-your sign-up code will be.
+Then open http://localhost:3000. The first run downloads a database for itself. Emails are printed
+in the terminal, so that's where your sign-up code will be.
 
-An empty market is a bit sad, so with the site running you can add some samples, and take them out
-again. That removes only the samples.
+The market starts empty. To fill it with made-up things, run this in a second terminal while the
+site is up:
 
 ```
 npm run samples:add
-npm run samples:remove
 ```
 
-## Settings
+The made-up sellers never answer, so to try the chat, join twice, the second time in a private
+window. `npm run samples:remove` takes the made-up things out again.
 
-All of them are in [.env.example](.env.example), with a line on what each one does. A real site
-needs `APP_URL`, `MONGODB_URI`, `CLOUDINARY_URL`, `BREVO_API_KEY` and `MAIL_FROM`. Without
-`FEEDBACK_EMAIL` and `ADMIN_EMAILS` nobody hears about reports or can act on them. Admins find the
-reports at `/admin`, with a few numbers on how the site is doing and a list of what people searched
-for in vain. The Google button only shows once `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are
-filled in.
+`npm test` runs the tests and needs Google Chrome.
 
-On [Render](https://render.com), use these:
-
-|               |                                         |
-| ------------- | --------------------------------------- |
-| Build command | `npm ci --include=dev && npm run build` |
-| Start command | `npm start`                             |
-| Health check  | `/healthz`                              |
-
-Its free server falls asleep when nobody visits. `KEEP_AWAKE=true` keeps it up in the daytime, and
-[a scheduled workflow](.github/workflows/morning.yml) wakes it in the morning. GitHub switches that
-off after 60 days without a commit, and then the first visitor of the day wakes it instead.
-
-## Tests
-
-```
-npm test
-npm run lint
-```
-
-The tests run against a real MongoDB, and in Google Chrome for everything you can click.
-
-## Finding your way around
+Most of the code is in three folders:
 
 - `client` is the site itself: React and plain CSS
 - `server` is the API, the live chat and the emails: Express, MongoDB and Socket.IO
 - `shared` has what both need. To change a hostel's name or colour, edit `shared/spots.js`
 
-## Who made it
+<details>
+<summary>Putting it online</summary>
+<br>
 
-[Aryan](https://linkedin.com/in/aryansanjeevjain/) and Devansh. This is not an official MNNIT
-site.
+To put it on [Render](https://render.com), make a web service with these settings:
 
-The sample photos are free to use, and [this list](server/samples/photos/SOURCES.md) says where each
-one came from. The fonts are Anek Latin and Stick No Bills, with a few letters of Google Sans on
-Google's button, all under the Open Font License.
+- Build command: `npm ci --include=dev && npm run build`
+- Start command: `npm start`
+- Health check path: `/healthz`
+
+[.env.example](.env.example) lists the settings, with a line on what each one does. A real site
+needs `MONGODB_URI`, `CLOUDINARY_URL`, `BREVO_API_KEY` and `MAIL_FROM`, and `APP_URL` if its address
+isn't Render's own. Without `FEEDBACK_EMAIL` and `ADMIN_EMAILS` nobody hears about reports or can
+act on them. Admins find them at `/admin`. The Google button shows up once `GOOGLE_CLIENT_ID` and
+`GOOGLE_CLIENT_SECRET` are filled in. Anywhere other than Render, set `NODE_ENV` to `production` as
+well.
+
+Render's free server falls asleep after 15 quiet minutes. With `KEEP_AWAKE=true` the site keeps
+itself up from 6:30 in the morning until 2 at night in India, and
+[a scheduled job](.github/workflows/morning.yml) wakes it in the morning. That file has our address
+in it, so put in yours, and on a fork switch the job on in the Actions tab. GitHub switches it off
+after 60 days without a commit, and then the first visitor of the day wakes the site instead.
+
+The Privacy and Feedback pages say that Aryan runs the site, so put your own name there.
+
+</details>
+
+The photos in the samples are free to use, and [this list](server/samples/photos/SOURCES.md) says
+where each one came from. The fonts' licences are in [client/src/fonts](client/src/fonts).
