@@ -78,14 +78,14 @@ test('"I have one" with nothing up yet leads to a filled-in form and then the ch
   visit,
 }) => {
   const asker = await site.person({ name: 'Priya Verma' });
-  await need(asker, { title: 'Sitar', max: 5000, category: 'music', spot: 'library' });
+  await need(asker, { title: 'Sitar', max: 5000, category: 'music', spot: 'nbh' });
   const page = await visit('/wanted', await site.person({ name: 'Rohan Mishra' }));
   await notice(page, 'Sitar').getByRole('button', { name: 'I have one' }).click();
   await page.getByRole('link', { name: 'Put up a new one' }).click();
   await expect(page.getByText('For Priya, who needs: Sitar, up to ₹5,000.')).toBeVisible();
   await expect(page.getByLabel('What is it?')).toHaveValue('Sitar');
   await expect(page.locator('.block:has(:checked)')).toHaveText(['Music']);
-  await expect(page.locator('.spot:has(:checked)')).toHaveText('Library');
+  await expect(page.locator('.spot:has(:checked)')).toHaveText('NBH');
 
   await page.locator('.photos input').setInputFiles({
     name: 'sitar.jpg',

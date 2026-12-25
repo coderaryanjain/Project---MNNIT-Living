@@ -7,9 +7,9 @@ let site;
 let ask;
 const things = [
   ['Hero Sprint cycle', 2800, 'cycles', 'good', 'tilak'],
-  ['Atlas roadster bicycle', 1500, 'cycles', 'worn', 'gate'],
+  ['Atlas roadster bicycle', 1500, 'cycles', 'worn', 'nbh'],
   ['Electric kettle, 1.5 L', 450, 'room', 'like-new', 'svbh'],
-  ['First year books, take all', 0, 'books', 'worn', 'library'],
+  ['First year books, take all', 0, 'books', 'worn', 'raman'],
   ['Casio fx-991ES calculator', 550, 'electronics', 'good', 'malaviya'],
   ['साइकिल पंप', 120, 'cycles', 'good', 'kngh'],
   ['Study lamp', 300, 'room', 'good', 'tilak'],
@@ -59,7 +59,7 @@ test('filters narrow things down and can be combined', async () => {
   assert.deepEqual(titles(await ask('category=free')), ['First']);
   assert.deepEqual(titles(await ask('condition=worn')), ['Atlas', 'First']);
   assert.deepEqual(titles(await ask('condition=worn,like-new')), ['Atlas', 'Electric', 'First']);
-  assert.deepEqual(titles(await ask('at=tilak,gate')), ['Hero', 'Atlas', 'Study']);
+  assert.deepEqual(titles(await ask('at=tilak,nbh')), ['Hero', 'Atlas', 'Study']);
   assert.deepEqual(titles(await ask('min=300&max=550')), ['Electric', 'Casio', 'Study']);
   assert.deepEqual(titles(await ask('at=tilak&max=500')), ['Study']);
 });
@@ -81,6 +81,12 @@ test('counts follow the search and the filters, not the chosen category', async 
     cycles: 1,
     room: 1,
   });
+});
+
+test('a place that can’t be picked any more is ignored in old links', async () => {
+  for (const at of ['library', 'azad', 'gate,canteen'])
+    assert.equal((await ask(`at=${at}`)).total, 7);
+  assert.deepEqual(titles(await ask('at=library,tilak')), ['Hero', 'Study']);
 });
 
 test('nonsense in the address is ignored', async () => {

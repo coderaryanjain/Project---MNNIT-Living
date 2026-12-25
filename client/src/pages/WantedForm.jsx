@@ -1,6 +1,7 @@
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { CATEGORIES } from '../../../shared/categories.js';
 import { LIMITS } from '../../../shared/limits.js';
+import { knownSpot } from '../../../shared/spots.js';
 import { Blocks } from '../components/Choices.jsx';
 import { Field, FieldGroup } from '../components/Field.jsx';
 import { Form, TextField } from '../components/Form.jsx';
@@ -59,7 +60,7 @@ function readLater(search) {
   const later = readDraft('wanted');
   if (!later) return null;
   const { search: from, values } = JSON.parse(later);
-  return from === search ? values : null;
+  return from === search ? { ...values, spot: knownSpot(values.spot) } : null;
 }
 
 export function EditPost() {

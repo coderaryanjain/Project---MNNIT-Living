@@ -231,6 +231,24 @@ test('a half-typed wanted post survives a reload', async ({ site, visit }) => {
   await expect(page.locator('.block:has(:checked)')).toHaveText('Music');
 });
 
+test('a half-typed wanted post only loses a place that isn’t on the list any more', async ({
+  site,
+  visit,
+}) => {
+  const page = await visit('/wanted/new', await site.person());
+  await page.getByLabel('What do you need?').fill('Mosquito net');
+  await page.locator('.spot', { hasText: 'Patel' }).click();
+  await page.evaluate(() => {
+    const kept = sessionStorage.getItem('draft:wanted');
+    sessionStorage.setItem('draft:wanted', kept.replace('patel', 'library'));
+  });
+  await page.reload();
+  await expect(page.getByLabel('What do you need?')).toHaveValue('Mosquito net');
+  await page.getByRole('button', { name: 'Post it' }).click();
+  await expect(page.getByText('It’s on the board.')).toBeVisible();
+  await expect(page.locator('.own-notice .notice-facts .tag')).toHaveCount(0);
+});
+
 test('deleting an account takes its drafts along', async ({ site, visit }) => {
   const page = await visit('/sell', await member(site, 'leaver@example.com'));
   await fillIn(page, 'Never posted');

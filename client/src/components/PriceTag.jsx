@@ -5,7 +5,7 @@ import './PriceTag.css';
 export function PriceTag({ amount, seed, over = false }) {
   const edge = (seed.charCodeAt(seed.length - 1) % 3) + 1;
   return (
-    <span className={`tag tag-${edge} price-tag ${over ? 'price-tag-over' : 'tag-ink'}`}>
+    <span className={`tag tag-${edge} price-tag${over ? ' price-tag-over' : ''}`}>
       <span>{price(amount)}</span>
     </span>
   );

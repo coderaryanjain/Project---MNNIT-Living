@@ -400,6 +400,11 @@ test('profile details can be changed and nonsense is refused', async () => {
   assert.equal(after.suspended, false);
 });
 
+test('a usual spot that can’t be picked any more counts as none', async () => {
+  const browser = await site.person({ spot: 'library' });
+  assert.equal((await browser.get('/api/me')).body.user.spot, '');
+});
+
 test('a session ends after 30 days without a visit, and each visit extends it', async () => {
   const browser = await join('visits@example.com');
   const user = (await User.findOne({ email: 'visits@example.com' }))._id;

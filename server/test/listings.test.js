@@ -14,7 +14,7 @@ before(async () => {
   site = await startSite();
   seller = await site.person({
     name: 'Rohan',
-    spot: 'azad',
+    spot: 'nbh',
     collegeEmail: 'made.up.rohan@mnnit.ac.in',
   });
   buyer = await site.person({ name: 'Priya' });
@@ -383,7 +383,7 @@ test('public answers carry nothing private', async () => {
   for (const { status, body } of answers) {
     assert.equal(status, 200);
     const text = JSON.stringify(body);
-    assert.equal(text.includes('azad'), false, 'usual pickup spot');
+    assert.equal(text.includes('"nbh"'), false, 'usual pickup spot');
     for (const secret of [
       seller.email,
       'rohan@mnnit',

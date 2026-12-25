@@ -1,12 +1,13 @@
 import { listingForm, photo } from '../server/test/helpers.js';
+import { Listing } from '../server/src/models/Listing.js';
 import { expect, post, test } from './site.js';
 
 // Prices and titles are unusual on purpose, so other tests on the same site don't get in the way.
 const things = [
   ['Zephyr cycle, 21 gears', 2811, 'cycles', 'good', 'tilak'],
-  ['Zephyr cycle, no gears', 1311, 'cycles', 'worn', 'gate'],
+  ['Zephyr cycle, no gears', 1311, 'cycles', 'worn', 'nbh'],
   ['Zephyr kettle', 411, 'room', 'like-new', 'svbh'],
-  ['Zephyr notes, all of them', 0, 'books', 'worn', 'library'],
+  ['Zephyr notes, all of them', 0, 'books', 'worn', 'kngh'],
 ];
 
 let stocked = false;
@@ -197,9 +198,27 @@ test('pickup spots are picked by their painted names', async ({ visit }) => {
   const page = await visit('/?q=zephyr');
   await page.getByRole('button', { name: 'Pickup' }).click();
   await page.locator('.spot', { hasText: 'SVBH' }).click();
-  await page.locator('.spot', { hasText: 'Library' }).click();
+  await page.locator('.spot', { hasText: 'KNGH' }).click();
   await expect(titles(page)).toHaveText(['Zephyr notes, all of them', 'Zephyr kettle']);
-  await expect(page).toHaveURL('/?q=zephyr&at=svbh%2Clibrary');
+  await expect(page).toHaveURL('/?q=zephyr&at=svbh%2Ckngh');
+});
+
+test('old links to places that are gone still open, and so does what was left there', async ({
+  site,
+  visit,
+}) => {
+  const seller = await site.person({ name: 'Rohan' });
+  const quilt = await post(seller, { title: 'Quilt from before' });
+  await Listing.updateOne({ _id: quilt.id }, { spot: 'library' });
+  for (const at of ['library', 'azad', 'gate%2Ccanteen']) {
+    const page = await visit(`/?q=quilt&at=${at}`);
+    await expect(titles(page)).toHaveText(['Quilt from before']);
+  }
+  const page = await visit(`/item/${quilt.id}`, seller);
+  await expect(page.locator('.listing-facts')).toHaveText(/^Good condition\. Posted /);
+  await page.getByRole('link', { name: 'Print a notice' }).click();
+  await expect(page.locator('.sheet-side')).toContainText('Good condition.');
+  await expect(page.locator('.sheet-side')).not.toContainText('Pick it up');
 });
 
 test('sorting and categories work together, free things included', async ({ visit }) => {
