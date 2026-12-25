@@ -47,10 +47,6 @@
   flex: none;
 }
 
-.sheet .tag {
-  filter: none;
-}
-
 .sheet-price {
   font-size: calc(var(--size) * var(--mm));
   font-weight: 800;

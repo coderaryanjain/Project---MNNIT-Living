@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { CATEGORIES, CONDITIONS } from '../../../shared/categories.js';
 import { LIMITS } from '../../../shared/limits.js';
+import { knownSpot } from '../../../shared/spots.js';
 import { Blocks } from '../components/Choices.jsx';
 import { Field, FieldGroup } from '../components/Field.jsx';
 import { Icon } from '../components/Icon.jsx';
@@ -121,7 +122,10 @@ function useDraft(name, maxAge) {
   const [draft, setDraft] = useState(null);
   useEffect(() => {
     let wanted = true;
-    loadDraft(name, maxAge).then((found) => wanted && setDraft({ name, found, round: 0 }));
+    loadDraft(name, maxAge).then((found) => {
+      if (found) found.fields.spot = knownSpot(found.fields.spot);
+      if (wanted) setDraft({ name, found, round: 0 });
+    });
     return () => {
       wanted = false;
     };
@@ -366,7 +370,7 @@ function ListingForm({ title, note, button, name, start, clear, send, done }) {
 
         <FieldGroup
           label="Where can they pick it up?"
-          hint="Pick anywhere you’re happy to meet. It doesn’t have to be your hostel."
+          hint="Any hostel you’re happy to meet at. It doesn’t have to be yours."
           error={wrong.spot}
         >
           <SpotPicker value={fields.spot} onChange={(spot) => change({ spot })} />

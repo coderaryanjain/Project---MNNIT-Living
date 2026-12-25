@@ -54,8 +54,7 @@ export function ListingPoster() {
           </p>
           {goBy && <p className="sheet-go">Must go by {plainDay(goBy)}.</p>}
           <p>
-            {conditionLine(condition)}. Pick it up at{' '}
-            {place.hostel ? place.name : `the ${place.name.toLowerCase()}`}.
+            {conditionLine(condition)}.{place && ` Pick it up at ${place.name}.`}
           </p>
           <Site />
         </div>

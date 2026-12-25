@@ -39,10 +39,17 @@ test('a shared listing shows its title, price, spot and photo', async () => {
 });
 
 test('free and sold things say so', async () => {
-  const free = await site.listing(seller, { title: 'Old notes', price: 0, spot: 'library' });
-  assert.match((await page(`/item/${free.id}`)).body, /<title>Old notes, free at Library<\/title>/);
+  const free = await site.listing(seller, { title: 'Old notes', price: 0, spot: 'nbh' });
+  assert.match((await page(`/item/${free.id}`)).body, /<title>Old notes, free at NBH<\/title>/);
   const sold = await site.listing(seller, { title: 'Kettle', status: 'sold' });
   assert.match((await page(`/item/${sold.id}`)).body, /<title>Kettle, sold<\/title>/);
+});
+
+test('something from a place that’s gone still opens, without saying where', async () => {
+  const fan = await site.listing(seller, { title: 'Table fan', price: 700, spot: 'library' });
+  const { status, body } = await page(`/item/${fan.id}`);
+  assert.equal(status, 200);
+  assert.match(body, /<title>Table fan, ₹700<\/title>/);
 });
 
 test('nothing in a listing can break out of the page', async () => {

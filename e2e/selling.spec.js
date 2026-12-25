@@ -67,6 +67,47 @@ test('a half-filled form survives a refresh, then goes up once', async ({ site, 
   await expect(page.getByLabel('What is it?')).toHaveValue('');
 });
 
+// Puts a place that's gone into the form this browser has kept, once it has kept all of it.
+const makeOld = () =>
+  new Promise((resolve) => {
+    indexedDB.open('mnnit-living').onsuccess = ({ target: { result: storage } }) => {
+      const change = storage.transaction('drafts', 'readwrite');
+      const drafts = change.objectStore('drafts');
+      let done = false;
+      drafts.get('sell/fields').onsuccess = ({ target: { result: kept } }) => {
+        if (kept?.value.spot !== 'patel') return;
+        kept.value.spot = 'library';
+        drafts.put(kept, 'sell/fields');
+        done = true;
+      };
+      change.oncomplete = () => {
+        storage.close();
+        resolve(done);
+      };
+    };
+  });
+
+test('a half-filled form with a place that’s gone asks for another before it sends anything', async ({
+  site,
+  visit,
+}) => {
+  const page = await visit('/sell', await site.person());
+  let sent = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/api/listings')) sent += 1;
+  });
+  await fillIn(page, 'Cricket pads');
+  await expect.poll(() => page.evaluate(makeOld)).toBe(true);
+  await page.reload();
+  await expect(page.getByText('This is what you had last time.')).toBeVisible();
+  await page.getByRole('button', { name: 'Put it up' }).click();
+  await expect(page.locator('.field-error')).toHaveText(['Pick a spot from the list.']);
+  expect(sent).toBe(0);
+  await page.locator('.spot', { hasText: 'NBH' }).click();
+  await page.getByRole('button', { name: 'Put it up' }).click();
+  await expect(page.locator('.listing-title')).toHaveText('Cricket pads');
+});
+
 test('a big sideways phone photo is shrunk and turned upright before it is sent', async ({
   site,
   visit,

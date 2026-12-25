@@ -1,6 +1,7 @@
 import { Link, NavLink, useParams } from 'react-router';
 import { Chat } from '../components/Chat.jsx';
 import { Count } from '../components/Count.jsx';
+import { Verified } from '../components/Person.jsx';
 import { Trouble } from '../components/Trouble.jsx';
 import { useChats } from '../lib/chats.js';
 import { firstName } from '../lib/names.js';
@@ -70,6 +71,7 @@ function Row({ chat, me }) {
       <span className="row-words">
         <span className="row-top">
           <span className="row-name">{other.name}</span>
+          {other.verified && <Verified />}
           <span className="row-time">{shortTime(last.at)}</span>
         </span>
         <span className="row-title">{listing.title}</span>

@@ -1,3 +1,4 @@
+import { knownSpot } from '../../../shared/spots.js';
 import { isAdmin } from './admins.js';
 import { stillLeaving, stillThere } from './dates.js';
 import { takesOffers } from './deals.js';
@@ -14,7 +15,7 @@ export const meView = (user, config) => ({
   collegeOpens: Boolean(user.googleEmail),
   course: user.course,
   year: user.year,
-  spot: user.spot,
+  spot: knownSpot(user.spot),
   emailAlerts: user.emailAlerts,
   leavingOn: stillLeaving(user.leavingOn),
   admin: isAdmin(config, user),
@@ -37,7 +38,7 @@ export const cardView = (site, listing, leavingOn) => ({
   id: String(listing._id),
   title: listing.title,
   price: listing.price,
-  spot: listing.spot,
+  spot: knownSpot(listing.spot),
   category: listing.category,
   condition: listing.condition,
   status: listing.status,
@@ -94,7 +95,7 @@ export const wantedView = (post, reader) => {
     max: post.max,
     note: post.note,
     category: post.category,
-    spot: post.spot,
+    spot: knownSpot(post.spot),
     at: post.createdAt,
     person: personView(post.person),
     mine,

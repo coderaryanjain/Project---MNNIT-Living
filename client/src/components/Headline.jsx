@@ -27,7 +27,8 @@ export function Headline() {
           <BoardSwitch />
           <h1 className={item.title.length > 32 ? 'headline-long' : undefined} aria-live="polite">
             <Link to={`/item/${item.id}`}>
-              {item.title}, going {item.price ? `for ${price(item.price)}` : 'free'} at{' '}
+              {item.title}, going {item.price ? `for ${price(item.price)}` : 'free'}
+              {item.spot && ' at '}
               <Tag key={`${item.id}${turn}`} spot={item.spot} seed={item.id} wet={turn > 0} />
             </Link>
           </h1>

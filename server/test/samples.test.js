@@ -46,6 +46,7 @@ test('the samples are filled in properly', () => {
     assert.ok(item.photos.length >= 1 && item.photos.length <= LIMITS.photos, item.title);
   }
   for (const post of wanted) {
+    assert.ok(findSpot(post.spot), post.title);
     assert.ok(people[post.person] && post.title.length <= LIMITS.title, post.title);
     assert.ok((post.note ?? '').length <= LIMITS.note, post.title);
   }

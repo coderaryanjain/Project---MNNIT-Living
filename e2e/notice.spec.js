@@ -42,7 +42,7 @@ const sharpScreen = { deviceScaleFactor: 2 };
 for (const [what, details] of [
   ['an ordinary listing', { title: 'Hero Sprint cycle', price: 2800 }],
   ['a very long title', { title: 'W'.repeat(60), price: 500000, spot: 'malaviya' }],
-  ['something free', { title: 'First year books', price: 0, spot: 'library' }],
+  ['something free', { title: 'First year books', price: 0, spot: 'nbh' }],
 ]) {
   test(`the notice for ${what} is one A4 page and its codes lead back to it`, async ({
     site,

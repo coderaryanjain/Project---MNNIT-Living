@@ -1,5 +1,5 @@
-import { Link } from 'react-router';
 import { ago } from '../lib/time.js';
+import { NameLink } from './Person.jsx';
 import { ReportButton } from './ReportButton.jsx';
 import './Reviews.css';
 
@@ -20,8 +20,9 @@ export function Reviews({ reviews, me }) {
           <li key={id}>
             <p className="review-text">{text || 'It didn’t go well.'}</p>
             <p className="review-from muted">
-              {from.gone ? from.name : <Link to={`/people/${from.id}`}>{from.name}</Link>},{' '}
-              {ago(at)}
+              <span>
+                <NameLink person={from} />, <span className="review-when">{ago(at)}</span>
+              </span>
               {from.id !== me && (
                 <ReportButton
                   path={`/reviews/${id}`}

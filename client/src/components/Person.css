@@ -17,7 +17,57 @@
 .badge {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
   font-size: 0.94rem;
+  font-weight: 600;
+}
+
+.mark {
+  display: inline-block;
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  margin-left: 0.25em;
+  vertical-align: -0.2em;
+}
+
+.mark-paint {
+  fill: var(--mint);
+}
+
+.mark-tick {
+  fill: none;
+  stroke: #0e1f1b;
+  stroke-width: 2.6;
+}
+
+.badge .mark {
+  margin: 0 0.35em 0 0;
+}
+
+/* The name keeps room for the mark and a comma, so that neither starts a line without it. The comma
+   then moves up into its part of that. */
+.marked {
+  margin-right: -0.3em;
+}
+
+.marked > span {
+  padding-right: 1.7em;
+}
+
+.marked > .mark {
+  margin-inline: -1.45em 0.3em;
+}
+
+/* A name written from right to left would pull what follows over to its other side. */
+.marked,
+.name-link {
+  unicode-bidi: isolate;
+}
+
+/* Part of the sentence, with enough around it for a thumb. */
+.name-link {
+  margin-inline: -8px;
+  padding: 13px 8px;
+  color: var(--ink);
   font-weight: 600;
 }

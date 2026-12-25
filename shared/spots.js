@@ -1,4 +1,4 @@
-// Where people hand things over. Names and colours are changed here and nowhere else.
+// The hostels, where people hand things over. Names and colours are changed here and nowhere else.
 const WHITE = '#FFFFFF';
 const INK = '#0E1F1B';
 
@@ -10,7 +10,7 @@ export const SPOTS = [
   { key: 'tilak', tag: 'Tilak', name: 'B.G. Tilak Hostel', paint: '#D32A1A', ink: WHITE },
   { key: 'patel', tag: 'Patel', name: 'S.V. Patel Hostel', paint: '#56666E', ink: WHITE },
   { key: 'svbh', tag: 'SVBH', name: 'Swami Vivekananda Boys Hostel', paint: '#F58220', ink: INK },
-  { key: 'azad', tag: 'Azad', name: 'Chandrashekhar Azad Hostel', paint: '#5C6A1C', ink: WHITE },
+  { key: 'nbh', tag: 'NBH', name: 'New Boys Hostel', paint: '#5C6A1C', ink: WHITE },
   { key: 'kngh', tag: 'KNGH', name: 'Kamla Nehru Girls Hostel', paint: '#1D2F6F', ink: WHITE },
   { key: 'sngh', tag: 'SNGH', name: 'Sarojini Naidu Girls Hostel', paint: '#7CC4F0', ink: INK },
   {
@@ -22,12 +22,11 @@ export const SPOTS = [
   },
   { key: 'pggh', tag: 'PGGH', name: 'P.G. Girls Hostel', paint: '#B4DB8F', ink: INK },
   { key: 'djgh', tag: 'DJGH', name: 'Diamond Jubilee Girls Hostel', paint: '#EADDB8', ink: INK },
-  { key: 'gate', tag: 'Main Gate', name: 'Main gate', paint: INK, ink: WHITE },
-  { key: 'library', tag: 'Library', name: 'Library', paint: INK, ink: WHITE },
-  { key: 'canteen', tag: 'Canteen', name: 'Canteen', paint: INK, ink: WHITE },
-].map((spot) => ({ ...spot, hostel: !['gate', 'library', 'canteen'].includes(spot.key) }));
+];
 
 const byKey = new Map(SPOTS.map((spot) => [spot.key, spot]));
 
 export const findSpot = (key) => byKey.get(key);
 export const spotName = (key) => byKey.get(key)?.tag ?? '';
+// A place can come off the list while people still have things there. Those just don't say where.
+export const knownSpot = (key) => (byKey.has(key) ? key : '');

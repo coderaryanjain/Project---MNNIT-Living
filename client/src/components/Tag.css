@@ -82,12 +82,6 @@
   );
 }
 
-/* Ink paint would vanish on the dark ground, so there it gets a thin edge. */
-[data-theme='dark'] .tag-ink {
-  filter: drop-shadow(1px 0 0 #9db0aa) drop-shadow(-1px 0 0 #9db0aa) drop-shadow(0 1px 0 #9db0aa)
-    drop-shadow(0 -1px 0 #9db0aa);
-}
-
 .tag-wet {
   animation: paint-on 0.5s cubic-bezier(0.3, 0.7, 0.2, 1) both;
 }

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
+import { Verified } from '../components/Person.jsx';
 import { TagWall } from '../components/TagWall.jsx';
 import { useTitle } from '../lib/title.js';
 import './About.css';
@@ -50,8 +51,9 @@ export default function About() {
         <section>
           <h2 className="subtitle">What “Verified student” means</h2>
           <p>
-            That person confirmed an @mnnit.ac.in address. It says who they are, not how good the
-            cycle is.
+            That person confirmed an @mnnit.ac.in address. In chats and lists their name has just
+            the mark behind it:
+            <Verified />. It says who they are, not how good the cycle is.
           </p>
         </section>
 

@@ -16,7 +16,9 @@ import { showPerson } from './routes/people.js';
 
 const NAME = 'MNNIT Living';
 const pitch =
-  'Cycles, books, kettles and everything else people at MNNIT are passing on. Meet at a hostel, the library or the main gate.';
+  'Cycles, books, kettles and everything else people at MNNIT are passing on. Message the seller, meet at a hostel and see it before you pay.';
+// Other sites hold on to the picture they once found at an address, so a new one needs a new number.
+const PICTURE = '/share.png?v=2';
 
 export function readTemplate(config) {
   const file = join(config.clientDir, 'index.html');
@@ -119,8 +121,9 @@ async function listing(site, id, reader) {
   if (!isObjectIdOrHexString(id)) throw notFound('listing');
   const found = await showListing(site, id, reader);
   const { title, price: amount, spot, status, condition, description, photo, goBy } = found.listing;
-  const tail =
-    status === 'available' ? `${amount ? price(amount) : 'free'} at ${spotName(spot)}` : status;
+  const cost = amount ? price(amount) : 'free';
+  const offer = spot ? `${cost} at ${spotName(spot)}` : cost;
+  const tail = status === 'available' ? offer : status;
   return {
     title: `${title}, ${tail}`,
     description: shorten(
@@ -161,7 +164,7 @@ function shorten(text) {
 function head(config, path, about) {
   const { title, description = pitch, image, type = 'website', noindex, main } = about;
   const url = config.url + path;
-  const picture = new URL(image ?? '/share.png', config.url).href;
+  const picture = new URL(image ?? PICTURE, config.url).href;
   const meta = [
     ['name', 'description', description],
     noindex && ['name', 'robots', 'noindex'],

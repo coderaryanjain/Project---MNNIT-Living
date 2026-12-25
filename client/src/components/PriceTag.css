@@ -10,6 +10,12 @@
   color: #ffffff;
 }
 
+/* Ink paint would vanish on the dark ground, so there it gets a thin edge. */
+[data-theme='dark'] .price-tag:not(.price-tag-over) {
+  filter: drop-shadow(1px 0 0 #9db0aa) drop-shadow(-1px 0 0 #9db0aa) drop-shadow(0 1px 0 #9db0aa)
+    drop-shadow(0 -1px 0 #9db0aa);
+}
+
 .price-tag-over > span {
   background: var(--muted);
   color: var(--ground);

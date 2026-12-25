@@ -7,7 +7,7 @@ import { Dialog } from '../components/Dialog.jsx';
 import { Field, FieldGroup } from '../components/Field.jsx';
 import { CodeField, EmailField, Form, PasswordField, TextField } from '../components/Form.jsx';
 import { Icon } from '../components/Icon.jsx';
-import { Badge } from '../components/Person.jsx';
+import { Badge, Name } from '../components/Person.jsx';
 import { Resend } from '../components/Resend.jsx';
 import { SpotPicker } from '../components/SpotPicker.jsx';
 import { leave, signOut, updateUser } from '../lib/account.js';
@@ -367,7 +367,7 @@ function Blocked() {
       <ul>
         {data.people.map((person) => (
           <li key={person.id} className="settings-blocked">
-            {person.name}
+            <Name of={person} />
             <button type="button" className="plain" onClick={() => unblock.mutate(person.id)}>
               Unblock<span className="unseen"> {person.name}</span>
             </button>

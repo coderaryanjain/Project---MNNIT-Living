@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SPOTS, spotName } from '../../shared/spots.js';
+import { findSpot, SPOTS } from '../../shared/spots.js';
 import { CATEGORIES, CONDITIONS } from '../../shared/categories.js';
 import { price, plainDay, dayInIndia } from '../../shared/format.js';
 
@@ -16,12 +16,11 @@ test('plain days read naturally and follow Indian time', () => {
   assert.equal(dayInIndia(new Date('2027-05-11T18:00:00Z')), '2027-05-11');
 });
 
-test('there are 13 hostels and three common spots, each readable', () => {
-  assert.equal(SPOTS.filter((spot) => spot.hostel).length, 13);
-  assert.equal(SPOTS.length, 16);
-  assert.equal(new Set(SPOTS.map((spot) => spot.key)).size, 16);
-  assert.equal(spotName('svbh'), 'SVBH');
-  assert.equal(spotName('gate'), 'Main Gate');
+test('there are 13 hostels and nothing else, each readable', () => {
+  assert.equal(SPOTS.length, 13);
+  assert.equal(new Set(SPOTS.map((spot) => spot.key)).size, 13);
+  assert.equal(findSpot('nbh').name, 'New Boys Hostel');
+  for (const key of ['gate', 'library', 'canteen', 'azad']) assert.equal(findSpot(key), undefined);
   for (const spot of SPOTS) assert.ok(contrast(spot.paint, spot.ink) >= 4.5, spot.key);
 });
 
