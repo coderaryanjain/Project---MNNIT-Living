@@ -52,12 +52,22 @@ export function useCloseUp(at, onBeside) {
     if (ctrlKey) zoomBy(Math.exp(-step / 100), spot(event));
     else moveBy(-deltaX, -deltaY);
   });
+  // A finger that moves the photo isn't scrolling. Unless it's told so, Chrome goes on with a glide
+  // that nobody sees, and on Android, Windows and Linux the next tap does nothing but stop it.
+  const onTouchMove = useEffectEvent((event) => {
+    if (view.current.scale > 1 && event.cancelable) event.preventDefault();
+  });
   useEffect(() => {
     const element = strip.current;
-    const listen = (event) => onWheel(event);
-    // React's own listeners can't stop the page from zooming.
-    element.addEventListener('wheel', listen, { passive: false });
-    return () => element.removeEventListener('wheel', listen);
+    const turn = (event) => onWheel(event);
+    const move = (event) => onTouchMove(event);
+    // React's own listeners can't stop the browser from doing its part.
+    element.addEventListener('wheel', turn, { passive: false });
+    element.addEventListener('touchmove', move, { passive: false });
+    return () => {
+      element.removeEventListener('wheel', turn);
+      element.removeEventListener('touchmove', move);
+    };
   }, []);
 
   const lift = ({ pointerId }) => {

@@ -192,14 +192,18 @@ test('by touch: swipe, double tap, pinch, turn the phone, and go Back', async ({
   await tapTwice([200, 430], [203, 433]);
   await zoomedTo(page, 1, 2.5);
   const closer = await large(page, 1).boundingBox();
-  // Now a finger moves the photo instead of going to the next.
+  // Now a finger moves the photo instead of going to the next. The page has to claim that, or the
+  // next tap can get lost. On a Mac it never does, so this looks at the claim as well.
+  await page.evaluate(() =>
+    window.addEventListener('touchmove', (event) => (window.claimed = event.defaultPrevented)),
+  );
   let at = Date.now();
   await touchAt(at, 'touchStart', [250, 420]);
   for (const x of [240, 220, 200, 170]) await touchAt((at += 15), 'touchMove', [x, 420]);
   await touchAt(at + 15, 'touchEnd');
   expect((await large(page, 1).boundingBox()).x).toBeCloseTo(closer.x - 80, 0);
   await expect(count(page)).toContainText('2 / 3');
-  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => window.claimed)).toBe(true);
   await tapTwice([200, 430]);
   await zoomedTo(page, 1, 1);
 
