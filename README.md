@@ -50,8 +50,6 @@ site is free, and you pay the seller in person when you meet.
   </picture>
 </p>
 
-The people and things in these pictures are made up.
-
 ## Good to know
 
 - You can join with any email address or with Google. Other people never see your address, and the
@@ -84,15 +82,7 @@ npm run dev
 Then open http://localhost:3000. The first run downloads a database for itself. Emails are printed
 in the terminal, so that's where your sign-up code will be.
 
-The market starts empty. To fill it with made-up things, run this in a second terminal while the
-site is up:
-
-```
-npm run samples:add
-```
-
-The made-up sellers never answer, so to try the chat, join twice, the second time in a private
-window. `npm run samples:remove` takes the made-up things out again.
+To try the chat, join twice, the second time in a private window.
 
 `npm test` runs the tests and needs Google Chrome.
 
@@ -129,6 +119,5 @@ The Privacy and Feedback pages say that Aryan runs the site, so put your own nam
 
 </details>
 
-You're free to reuse the code, under the [MIT licence](LICENSE). The photos in the samples are free
-to use too, and [this list](server/samples/photos/SOURCES.md) says where each one came from. The
-fonts have their own licences, in [client/src/fonts](client/src/fonts).
+You're free to reuse the code, under the [MIT licence](LICENSE). The fonts have their own licences,
+in [client/src/fonts](client/src/fonts).

@@ -1,4 +1,4 @@
-# Where the sample photos come from
+# Where the photos come from
 
 All of them were released by their photographers as CC0 or into the public domain. Cropped and
 resized here.
