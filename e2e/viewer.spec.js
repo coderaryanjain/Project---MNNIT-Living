@@ -165,13 +165,12 @@ test('by touch: swipe, double tap, pinch, turn the phone, and go Back', async ({
   await page.touchscreen.tap(200, 100);
   await settled(page);
 
-  await hand.send('Input.synthesizeScrollGesture', {
-    x: 320,
-    y: 420,
-    xDistance: -260,
-    speed: 1500,
-    gestureSourceType: 'touch',
-  });
+  await touch('touchStart', [320, 420]);
+  for (let x = 300; x >= 60; x -= 20) {
+    await touch('touchMove', [x, 420]);
+    await page.waitForTimeout(12);
+  }
+  await touch('touchEnd');
   await expect(count(page)).toContainText('2 / 3');
 
   // One tap does nothing. Two in the same place look closer, and two more step back.
